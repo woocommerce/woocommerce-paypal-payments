@@ -2,8 +2,11 @@
     "$schema": "vendor/infection/infection/resources/schema.json",
     "source": {
         "directories": [
-            "../../src",
-            "../../modules/*/src"
+            "/var/www/html/src",
+            "/var/www/html/modules"
+        ],
+        "excludes": [
+            "#^[a-z][a-z0-9-]*/(?!src/)#"
         ]
     },
     "bootstrap": "tests/PHPUnit/bootstrap.php",
