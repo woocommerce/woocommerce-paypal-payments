@@ -51,10 +51,7 @@ jobs:
 
       - name: Mutation tests on the branch diff
         run: |
-          ddev npm run mutate -- \
-            --git-diff-lines \
+          ddev npm run mutate:diff -- \
             --git-diff-base=origin/${{ github.base_ref || 'dev/develop' }} \
-            --map-source-class-to-test \
-            --only-covering-test-cases \
             --logger-github \
             --show-mutations=max

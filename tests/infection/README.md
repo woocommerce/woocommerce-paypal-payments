@@ -11,6 +11,7 @@ Infection runs the unit tests in `tests/PHPUnit`. It has no tests of its own.
 
 ### How to run the tests
 
+- Run on the lines that the branch changes, as CI does: `ddev npm run mutate:diff`. It compares against the local `dev/develop` branch, so keep that branch up to date. To use another base, add `-- --git-diff-base=<branch>`.
 - Run one file or folder: `ddev npm run mutate -- --filter=modules/ppcp-store-sync/src`
 - Run on all source code: `ddev npm run mutate` (slow)
 
