@@ -145,10 +145,18 @@ export async function initCardFields( config, getTotal = () => undefined ) {
 
 	function ensureCardSession() {
 		if ( ! cardSessionPromise ) {
-			cardSessionPromise = ( async () => {
+			const sessionPromise = ( async () => {
 				const inputs = getInputs();
 				mountedNumberInput = inputs.number;
 				const sdk = await loadSdkV6( config, 'checkout' );
+
+				// A checkout refresh replaced the inputs while the SDK loaded, and
+				// attach() dropped this run. Mounting now would target detached
+				// inputs and overwrite getFieldState, so defer to the current run.
+				if ( cardSessionPromise !== sessionPromise ) {
+					return cardSessionPromise || ensureCardSession();
+				}
+
 				const cardSession = isFreeTrial()
 					? sdk.createCardFieldsSavePaymentSession()
 					: sdk.createCardFieldsOneTimePaymentSession();
@@ -167,9 +175,12 @@ export async function initCardFields( config, getTotal = () => undefined ) {
 
 				return cardSession;
 			} )().catch( ( error ) => {
-				cardSessionPromise = null;
+				if ( cardSessionPromise === sessionPromise ) {
+					cardSessionPromise = null;
+				}
 				throw error;
 			} );
+			cardSessionPromise = sessionPromise;
 		}
 		return cardSessionPromise;
 	}
