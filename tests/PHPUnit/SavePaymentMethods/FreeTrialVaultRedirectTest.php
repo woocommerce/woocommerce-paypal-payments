@@ -40,7 +40,7 @@ class FreeTrialVaultRedirectTest extends TestCase {
 
 		when( 'is_user_logged_in' )->justReturn( false );
 		when( 'get_user_meta' )->justReturn( '' );
-		when( 'home_url' )->returnArg();
+		when( 'home_url' )->justReturn( 'https://example.com' );
 		when( 'wc_get_checkout_url' )->justReturn( 'https://example.com/checkout/' );
 		when( 'esc_url_raw' )->returnArg();
 		when( 'wp_generate_password' )->justReturn( 'nonce-abc123' );
