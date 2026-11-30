@@ -20,8 +20,14 @@ The script turns Xdebug on for the coverage run and off again at the end.
 
 - HTML report: https://woocommerce-paypal-payments.ddev.site/infection/
 - Text logs: `infection/infection.log` and `infection/summary.log` in the project root
+- JSON log: `infection/infection.json`
+- Results per mutator: `infection/per-mutator.md`
 
 Not every escaped mutant is a gap in the tests. Some changes have no effect that a test can see, for example a removed `(string)` cast. Check each escaped mutant before you add a test for it.
+
+### Continuous integration
+
+The "Mutation tests" job in `.github/workflows/php.yml` runs on each branch except `dev/develop` and `trunk`. It mutates only the lines that the branch changes against `dev/develop`. Escaped mutants show as annotations on the changed lines.
 
 ### Brain Monkey and Patchwork
 
