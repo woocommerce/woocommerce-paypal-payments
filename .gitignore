@@ -27,6 +27,7 @@ modules/*/assets/*
 /coverage/
 /infection/
 /tests/infection/vendor/
+/temp/
 /assets
 !modules/ppcp-local-alternative-payment-methods/assets/images
 tests/inc/inpsyde/
