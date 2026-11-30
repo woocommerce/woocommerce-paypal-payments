@@ -1,16 +1,22 @@
 {
     "$schema": "vendor/infection/infection/resources/schema.json",
     "source": {
-        "directories": ["../../src", "../../modules/*/src"]
+        "directories": [
+            "../../src",
+            "../../modules/*/src"
+        ]
     },
     "bootstrap": "tests/PHPUnit/bootstrap.php",
+    "threads": "max",
     "phpUnit": {
         "configDir": "../.."
     },
     "logs": {
         "text": "../../infection/infection.log",
         "html": "../../infection/index.html",
-        "summary": "../../infection/summary.log"
+        "summary": "../../infection/summary.log",
+        "json": "../../infection/infection.json",
+        "perMutator": "../../infection/per-mutator.md"
     },
     "tmpDir": "/tmp",
     "mutators": {
