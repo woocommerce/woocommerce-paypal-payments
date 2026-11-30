@@ -53,7 +53,7 @@ jobs:
         run: |
           ddev npm run mutate -- \
             --git-diff-lines \
-            --git-diff-base=origin/dev/develop \
+            --git-diff-base=origin/${{ github.base_ref || 'dev/develop' }} \
             --map-source-class-to-test \
             --only-covering-test-cases \
             --logger-github \
