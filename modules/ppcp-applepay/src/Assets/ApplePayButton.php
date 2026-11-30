@@ -476,8 +476,23 @@ class ApplePayButton implements ButtonInterface
         $this->save_old_cart();
         $this->cart_products->set_cart(WC()->cart);
         $product = $this->cart_products->product_from_data(array('id' => (int) $applepay_request_data_object->product_id(), 'quantity' => (int) $applepay_request_data_object->product_quantity(), 'variations' => $applepay_request_data_object->product_variations(), 'extra' => $applepay_request_data_object->product_extra(), 'booking' => $applepay_request_data_object->product_booking()));
-        $this->cart_products->add_products(array($product));
+        try {
+            $this->cart_products->add_products(array($product));
+        } catch (Exception $exception) {
+            $this->reload_cart(WC()->cart);
+            $message = $this->error_notices_text() ?: $exception->getMessage();
+            // The Apple Pay sheet shows the message; left in the session, it would show again on the next page view.
+            wc_clear_notices();
+            throw new Exception($message, 0, $exception);
+        }
         return $this->cart_products->cart_item_keys()[0] ?? '';
+    }
+    private function error_notices_text(): string
+    {
+        $messages = array_map(static function (array $notice): string {
+            return wp_strip_all_tags((string) $notice['notice']);
+        }, wc_get_notices('error'));
+        return implode(' ', $messages);
     }
     /**
      * Update the posted data to match the Apple Pay request data

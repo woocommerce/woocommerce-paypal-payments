@@ -96,7 +96,7 @@ class CaptureCardPayment
         }, $items), 'payment_source' => array('card' => $card));
         $bearer = $this->bearer->bearer();
         $url = trailingslashit($this->host) . 'v2/checkout/orders';
-        $args = array('method' => 'POST', 'headers' => array('Authorization' => 'Bearer ' . $bearer->token(), 'Content-Type' => 'application/json', 'PayPal-Request-Id' => uniqid('ppcp-', \true)), 'body' => wp_json_encode($data));
+        $args = array('method' => 'POST', 'headers' => array('Authorization' => 'Bearer ' . $bearer->token(), 'Content-Type' => 'application/json', 'PayPal-Request-Id' => uniqid('ppcp-', \true), 'Prefer' => 'return=representation'), 'body' => wp_json_encode($data));
         $json = $this->execute_order_request($url, $args);
         return $this->order_factory->from_paypal_response($json);
     }

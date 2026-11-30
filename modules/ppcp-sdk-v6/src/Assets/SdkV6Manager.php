@@ -960,7 +960,7 @@ class SdkV6Manager
      * that context's express stack shares.
      *
      * @param string $context The page context.
-     * @return array{colorClass: string, borderRadius: string, height: string}
+     * @return array{colorClass: string, borderRadius: string, type: string, height: string}
      */
     private function button_styles(string $context): array
     {
@@ -1039,7 +1039,6 @@ class SdkV6Manager
         }
         $page_context = $this->get_page_context();
         $shipping_contexts = $this->shipping_contexts($page_context);
-        $store_api_base = rtrim(rest_url('wc/store/v1/cart'), '/');
         $button_styles = array();
         $pay_later_button = array();
         $venmo_button = array();
@@ -1089,7 +1088,7 @@ class SdkV6Manager
             'verification_method' => (string) apply_filters('woocommerce_paypal_payments_three_d_secure_contingency', $this->three_d_secure_contingency),
             'user' => array('is_logged' => is_user_logged_in()),
             'ajax' => array(
-                'client_token' => array('endpoint' => \WC_AJAX::get_endpoint(ClientTokenEndpoint::ENDPOINT), 'nonce' => wp_create_nonce(ClientTokenEndpoint::nonce())),
+                'client_token' => array('endpoint' => \WC_AJAX::get_endpoint(ClientTokenEndpoint::ENDPOINT)),
                 'change_cart' => array('endpoint' => \WC_AJAX::get_endpoint(ChangeCartEndpoint::ENDPOINT), 'nonce' => wp_create_nonce(ChangeCartEndpoint::nonce())),
                 'simulate_cart' => array('endpoint' => \WC_AJAX::get_endpoint(SimulateCartEndpoint::ENDPOINT), 'nonce' => wp_create_nonce(SimulateCartEndpoint::nonce())),
                 'wallet_shipping' => array('endpoint' => \WC_AJAX::get_endpoint(CartQuoteEndpoint::ENDPOINT), 'nonce' => wp_create_nonce(CartQuoteEndpoint::nonce())),
@@ -1104,7 +1103,7 @@ class SdkV6Manager
                 'create_payment_token' => array('endpoint' => \WC_AJAX::get_endpoint(CreatePaymentToken::ENDPOINT), 'nonce' => wp_create_nonce(CreatePaymentToken::nonce())),
                 'create_payment_token_for_guest' => array('endpoint' => \WC_AJAX::get_endpoint(CreatePaymentTokenForGuest::ENDPOINT), 'nonce' => wp_create_nonce(CreatePaymentTokenForGuest::nonce())),
                 'frontend_log' => array('endpoint' => \WC_AJAX::get_endpoint(FrontendLogEndpoint::ENDPOINT), 'nonce' => wp_create_nonce(FrontendLogEndpoint::nonce())),
-                'wc_store_api' => array('cart' => $store_api_base, 'select_shipping_rate' => $store_api_base . '/select-shipping-rate', 'update_customer' => $store_api_base . '/update-customer', 'nonce' => wp_create_nonce('wc_store_api')),
+                'wc_store_api' => array('cart' => $this->frontend_rest_url('wc/store/v1/cart'), 'select_shipping_rate' => $this->frontend_rest_url('wc/store/v1/cart/select-shipping-rate'), 'update_customer' => $this->frontend_rest_url('wc/store/v1/cart/update-customer'), 'nonce' => wp_create_nonce('wc_store_api')),
             ),
             'urls' => array('checkout' => wc_get_checkout_url()),
             'labels' => array(
@@ -1237,30 +1236,33 @@ class SdkV6Manager
         return $order;
     }
     /**
-     * Whether the buyer is returning from an approved PayPal order and should
-     * see the order review instead of the express buttons.
+     * Whether the buyer is in a PayPal continuation: an approved order, or a vaulted free-trial account.
      */
     public function is_continuation(): bool
     {
         return $this->context->is_paypal_continuation();
     }
     /**
-     * The continuation payload, or null when there is no approved order.
+     * The continuation payload, or null when there is nothing to continue.
      *
-     * The cancel link is load-bearing: while an approved order sits in the
-     * session the express buttons are suppressed everywhere, so it is the
-     * buyer's only way out.
+     * The cancel link is load-bearing: during a continuation the express
+     * buttons are suppressed everywhere, so it is the buyer's only way out.
      */
     private function continuation_data(): ?array
     {
         if (!$this->is_continuation()) {
             return null;
         }
+        $cancel_url = add_query_arg(array(CancelController::NONCE => wp_create_nonce(CancelController::NONCE)), wc_get_checkout_url());
+        // No order exists yet, so there is nothing to prefill; the gateway
+        // places the $0 order from the vaulted account.
+        if ($this->context->is_free_trial_continuation()) {
+            return array('free_trial' => \true, 'funding_source' => $this->session_handler->funding_source(), 'cancel' => array('html' => $this->cancel_view->render_session_cancellation($cancel_url, $this->session_handler->funding_source())));
+        }
         $order = $this->session_handler->order();
         if (!$order) {
             return null;
         }
-        $cancel_url = add_query_arg(array(CancelController::NONCE => wp_create_nonce(CancelController::NONCE)), wc_get_checkout_url());
         return array(
             'order_id' => $order->id(),
             'order' => $order->to_array(),
@@ -1389,6 +1391,25 @@ class SdkV6Manager
             }
         }
         return '';
+    }
+    /**
+     * Browser requests do not carry the page's request context (such as the
+     * language), so integrations can add it through the filter below.
+     */
+    private function frontend_rest_url(string $route): string
+    {
+        $url = rest_url($route);
+        /**
+         * Filters a REST URL that the browser calls from a front-end page.
+         *
+         * @param string $url   The full REST URL.
+         * @param string $route The REST route, for example 'wc/store/v1/cart'.
+         */
+        $filtered_url = apply_filters('woocommerce_paypal_payments_frontend_rest_url', $url, $route);
+        if (!is_string($filtered_url) || '' === $filtered_url) {
+            return $url;
+        }
+        return $filtered_url;
     }
     /**
      * The page context for the current WC page, or empty off a supported page.
