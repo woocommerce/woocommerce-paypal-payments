@@ -20,6 +20,29 @@
     },
     "tmpDir": "/tmp",
     "mutators": {
-        "@default": true
+        "@arithmetic": true,
+        "@boolean": true,
+        "ArrayItem": false,
+
+        "@conditional_boundary": true,
+        "@conditional_negotiation": true,
+        "@return_value": true,
+        "@loop": true,
+        "@regex": true,
+
+        "OneZeroFloat": true,
+
+        "ReturnRemoval": true,
+        "MethodCallRemoval": true,
+        "CatchBlockRemoval": true,
+
+        "Ternary": true,
+        "Coalesce": true,
+        "AssignCoalesce": true,
+        "IfNegation": true,
+        "ElseIfNegation": true,
+        "Throw_": true,
+
+        "PublicVisibility": true
     }
 }
