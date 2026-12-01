@@ -46,6 +46,7 @@ use WooCommerce\PayPalCommerce\WcGateway\Gateway\GatewayRepository;
 use WooCommerce\PayPalCommerce\WcGateway\Gateway\PayPalGateway;
 use WooCommerce\PayPalCommerce\WcGateway\Helper\CardPaymentsConfiguration;
 use WooCommerce\PayPalCommerce\WcGateway\Helper\DCCProductStatus;
+use WooCommerce\PayPalCommerce\WcGateway\Helper\FeesUpdater;
 use WooCommerce\PayPalCommerce\WcGateway\Helper\InstallmentsProductStatus;
 use WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\PayUponInvoice\PayUponInvoiceProductStatus;
 use WooCommerce\PayPalCommerce\WcGateway\Helper\PWCProductStatus;
@@ -105,13 +106,11 @@ class WCGatewayModule implements ServiceModule, ExtendingModule, ExecutableModul
 			function ( WC_Order $wc_order, Capture $capture ) use ( $c ) {
 				$breakdown = $capture->seller_receivable_breakdown();
 				if ( $breakdown ) {
-					$wc_order->update_meta_data( PayPalGateway::FEES_META_KEY, $breakdown->to_array() );
-					$paypal_fee = $breakdown->paypal_fee();
-					if ( $paypal_fee ) {
-						$wc_order->update_meta_data( 'PayPal Transaction Fee', (string) $paypal_fee->value() );
-					}
+					$fees_updater = $c->get( 'wcgateway.helper.fees-updater' );
+					assert( $fees_updater instanceof FeesUpdater );
 
-					$wc_order->save_meta_data();
+					$fees_updater->apply_breakdown( $wc_order, $breakdown );
+					$wc_order->save();
 				}
 
 				$order = $c->get( 'session.handler' )->order();
