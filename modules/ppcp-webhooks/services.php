@@ -112,7 +112,12 @@ return array(
 			new CheckoutPaymentApprovalReversed( $logger ),
 			new PaymentCaptureRefunded( $logger, $refund_fees_updater, $order_endpoint ),
 			new PaymentCaptureReversed( $logger, $order_endpoint ),
-			new PaymentCaptureCompleted( $logger, $order_endpoint ),
+			new PaymentCaptureCompleted(
+				$logger,
+				$order_endpoint,
+				$container->get( 'api.factory.seller-receivable-breakdown' ),
+				$container->get( 'wcgateway.helper.fees-updater' )
+			),
 			new VaultPaymentTokenDeleted( $logger ),
 			new PaymentCapturePending( $logger, $order_endpoint ),
 			new PaymentSaleCompleted( $logger, $container->get( 'paypal-subscriptions.renewal-handler' ) ),

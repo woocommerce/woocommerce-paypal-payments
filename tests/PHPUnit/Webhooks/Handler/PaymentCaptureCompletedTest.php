@@ -9,7 +9,14 @@ use Psr\Log\LoggerInterface;
 use WC_Order;
 use RuntimeException;
 use WooCommerce\PayPalCommerce\ApiClient\Endpoint\OrderEndpoint;
+use WooCommerce\PayPalCommerce\ApiClient\Endpoint\Orders;
+use WooCommerce\PayPalCommerce\ApiClient\Entity\Money;
+use WooCommerce\PayPalCommerce\ApiClient\Entity\SellerReceivableBreakdown;
+use WooCommerce\PayPalCommerce\ApiClient\Exception\RuntimeException as ApiClientRuntimeException;
+use WooCommerce\PayPalCommerce\ApiClient\Factory\CaptureFactory;
+use WooCommerce\PayPalCommerce\ApiClient\Factory\SellerReceivableBreakdownFactory;
 use WooCommerce\PayPalCommerce\TestCase;
+use WooCommerce\PayPalCommerce\WcGateway\Helper\FeesUpdater;
 use WooCommerce\PayPalCommerce\WcGateway\Gateway\PayPalGateway;
 use WP_REST_Request;
 use function Brain\Monkey\Functions\when;
@@ -25,6 +32,11 @@ class PaymentCaptureCompletedTest extends TestCase
 
 	private PaymentCaptureCompleted $sut;
 
+	/** @var SellerReceivableBreakdownFactory&\Mockery\MockInterface */
+	private $breakdown_factory;
+
+	private array $meta = array();
+
 	public function setUp(): void
 	{
 		parent::setUp();
@@ -35,9 +47,107 @@ class PaymentCaptureCompletedTest extends TestCase
 		$order_endpoint = Mockery::mock( OrderEndpoint::class );
 		$order_endpoint->allows( 'order' )->andThrow( new RuntimeException( 'Not under test.' ) );
 
+		$this->breakdown_factory = Mockery::mock( SellerReceivableBreakdownFactory::class );
+
+		$fees_updater = new FeesUpdater(
+			Mockery::mock( Orders::class ),
+			Mockery::mock( CaptureFactory::class ),
+			$logger
+		);
+
 		$this->sut = new PaymentCaptureCompleted(
 			$logger,
-			$order_endpoint
+			$order_endpoint,
+			$this->breakdown_factory,
+			$fees_updater
+		);
+	}
+
+	/**
+	 * GIVEN a pending order of 100.00 USD
+	 * WHEN PayPal reports a covering capture that includes a seller receivable breakdown
+	 * THEN the order is marked as paid
+	 * AND the PayPal fee breakdown and the transaction fee are stored on the order
+	 */
+	public function test_fee_meta_is_stored_when_capture_has_a_breakdown(): void
+	{
+		$breakdown = $this->make_breakdown( 100.00, 3.50 );
+		$this->breakdown_factory->allows( 'from_paypal_response' )->andReturn( $breakdown );
+		$order = $this->make_order( 'pending', '100.00', 'USD' );
+		$order->expects( 'payment_complete' )->once();
+
+		$response = $this->handle(
+			$order,
+			array( 'value' => '100.00', 'currency_code' => 'USD' ),
+			array( 'seller_receivable_breakdown' => array( 'gross_amount' => array( 'currency_code' => 'USD', 'value' => '100.00' ) ) )
+		);
+
+		$this->assertTrue( $response->get_data()['success'] );
+		$this->assertSame( $breakdown->to_array(), $this->meta[ PayPalGateway::FEES_META_KEY ] );
+		$this->assertSame( '3.5', $this->meta['PayPal Transaction Fee'] );
+	}
+
+	/**
+	 * GIVEN a pending order of 100.00 USD
+	 * WHEN PayPal reports a covering capture without a usable seller receivable breakdown
+	 * THEN the order is still marked as paid
+	 * AND no fee is stored on the order
+	 *
+	 * @dataProvider unusable_breakdown_provider
+	 */
+	public function test_order_is_paid_without_fee_meta_when_breakdown_is_unusable( array $extra_resource ): void
+	{
+		$order = $this->make_order( 'pending', '100.00', 'USD' );
+		$order->expects( 'payment_complete' )->once();
+
+		$response = $this->handle( $order, array( 'value' => '100.00', 'currency_code' => 'USD' ), $extra_resource );
+
+		$this->assertTrue( $response->get_data()['success'] );
+		$this->assertArrayNotHasKey( PayPalGateway::FEES_META_KEY, $this->meta );
+		$this->assertArrayNotHasKey( 'PayPal Transaction Fee', $this->meta );
+	}
+
+	public function unusable_breakdown_provider(): array
+	{
+		return array(
+			'breakdown is missing'       => array( array() ),
+			'breakdown is not an array'  => array( array( 'seller_receivable_breakdown' => 'n/a' ) ),
+		);
+	}
+
+	/**
+	 * GIVEN a pending order of 100.00 USD
+	 * WHEN PayPal reports a covering capture whose breakdown cannot be read
+	 * THEN the order is still marked as paid
+	 * AND no fee is stored on the order
+	 */
+	public function test_order_is_paid_without_fee_meta_when_breakdown_cannot_be_read(): void
+	{
+		$this->breakdown_factory->allows( 'from_paypal_response' )->andThrow( new ApiClientRuntimeException( 'Malformed breakdown.' ) );
+		$order = $this->make_order( 'pending', '100.00', 'USD' );
+		$order->expects( 'payment_complete' )->once();
+
+		$response = $this->handle(
+			$order,
+			array( 'value' => '100.00', 'currency_code' => 'USD' ),
+			array( 'seller_receivable_breakdown' => array( 'unexpected' => 'shape' ) )
+		);
+
+		$this->assertTrue( $response->get_data()['success'] );
+		$this->assertArrayNotHasKey( PayPalGateway::FEES_META_KEY, $this->meta );
+		$this->assertArrayNotHasKey( 'PayPal Transaction Fee', $this->meta );
+	}
+
+	private function make_breakdown( float $gross, float $fee ): SellerReceivableBreakdown
+	{
+		return new SellerReceivableBreakdown(
+			new Money( $gross, 'USD' ),
+			new Money( $fee, 'USD' ),
+			null,
+			new Money( $gross - $fee, 'USD' ),
+			null,
+			null,
+			array()
 		);
 	}
 
@@ -153,6 +263,11 @@ class PaymentCaptureCompletedTest extends TestCase
 		$order->allows( 'get_total' )->andReturn( $total );
 		$order->allows( 'get_currency' )->andReturn( $currency );
 		$order->allows( 'get_meta' )->with( PayPalGateway::ORDER_ID_META_KEY )->andReturn( self::PAYPAL_ORDER_ID );
+		$order->allows( 'update_meta_data' )->andReturnUsing(
+			function ( $key, $value ): void {
+				$this->meta[ $key ] = $value;
+			}
+		);
 
 		return $order;
 	}
@@ -160,17 +275,21 @@ class PaymentCaptureCompletedTest extends TestCase
 	/**
 	 * @param mixed $amount
 	 */
-	private function handle( WC_Order $order, $amount ): \WP_REST_Response
+	private function handle( WC_Order $order, $amount, array $extra_resource = array() ): \WP_REST_Response
 	{
 		when( 'wc_get_order' )->justReturn( $order );
+		when( 'wp_json_encode' )->alias( 'json_encode' );
 
 		$data = array(
 			'id'       => 'WEBHOOK-1',
-			'resource' => array(
-				'id'        => 'CAPTURE-1',
-				'custom_id'          => (string) self::WC_ORDER_ID,
-				'amount'             => $amount,
-				'supplementary_data' => array( 'related_ids' => array( 'order_id' => self::PAYPAL_ORDER_ID ) ),
+			'resource' => array_merge(
+				array(
+					'id'        => 'CAPTURE-1',
+					'custom_id'          => (string) self::WC_ORDER_ID,
+					'amount'             => $amount,
+					'supplementary_data' => array( 'related_ids' => array( 'order_id' => self::PAYPAL_ORDER_ID ) ),
+				),
+				$extra_resource
 			),
 		);
 
