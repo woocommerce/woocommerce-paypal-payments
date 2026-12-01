@@ -11,6 +11,8 @@ namespace WooCommerce\PayPalCommerce\Webhooks\Handler;
 
 use Psr\Log\LoggerInterface;
 use WC_Data_Exception;
+use WooCommerce\PayPalCommerce\ApiClient\Entity\Money;
+use WooCommerce\PayPalCommerce\ApiClient\Entity\SellerReceivableBreakdown;
 use WooCommerce\PayPalCommerce\PayPalSubscriptions\RenewalHandler;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -107,12 +109,38 @@ class PaymentSaleCompleted implements RequestHandler {
 		$subscriptions = wcs_get_subscriptions( $args );
 		if ( $subscriptions ) {
 			try {
-				$this->renewal_handler->process( $subscriptions, $transaction_id );
+				$this->renewal_handler->process(
+					$subscriptions,
+					$transaction_id,
+					$this->sale_breakdown( $request['resource'] )
+				);
 			} catch ( WC_Data_Exception $exception ) {
 				return $this->failure_response( 'Could not update payment method.' );
 			}
 		}
 
 		return $this->success_response();
+	}
+
+	/**
+	 * Builds the fee breakdown from a v1 Sale resource, which has no seller_receivable_breakdown.
+	 *
+	 * @param mixed $sale The webhook resource.
+	 */
+	private function sale_breakdown( $sale ): ?SellerReceivableBreakdown {
+		$total        = $sale['amount']['total'] ?? null;
+		$currency     = $sale['amount']['currency'] ?? null;
+		$fee          = $sale['transaction_fee']['value'] ?? null;
+		$fee_currency = $sale['transaction_fee']['currency'] ?? null;
+
+		if ( ! is_numeric( $total ) || ! is_numeric( $fee ) || ! is_string( $currency ) || $currency !== $fee_currency ) {
+			return null;
+		}
+
+		$gross      = new Money( (float) $total, $currency );
+		$paypal_fee = new Money( (float) $fee, $currency );
+		$net        = new Money( round( $gross->value() - $paypal_fee->value(), 2 ), $currency );
+
+		return new SellerReceivableBreakdown( $gross, $paypal_fee, null, $net, null, null, array() );
 	}
 }
