@@ -13,6 +13,8 @@ use Psr\Log\LoggerInterface;
 use WC_Data_Exception;
 use WC_Order;
 use WC_Subscription;
+use WooCommerce\PayPalCommerce\ApiClient\Entity\SellerReceivableBreakdown;
+use WooCommerce\PayPalCommerce\WcGateway\Helper\FeesUpdater;
 use WooCommerce\PayPalCommerce\WcGateway\Processor\TransactionIdHandlingTrait;
 
 /**
@@ -29,24 +31,23 @@ class RenewalHandler {
 	 */
 	private $logger;
 
-	/**
-	 * RenewalHandler constructor.
-	 *
-	 * @param LoggerInterface $logger The logger.
-	 */
-	public function __construct( LoggerInterface $logger ) {
-		$this->logger = $logger;
+	private FeesUpdater $fees_updater;
+
+	public function __construct( LoggerInterface $logger, FeesUpdater $fees_updater ) {
+		$this->logger       = $logger;
+		$this->fees_updater = $fees_updater;
 	}
 
 	/**
 	 * Process subscription renewal.
 	 *
-	 * @param WC_Subscription[] $subscriptions WC Subscriptions.
-	 * @param string            $transaction_id PayPal transaction ID.
+	 * @param WC_Subscription[]              $subscriptions WC Subscriptions.
+	 * @param string                         $transaction_id PayPal transaction ID.
+	 * @param SellerReceivableBreakdown|null $breakdown The fees of the sale, stored on the renewal order.
 	 * @return void
 	 * @throws WC_Data_Exception If something goes wrong while setting payment method.
 	 */
-	public function process( array $subscriptions, string $transaction_id ): void {
+	public function process( array $subscriptions, string $transaction_id, ?SellerReceivableBreakdown $breakdown = null ): void {
 		foreach ( $subscriptions as $subscription ) {
 			if ( $this->is_for_renewal_order( $subscription ) ) {
 				$subscription->update_status( 'on-hold' );
@@ -64,6 +65,10 @@ class RenewalHandler {
 					$renewal_order->set_payment_method( $subscription->get_payment_method() );
 					$renewal_order->payment_complete();
 					$this->update_transaction_id( $transaction_id, $renewal_order, $this->logger );
+					if ( $breakdown ) {
+						$this->fees_updater->apply_breakdown( $renewal_order, $breakdown );
+						$renewal_order->save();
+					}
 					break;
 				}
 			}
