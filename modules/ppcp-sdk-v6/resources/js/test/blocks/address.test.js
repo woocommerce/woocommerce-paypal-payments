@@ -107,6 +107,16 @@ describe( 'paypalOrderToWcAddresses', () => {
 		expect( shippingAddress.last_name ).toBe( 'Doe' );
 	} );
 
+	test( 'splits on the last word for shipping and billing when there is no payer', () => {
+		const { billingAddress, shippingAddress } =
+			paypalOrderToWcAddresses( shippingOnlyOrder );
+
+		expect( shippingAddress.first_name ).toBe( 'John Van' );
+		expect( shippingAddress.last_name ).toBe( 'Doe' );
+		expect( billingAddress.first_name ).toBe( 'John Van' );
+		expect( billingAddress.last_name ).toBe( 'Doe' );
+	} );
+
 	test( 'falls back to the shipping address when the payer has no address', () => {
 		const { billingAddress } = paypalOrderToWcAddresses( {
 			...shippingOnlyOrder,
