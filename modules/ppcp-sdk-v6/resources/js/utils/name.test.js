@@ -110,4 +110,14 @@ describe( 'splitShippingName()', () => {
 			} )
 		).toEqual( [ 'John Fitzgerald', 'Kennedy' ] );
 	} );
+
+	test.each( [ [ undefined ], [ null ] ] )(
+		'falls back to the last-word split when the payer name is %s',
+		( payer ) => {
+			expect( splitShippingName( 'Jan van der Berg', payer ) ).toEqual( [
+				'Jan van der',
+				'Berg',
+			] );
+		}
+	);
 } );
