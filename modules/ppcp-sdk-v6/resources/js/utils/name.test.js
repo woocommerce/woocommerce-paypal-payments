@@ -129,4 +129,11 @@ describe( 'splitShippingName()', () => {
 			).toEqual( [ '', '' ] );
 		}
 	);
+
+	test( 'defaults a missing payer surname to an empty string', () => {
+		expect( splitShippingName( 'Cher', { given_name: 'Cher' } ) ).toEqual( [
+			'Cher',
+			'',
+		] );
+	} );
 } );
