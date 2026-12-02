@@ -811,5 +811,19 @@ describe( 'checkout-block', () => {
 				expect( mockCheckEligibility ).toHaveBeenCalled();
 			}
 		);
+
+		test( 'checks eligibility without a countryCode so PayPal geolocates the buyer', async () => {
+			mockLoadSdkV6.mockResolvedValue( {} );
+			mockCheckEligibility.mockResolvedValue( { paypal: true } );
+			loadCheckoutBlock( baseConfig( { buyer_country: 'DE' } ) );
+
+			const { canMakePayment } = expressCallFor( 'ppcp-gateway-paypal' );
+			await canMakePayment( { cartTotals } );
+
+			expect( mockCheckEligibility ).toHaveBeenCalled();
+			expect( mockCheckEligibility.mock.calls[ 0 ][ 1 ] ).not.toHaveProperty(
+				'countryCode'
+			);
+		} );
 	} );
 } );

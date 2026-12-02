@@ -89,7 +89,6 @@ export function V6ExpressComponent( {
 			const instance = await loadSdkV6( config, context );
 			const methods = await checkEligibility( instance, {
 				currencyCode: config.currency,
-				countryCode: config.buyer_country,
 				amount,
 			} );
 
