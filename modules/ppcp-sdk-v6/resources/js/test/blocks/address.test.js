@@ -95,6 +95,18 @@ describe( 'paypalOrderToWcAddresses', () => {
 		expect( shippingAddress.last_name ).toBe( 'van der Berg' );
 	} );
 
+	test( 'splits on the last word for shipping when the recipient differs from the payer', () => {
+		const { shippingAddress } = paypalOrderToWcAddresses( {
+			...shippingOnlyOrder,
+			payer: {
+				name: { given_name: 'Jane', surname: 'Roe' },
+			},
+		} );
+
+		expect( shippingAddress.first_name ).toBe( 'John Van' );
+		expect( shippingAddress.last_name ).toBe( 'Doe' );
+	} );
+
 	test( 'falls back to the shipping address when the payer has no address', () => {
 		const { billingAddress } = paypalOrderToWcAddresses( {
 			...shippingOnlyOrder,
