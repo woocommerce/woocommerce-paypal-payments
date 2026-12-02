@@ -941,6 +941,44 @@ class WooCommerceOrderCreatorTest extends TestCase {
 		);
 	}
 
+	/**
+	 * GIVEN PayPal returns the shipping recipient as one name string
+	 * AND a payer who may or may not be that recipient
+	 * WHEN the WC order is created
+	 * THEN the shipping first and last name are the payer's own parts when the recipient is the payer
+	 * AND otherwise the recipient name split at its last word
+	 *
+	 * @dataProvider shipping_name_provider
+	 */
+	public function test_shipping_name_is_split_into_first_and_last_name(
+		string $recipient,
+		array $expected
+	): void {
+		$payer     = $this->create_named_payer( 'Mary Ann', 'van der Berg' );
+		$addresses = $this->create_wc_order_addresses( $payer, $this->create_shipping( $recipient ), null );
+
+		$this->assertSame(
+			$expected,
+			array( $addresses['shipping']['first_name'], $addresses['shipping']['last_name'] )
+		);
+	}
+
+	public function shipping_name_provider(): array {
+		return array(
+			'recipient is the payer keeps the payer name parts' => array( 'Mary Ann van der Berg', array( 'Mary Ann', 'van der Berg' ) ),
+			'recipient differs from the payer'                  => array( 'John Fitzgerald Kennedy', array( 'John Fitzgerald', 'Kennedy' ) ),
+			'single word recipient has no last name'            => array( 'Cher', array( 'Cher', '' ) ),
+		);
+	}
+
+	private function create_shipping( string $name ): Shipping {
+		return new Shipping( $name, new Address( 'US', '1 Main St', '', 'NY', 'NYC', '10001' ) );
+	}
+
+	private function create_named_payer( string $given_name, string $surname ): Payer {
+		return new Payer( new PayerName( $given_name, $surname ), 'jane@example.com', 'PAYER1' );
+	}
+
 	private function create_payer( ?string $phone ): Payer {
 		return new Payer(
 			new PayerName( 'Jane', 'Doe' ),
