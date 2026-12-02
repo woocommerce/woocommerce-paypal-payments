@@ -1,4 +1,4 @@
-import { splitFullName } from './name';
+import { splitFullName, splitShippingName } from './name';
 
 describe( 'splitFullName()', () => {
 	test.each( [
@@ -66,5 +66,15 @@ describe( 'splitFullName()', () => {
 	test( 'throws when given a non-string argument', () => {
 		// This is why both call sites guard non-string input before calling.
 		expect( () => splitFullName( undefined ) ).toThrow();
+	} );
+} );
+
+describe( 'splitShippingName()', () => {
+	const payerName = { given_name: 'Mary Ann', surname: 'van der Berg' };
+
+	test( 'returns the payer name parts when the recipient is the payer, even for a multi-word surname', () => {
+		expect(
+			splitShippingName( 'Mary Ann van der Berg', payerName )
+		).toEqual( [ 'Mary Ann', 'van der Berg' ] );
 	} );
 } );
