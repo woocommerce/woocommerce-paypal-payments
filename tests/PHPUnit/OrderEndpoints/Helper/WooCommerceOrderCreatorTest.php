@@ -1016,6 +1016,37 @@ class WooCommerceOrderCreatorTest extends TestCase {
 	}
 
 	/**
+	 * GIVEN a callback on the shipping name filter that returns an unusable value
+	 * WHEN the WC order is created
+	 * THEN the filtered value is ignored
+	 * AND the shipping name is the plain split
+	 *
+	 * @dataProvider invalid_shipping_name_filter_provider
+	 *
+	 * @param mixed $filtered The value the filter returns.
+	 */
+	public function test_invalid_shipping_name_filter_result_is_ignored( $filtered ): void {
+		Filters\expectApplied( 'woocommerce_paypal_payments_shipping_name' )->andReturn( $filtered );
+
+		$addresses = $this->create_wc_order_addresses( null, $this->create_shipping( 'John Doe' ), null );
+
+		$this->assertSame(
+			array( 'John', 'Doe' ),
+			array( $addresses['shipping']['first_name'], $addresses['shipping']['last_name'] )
+		);
+	}
+
+	public function invalid_shipping_name_filter_provider(): array {
+		return array(
+			'a string'                          => array( 'Jane Smith' ),
+			'null'                              => array( null ),
+			'an array without last name'        => array( array( 'first_name' => 'Jane' ) ),
+			'an array without first name'       => array( array( 'last_name' => 'Smith' ) ),
+			'an array with non-string names'    => array( array( 'first_name' => 1, 'last_name' => array( 'Smith' ) ) ),
+		);
+	}
+
+	/**
 	 * GIVEN an order without a payer
 	 * AND PayPal returned a shipping recipient
 	 * WHEN the WC order is created
