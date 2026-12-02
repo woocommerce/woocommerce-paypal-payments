@@ -336,14 +336,20 @@ class WooCommerceOrderCreator {
 	 * @psalm-suppress RedundantConditionGivenDocblockType
 	 */
 	protected function configure_addresses( WC_Order $wc_order, ?Payer $payer, ?Shipping $shipping, bool $needs_shipping ): void {
-		$shipping_address = null;
-		$billing_address  = null;
-		$shipping_options = null;
-		$wc_customer      = WC()->customer;
+		$shipping_address    = null;
+		$billing_address     = null;
+		$shipping_options    = null;
+		$shipping_name_parts = null;
+		$wc_customer         = WC()->customer;
 
 		if ( ! $shipping && $needs_shipping ) {
 			if ( $wc_customer instanceof WC_Customer ) {
 				$shipping = $this->shipping_factory->from_wc_customer( $wc_customer, true );
+				// WC_Customer already stores first and last name; re-splitting the joined shipping name could move words between them.
+				$shipping_name_parts = array(
+					'first_name' => $wc_customer->get_shipping_first_name(),
+					'last_name'  => $wc_customer->get_shipping_last_name(),
+				);
 			}
 		}
 
@@ -401,7 +407,9 @@ class WooCommerceOrderCreator {
 		if ( $shipping ) {
 			$address = $shipping->address();
 			if ( $address ) {
-				$shipping_name_parts = $this->split_shipping_name( (string) $shipping->name(), $payer );
+				if ( null === $shipping_name_parts ) {
+					$shipping_name_parts = $this->split_shipping_name( (string) $shipping->name(), $payer );
+				}
 
 				$shipping_phone   = $shipping->phone_number();
 				$shipping_address = array(
