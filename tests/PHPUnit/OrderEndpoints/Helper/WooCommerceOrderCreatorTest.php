@@ -12,6 +12,8 @@ use WC_Order_Item_Fee;
 use WC_Order_Item_Product;
 use WC_Product;
 use Brain\Monkey\Filters;
+use WooCommerce\PayPalCommerce\ApiClient\Entity\Money;
+use WooCommerce\PayPalCommerce\ApiClient\Entity\ShippingOption;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\Address;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\Order;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\Payer;
@@ -1059,6 +1061,60 @@ class WooCommerceOrderCreatorTest extends TestCase {
 			array( 'John Fitzgerald', 'Kennedy' ),
 			array( $addresses['billing']['first_name'], $addresses['billing']['last_name'] )
 		);
+	}
+
+	/**
+	 * GIVEN shipping is required and PayPal returned no shipping
+	 * AND the WC customer has a stored shipping first and last name
+	 * WHEN configure_addresses() is invoked via reflection
+	 * THEN the order's shipping first and last name are the customer's stored ones
+	 * AND they are not split again from the joined name
+	 */
+	public function test_shipping_built_from_wc_customer_keeps_stored_first_and_last_name(): void {
+		$wc_customer = Mockery::mock( WC_Customer::class );
+		$wc_customer->shouldReceive( 'get_shipping_first_name' )->andReturn( 'Max' );
+		$wc_customer->shouldReceive( 'get_shipping_last_name' )->andReturn( 'van der Berg' );
+		$wc_customer->shouldReceive( 'get_billing_address_1' )->andReturn( '' );
+
+		$wc_holder           = new \stdClass();
+		$wc_holder->customer = $wc_customer;
+		when( 'WC' )->justReturn( $wc_holder );
+
+		$shipping = new Shipping(
+			'Max van der Berg',
+			new Address( 'DE', '1 Main St', '', 'BE', 'Berlin', '10115' ),
+			null,
+			null,
+			array( new ShippingOption( 'flat', 'Flat rate', true, new Money( 5.0, 'EUR' ), 'SHIPPING' ) )
+		);
+
+		$shipping_factory = Mockery::mock( ShippingFactory::class );
+		$shipping_factory->shouldReceive( 'from_wc_customer' )->with( $wc_customer, true )->andReturn( $shipping );
+
+		$written  = array();
+		$wc_order = Mockery::mock( WC_Order::class )->shouldIgnoreMissing();
+		$wc_order->shouldReceive( 'get_items' )->andReturn( array() );
+		$wc_order->shouldReceive( 'set_shipping_address' )->andReturnUsing(
+			static function ( array $address ) use ( &$written ): void {
+				$written = $address;
+			}
+		);
+
+		$sut = new WooCommerceOrderCreator(
+			Mockery::mock( FundingSourceRenderer::class ),
+			Mockery::mock( SessionHandler::class ),
+			Mockery::mock( SubscriptionHelper::class ),
+			Mockery::mock( CartDataFactory::class ),
+			$shipping_factory,
+			Mockery::mock( PayerFactory::class ),
+			new ShippingNameSplitter()
+		);
+
+		$method = new ReflectionMethod( WooCommerceOrderCreator::class, 'configure_addresses' );
+		$method->setAccessible( true );
+		$method->invoke( $sut, $wc_order, null, null, true );
+
+		$this->assertSame( array( 'Max', 'van der Berg' ), array( $written['first_name'], $written['last_name'] ) );
 	}
 
 	private function create_shipping( string $name ): Shipping {
