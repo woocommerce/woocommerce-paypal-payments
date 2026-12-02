@@ -11,6 +11,7 @@ use WC_Order;
 use WC_Order_Item_Fee;
 use WC_Order_Item_Product;
 use WC_Product;
+use Brain\Monkey\Filters;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\Address;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\Order;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\Payer;
@@ -969,6 +970,27 @@ class WooCommerceOrderCreatorTest extends TestCase {
 			'recipient differs from the payer'                  => array( 'John Fitzgerald Kennedy', array( 'John Fitzgerald', 'Kennedy' ) ),
 			'single word recipient has no last name'            => array( 'Cher', array( 'Cher', '' ) ),
 		);
+	}
+
+	/**
+	 * GIVEN PayPal returned a shipping recipient
+	 * WHEN the WC order is created
+	 * THEN the shipping name filter receives exactly the split name and the full name
+	 */
+	public function test_shipping_name_filter_receives_split_name_and_full_name(): void {
+		Filters\expectApplied( 'woocommerce_paypal_payments_shipping_name' )
+			->once()
+			->with(
+				array(
+					'first_name' => 'John Fitzgerald',
+					'last_name'  => 'Kennedy',
+				),
+				'John Fitzgerald Kennedy'
+			);
+
+		$addresses = $this->create_wc_order_addresses( null, $this->create_shipping( 'John Fitzgerald Kennedy' ), null );
+
+		$this->assertSame( 'Kennedy', $addresses['shipping']['last_name'] );
 	}
 
 	/**
