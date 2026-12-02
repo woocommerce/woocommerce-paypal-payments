@@ -35,6 +35,8 @@ jobs:
       run: ddev config --web-environment-add="WP_VERSION=${{ matrix.wp-versions }}"
     - name: Configure DDEV WC
       run: ddev config --web-environment-add="WC_VERSION=${{ matrix.wc-versions }}"
+    - name: Configure DDEV debug output
+      run: ddev config --web-environment-add="WP_DEBUG_DISPLAY=false"
 
     - name: Start DDEV
       run: ddev start
