@@ -994,6 +994,28 @@ class WooCommerceOrderCreatorTest extends TestCase {
 	}
 
 	/**
+	 * GIVEN a callback on the shipping name filter that corrects a multi-word surname
+	 * WHEN the WC order is created
+	 * THEN the shipping first and last name are the filtered values
+	 */
+	public function test_shipping_name_filter_can_override_the_split(): void {
+		Filters\expectApplied( 'woocommerce_paypal_payments_shipping_name' )
+			->andReturn(
+				array(
+					'first_name' => 'Jan',
+					'last_name'  => 'van der Berg',
+				)
+			);
+
+		$addresses = $this->create_wc_order_addresses( null, $this->create_shipping( 'Jan van der Berg' ), null );
+
+		$this->assertSame(
+			array( 'Jan', 'van der Berg' ),
+			array( $addresses['shipping']['first_name'], $addresses['shipping']['last_name'] )
+		);
+	}
+
+	/**
 	 * GIVEN an order without a payer
 	 * AND PayPal returned a shipping recipient
 	 * WHEN the WC order is created
