@@ -12,6 +12,7 @@ namespace WooCommerce\PayPalCommerce\Axo\Gateway;
 use Psr\Log\LoggerInterface;
 use Exception;
 use WC_AJAX;
+use WP_Http;
 use WC_Order;
 use WC_Payment_Gateway;
 use WooCommerce\PayPalCommerce\ApiClient\Endpoint\OrderEndpoint;
@@ -299,7 +300,7 @@ class AxoGateway extends WC_Payment_Gateway {
 				$return_url = add_query_arg(
 					'token',
 					$order->id(),
-					home_url( WC_AJAX::get_endpoint( ReturnUrlEndpoint::ENDPOINT ) )
+					WP_Http::make_absolute_url( WC_AJAX::get_endpoint( ReturnUrlEndpoint::ENDPOINT ), home_url() )
 				);
 
 				// ReturnUrlEndpoint refuses a return with no proof. build_order_data()

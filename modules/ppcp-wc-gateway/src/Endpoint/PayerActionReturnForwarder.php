@@ -10,6 +10,7 @@ declare( strict_types = 1 );
 namespace WooCommerce\PayPalCommerce\WcGateway\Endpoint;
 
 use WC_AJAX;
+use WP_Http;
 use WooCommerce\PayPalCommerce\Http\RedirectorInterface;
 use WooCommerce\PayPalCommerce\Session\SessionHandler;
 
@@ -55,7 +56,7 @@ class PayerActionReturnForwarder {
 					'token'   => $token,
 					'PayerID' => $payer_id,
 				),
-				home_url( WC_AJAX::get_endpoint( ReturnUrlEndpoint::ENDPOINT ) )
+				WP_Http::make_absolute_url( WC_AJAX::get_endpoint( ReturnUrlEndpoint::ENDPOINT ), home_url() )
 			)
 		);
 	}
