@@ -971,6 +971,21 @@ class WooCommerceOrderCreatorTest extends TestCase {
 		);
 	}
 
+	/**
+	 * GIVEN an order without a payer
+	 * AND PayPal returned a shipping recipient
+	 * WHEN the WC order is created
+	 * THEN the billing name is the split shipping name
+	 */
+	public function test_billing_inherits_split_shipping_name_when_there_is_no_payer(): void {
+		$addresses = $this->create_wc_order_addresses( null, $this->create_shipping( 'John Fitzgerald Kennedy' ), null );
+
+		$this->assertSame(
+			array( 'John Fitzgerald', 'Kennedy' ),
+			array( $addresses['billing']['first_name'], $addresses['billing']['last_name'] )
+		);
+	}
+
 	private function create_shipping( string $name ): Shipping {
 		return new Shipping( $name, new Address( 'US', '1 Main St', '', 'NY', 'NYC', '10001' ) );
 	}
