@@ -9,6 +9,7 @@ declare (strict_types=1);
 namespace WooCommerce\PayPalCommerce\WcGateway\Endpoint;
 
 use WC_AJAX;
+use WP_Http;
 use WooCommerce\PayPalCommerce\Http\RedirectorInterface;
 use WooCommerce\PayPalCommerce\Session\SessionHandler;
 /**
@@ -43,6 +44,6 @@ class PayerActionReturnForwarder
         if ($token !== $this->session_handler->payer_action_order_id()) {
             return;
         }
-        $this->redirector->redirect(add_query_arg(array('token' => $token, 'PayerID' => $payer_id), home_url(WC_AJAX::get_endpoint(\WooCommerce\PayPalCommerce\WcGateway\Endpoint\ReturnUrlEndpoint::ENDPOINT))));
+        $this->redirector->redirect(add_query_arg(array('token' => $token, 'PayerID' => $payer_id), WP_Http::make_absolute_url(WC_AJAX::get_endpoint(\WooCommerce\PayPalCommerce\WcGateway\Endpoint\ReturnUrlEndpoint::ENDPOINT), home_url())));
     }
 }

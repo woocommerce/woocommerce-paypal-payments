@@ -11,6 +11,7 @@ namespace WooCommerce\PayPalCommerce\Axo\Gateway;
 use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
 use Exception;
 use WC_AJAX;
+use WP_Http;
 use WC_Order;
 use WC_Payment_Gateway;
 use WooCommerce\PayPalCommerce\ApiClient\Endpoint\OrderEndpoint;
@@ -220,7 +221,7 @@ class AxoGateway extends WC_Payment_Gateway
             $payer_action = $this->get_payer_action_url($order);
             // If 3DS verification is required, redirect with token in return URL.
             if ($payer_action) {
-                $return_url = add_query_arg('token', $order->id(), home_url(WC_AJAX::get_endpoint(ReturnUrlEndpoint::ENDPOINT)));
+                $return_url = add_query_arg('token', $order->id(), WP_Http::make_absolute_url(WC_AJAX::get_endpoint(ReturnUrlEndpoint::ENDPOINT), home_url()));
                 // ReturnUrlEndpoint refuses a return with no proof. build_order_data()
                 // already bound a secret to this same order, so reuse it: issuing a
                 // second one would replace it and invalidate the URL built there.

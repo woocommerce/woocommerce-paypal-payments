@@ -16,6 +16,7 @@ namespace WooCommerce\PayPalCommerce\SavePaymentMethods;
 use Exception;
 use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
 use WC_AJAX;
+use WP_Http;
 use WC_Order;
 use WooCommerce\PayPalCommerce\ApiClient\Endpoint\PaymentMethodTokensEndpoint;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\PaymentSource;
@@ -41,7 +42,7 @@ class FreeTrialVaultRedirect
     public function create_redirect_url(WC_Order $wc_order): string
     {
         $nonce = wp_generate_password(32, \false);
-        $return_url = add_query_arg(array('ppcp_vault_wc_order' => $wc_order->get_id(), 'ppcp_vault_nonce' => $nonce), home_url(WC_AJAX::get_endpoint(FreeTrialVaultReturnEndpoint::ENDPOINT)));
+        $return_url = add_query_arg(array('ppcp_vault_wc_order' => $wc_order->get_id(), 'ppcp_vault_nonce' => $nonce), WP_Http::make_absolute_url(WC_AJAX::get_endpoint(FreeTrialVaultReturnEndpoint::ENDPOINT), home_url()));
         $customer_id = is_user_logged_in() ? (string) get_user_meta(get_current_user_id(), '_ppcp_target_customer_id', \true) : '';
         /**
          * Suppress ArgumentTypeCoercion
