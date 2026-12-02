@@ -92,4 +92,13 @@ describe( 'splitShippingName()', () => {
 			] );
 		}
 	);
+
+	test( 'trims and collapses whitespace in the payer name parts it returns', () => {
+		expect(
+			splitShippingName( 'Mary Ann Smith', {
+				given_name: ' Mary  Ann ',
+				surname: 'Smith ',
+			} )
+		).toEqual( [ 'Mary Ann', 'Smith' ] );
+	} );
 } );
