@@ -77,4 +77,19 @@ describe( 'splitShippingName()', () => {
 			splitShippingName( 'Mary Ann van der Berg', payerName )
 		).toEqual( [ 'Mary Ann', 'van der Berg' ] );
 	} );
+
+	test.each( [
+		[ 'upper case', 'MARY ANN VAN DER BERG' ],
+		[ 'extra spaces', '  Mary   Ann  van der   Berg ' ],
+		[ 'tabs', 'Mary\tAnn\tvan der Berg' ],
+		[ 'non-breaking spaces', 'Mary Ann van der Berg' ],
+	] )(
+		'matches the payer ignoring differences in %s and keeps the payer spelling',
+		( _label, fullName ) => {
+			expect( splitShippingName( fullName, payerName ) ).toEqual( [
+				'Mary Ann',
+				'van der Berg',
+			] );
+		}
+	);
 } );
