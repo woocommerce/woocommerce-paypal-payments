@@ -294,6 +294,21 @@ class WooCommerceOrderCreator {
 	}
 
 	/**
+	 * @return array{first_name: string, last_name: string}
+	 */
+	private function split_shipping_name( string $full_name, ?Payer $payer ): array {
+		list( $first_name, $last_name ) = $this->shipping_name_splitter->split_for_payer(
+			$full_name,
+			$payer ? $payer->name() : null
+		);
+
+		return array(
+			'first_name' => $first_name,
+			'last_name'  => $last_name,
+		);
+	}
+
+	/**
 	 * Configures the shipping & billing addresses for WC order from given payer.
 	 *
 	 * @throws WC_Data_Exception|RuntimeException When failing to configure shipping.
@@ -365,10 +380,12 @@ class WooCommerceOrderCreator {
 		if ( $shipping ) {
 			$address = $shipping->address();
 			if ( $address ) {
+				$shipping_name_parts = $this->split_shipping_name( (string) $shipping->name(), $payer );
+
 				$shipping_phone   = $shipping->phone_number();
 				$shipping_address = array(
-					'first_name' => $shipping->name(),
-					'last_name'  => '',
+					'first_name' => $shipping_name_parts['first_name'],
+					'last_name'  => $shipping_name_parts['last_name'],
 					'address_1'  => $address->address_line_1(),
 					'address_2'  => $address->address_line_2(),
 					'city'       => $address->admin_area_2(),
