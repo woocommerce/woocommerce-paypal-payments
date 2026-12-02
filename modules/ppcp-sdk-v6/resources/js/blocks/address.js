@@ -8,7 +8,7 @@
  * @package
  */
 
-import { splitFullName } from '../utils/name';
+import { splitShippingName } from '../utils/name';
 
 /**
  * Maps a PayPal API address (snake_case Orders v2 fields) to WC fields.
@@ -61,7 +61,7 @@ function paypalOrderToWcShippingAddress( order ) {
 	}
 
 	const [ firstName, lastName ] = shipping.name?.full_name
-		? splitFullName( shipping.name.full_name )
+		? splitShippingName( shipping.name.full_name, order.payer?.name )
 		: [ '', '' ];
 
 	return {
