@@ -85,4 +85,18 @@ class ShippingNameSplitterTest extends TestCase {
 			'empty name does not match an empty payer'        => array( '', new PayerName( '', '' ), array( '', '' ) ),
 		);
 	}
+
+	/**
+	 * GIVEN a PayPal payer whose stored given name and surname carry extra whitespace
+	 * AND a shipping recipient name that is the payer
+	 * WHEN the name is split for the payer
+	 * THEN the payer's given name and surname are returned trimmed
+	 * AND whitespace runs inside them are collapsed to a single space
+	 */
+	public function test_split_for_payer_cleans_whitespace_in_the_payer_name_parts(): void {
+		$sut   = new ShippingNameSplitter();
+		$payer = new PayerName( ' Mary  Ann ', 'Smith ' );
+
+		$this->assertSame( array( 'Mary Ann', 'Smith' ), $sut->split_for_payer( 'Mary Ann Smith', $payer ) );
+	}
 }
