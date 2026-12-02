@@ -101,4 +101,13 @@ describe( 'splitShippingName()', () => {
 			} )
 		).toEqual( [ 'Mary Ann', 'Smith' ] );
 	} );
+
+	test( 'falls back to the last-word split when the recipient differs from the payer', () => {
+		expect(
+			splitShippingName( 'John Fitzgerald Kennedy', {
+				given_name: 'Jane',
+				surname: 'Doe',
+			} )
+		).toEqual( [ 'John Fitzgerald', 'Kennedy' ] );
+	} );
 } );
