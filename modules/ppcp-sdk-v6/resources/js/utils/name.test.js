@@ -120,4 +120,13 @@ describe( 'splitShippingName()', () => {
 			] );
 		}
 	);
+
+	test.each( [ [ '' ], [ '   ' ] ] )(
+		'returns empty parts for the blank full name %j when the payer has empty names',
+		( fullName ) => {
+			expect(
+				splitShippingName( fullName, { given_name: '', surname: '' } )
+			).toEqual( [ '', '' ] );
+		}
+	);
 } );
