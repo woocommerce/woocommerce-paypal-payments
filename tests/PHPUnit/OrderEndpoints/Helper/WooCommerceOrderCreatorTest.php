@@ -505,7 +505,8 @@ class WooCommerceOrderCreatorTest extends TestCase {
 			Mockery::mock( SubscriptionHelper::class ),
 			Mockery::mock( CartDataFactory::class ),
 			Mockery::mock( ShippingFactory::class ),
-			Mockery::mock( PayerFactory::class )
+			Mockery::mock( PayerFactory::class ),
+			new ShippingNameSplitter()
 		);
 
 		$result = $sut->create_from_paypal_order( $order, $cart_data );
@@ -551,7 +552,8 @@ class WooCommerceOrderCreatorTest extends TestCase {
 			Mockery::mock( SubscriptionHelper::class ),
 			Mockery::mock( CartDataFactory::class ),
 			Mockery::mock( ShippingFactory::class ),
-			Mockery::mock( PayerFactory::class )
+			Mockery::mock( PayerFactory::class ),
+			new ShippingNameSplitter()
 		);
 
 		try {
@@ -621,7 +623,8 @@ class WooCommerceOrderCreatorTest extends TestCase {
 			Mockery::mock( SubscriptionHelper::class ),
 			Mockery::mock( CartDataFactory::class ),
 			Mockery::mock( ShippingFactory::class ),
-			Mockery::mock( PayerFactory::class )
+			Mockery::mock( PayerFactory::class ),
+			new ShippingNameSplitter()
 		);
 
 		$method = new ReflectionMethod( WooCommerceOrderCreator::class, 'configure_addresses' );
@@ -689,7 +692,8 @@ class WooCommerceOrderCreatorTest extends TestCase {
 			Mockery::mock( SubscriptionHelper::class ),
 			Mockery::mock( CartDataFactory::class ),
 			Mockery::mock( ShippingFactory::class ),
-			Mockery::mock( PayerFactory::class )
+			Mockery::mock( PayerFactory::class ),
+			new ShippingNameSplitter()
 		);
 
 		$method = new ReflectionMethod( WooCommerceOrderCreator::class, 'configure_addresses' );
@@ -1031,7 +1035,8 @@ class WooCommerceOrderCreatorTest extends TestCase {
 			Mockery::mock( SubscriptionHelper::class ),
 			Mockery::mock( CartDataFactory::class ),
 			Mockery::mock( ShippingFactory::class ),
-			new PayerFactory( new AddressFactory() )
+			new PayerFactory( new AddressFactory() ),
+			new ShippingNameSplitter()
 		);
 
 		$sut->create_from_paypal_order(
@@ -1054,7 +1059,8 @@ class WooCommerceOrderCreatorTest extends TestCase {
 			$subscription_helper ?? Mockery::mock( SubscriptionHelper::class ),
 			Mockery::mock( CartDataFactory::class ),
 			Mockery::mock( ShippingFactory::class ),
-			Mockery::mock( PayerFactory::class )
+			Mockery::mock( PayerFactory::class ),
+			new ShippingNameSplitter()
 		);
 	}
 

@@ -70,13 +70,16 @@ class WooCommerceOrderCreator {
 
 	protected PayerFactory $payer_factory;
 
+	protected ShippingNameSplitter $shipping_name_splitter;
+
 	public function __construct(
 		FundingSourceRenderer $funding_source_renderer,
 		SessionHandler $session_handler,
 		SubscriptionHelper $subscription_helper,
 		CartDataFactory $cart_data_factory,
 		ShippingFactory $shipping_factory,
-		PayerFactory $payer_factory
+		PayerFactory $payer_factory,
+		ShippingNameSplitter $shipping_name_splitter
 	) {
 		$this->funding_source_renderer = $funding_source_renderer;
 		$this->session_handler         = $session_handler;
@@ -84,6 +87,7 @@ class WooCommerceOrderCreator {
 		$this->cart_data_factory       = $cart_data_factory;
 		$this->shipping_factory        = $shipping_factory;
 		$this->payer_factory           = $payer_factory;
+		$this->shipping_name_splitter  = $shipping_name_splitter;
 	}
 
 	/**
