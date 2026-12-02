@@ -62,3 +62,7 @@ jobs:
 
     - name: Run PHPUnit
       run: ddev exec phpunit --exclude skip-ci -c tests/integration/phpunit.xml.dist
+
+    - name: Show WordPress debug log
+      if: failure()
+      run: ddev exec cat .ddev/wordpress/wp-content/debug.log || true
