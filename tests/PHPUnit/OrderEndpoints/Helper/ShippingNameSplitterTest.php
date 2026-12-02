@@ -3,6 +3,7 @@ declare( strict_types = 1 );
 
 namespace WooCommerce\PayPalCommerce\OrderEndpoints\Helper;
 
+use WooCommerce\PayPalCommerce\ApiClient\Entity\PayerName;
 use WooCommerce\PayPalCommerce\TestCase;
 
 /**
@@ -50,6 +51,38 @@ class ShippingNameSplitterTest extends TestCase {
 			'multi-word surname is split on the last word (known limitation)' => array( 'Jan van der Berg', array( 'Jan van der', 'Berg' ) ),
 			'double surname is split on the last word (known limitation)'     => array( 'José García Pérez', array( 'José García', 'Pérez' ) ),
 			'surname prefix is split on the last word (known limitation)'     => array( 'John Van Doe', array( 'John Van', 'Doe' ) ),
+		);
+	}
+
+	/**
+	 * GIVEN a PayPal payer with a name
+	 * AND a shipping recipient name that is, or is not, the payer
+	 * WHEN the name is split for the payer
+	 * THEN the payer's own given name and surname are used when the recipient is the payer,
+	 *      ignoring case and whitespace differences
+	 * AND the plain split is used otherwise
+	 *
+	 * @dataProvider split_for_payer_provider
+	 */
+	public function test_split_for_payer_uses_payer_name_only_when_recipient_is_the_payer(
+		string $full_name,
+		?PayerName $payer_name,
+		array $expected
+	): void {
+		$sut = new ShippingNameSplitter();
+
+		$this->assertSame( $expected, $sut->split_for_payer( $full_name, $payer_name ) );
+	}
+
+	public function split_for_payer_provider(): array {
+		$payer = new PayerName( 'Mary Ann', 'van der Berg' );
+
+		return array(
+			'recipient is the payer keeps the payer parts'    => array( 'Mary Ann van der Berg', $payer, array( 'Mary Ann', 'van der Berg' ) ),
+			'case and whitespace differences still match'     => array( 'mary ann  VAN DER BERG', $payer, array( 'Mary Ann', 'van der Berg' ) ),
+			'different recipient is split'                    => array( 'John Fitzgerald Kennedy', $payer, array( 'John Fitzgerald', 'Kennedy' ) ),
+			'no payer name is split'                          => array( 'Mary Ann van der Berg', null, array( 'Mary Ann van der', 'Berg' ) ),
+			'empty name does not match an empty payer'        => array( '', new PayerName( '', '' ), array( '', '' ) ),
 		);
 	}
 }
