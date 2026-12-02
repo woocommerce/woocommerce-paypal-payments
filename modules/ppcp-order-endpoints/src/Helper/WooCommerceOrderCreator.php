@@ -302,9 +302,30 @@ class WooCommerceOrderCreator {
 			$payer ? $payer->name() : null
 		);
 
-		return array(
+		$default_name_parts = array(
 			'first_name' => $first_name,
 			'last_name'  => $last_name,
+		);
+
+		/**
+		 * Filters the first and last name split from the shipping name PayPal returned, for server-created orders only.
+		 *
+		 * @param array{first_name: string, last_name: string} $name_parts The split name; callbacks may change either key.
+		 * @param string                                       $full_name  The shipping name as PayPal returned it.
+		 */
+		$filtered_name_parts = apply_filters(
+			'woocommerce_paypal_payments_shipping_name',
+			$default_name_parts,
+			$full_name
+		);
+
+		if ( ! is_array( $filtered_name_parts ) || ! is_string( $filtered_name_parts['first_name'] ?? null ) || ! is_string( $filtered_name_parts['last_name'] ?? null ) ) {
+			return $default_name_parts;
+		}
+
+		return array(
+			'first_name' => $filtered_name_parts['first_name'],
+			'last_name'  => $filtered_name_parts['last_name'],
 		);
 	}
 
