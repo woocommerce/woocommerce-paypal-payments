@@ -1244,7 +1244,8 @@ class SdkV6Manager {
 	 * so sandbox testers elsewhere simulate the billing country instead.
 	 */
 	private function test_buyer_country(): string {
-		if ( ! $this->environment->is_sandbox() || ! defined( 'WP_DEBUG' ) || ! WP_DEBUG ) {
+		// constant(): the WordPress stubs declare WP_DEBUG as false.
+		if ( ! $this->environment->is_sandbox() || ! defined( 'WP_DEBUG' ) || ! constant( 'WP_DEBUG' ) ) {
 			return '';
 		}
 
