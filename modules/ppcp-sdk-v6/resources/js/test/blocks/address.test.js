@@ -75,6 +75,26 @@ describe( 'paypalOrderToWcAddresses', () => {
 		expect( shippingAddress.address_1 ).toBe( 'WooVille 12' );
 	} );
 
+	test( 'uses the payer name parts for shipping when the recipient is the payer', () => {
+		const { shippingAddress } = paypalOrderToWcAddresses( {
+			...shippingOnlyOrder,
+			purchase_units: [
+				{
+					shipping: {
+						...shippingOnlyOrder.purchase_units[ 0 ].shipping,
+						name: { full_name: 'Mary Ann van der Berg' },
+					},
+				},
+			],
+			payer: {
+				name: { given_name: 'Mary Ann', surname: 'van der Berg' },
+			},
+		} );
+
+		expect( shippingAddress.first_name ).toBe( 'Mary Ann' );
+		expect( shippingAddress.last_name ).toBe( 'van der Berg' );
+	} );
+
 	test( 'falls back to the shipping address when the payer has no address', () => {
 		const { billingAddress } = paypalOrderToWcAddresses( {
 			...shippingOnlyOrder,
