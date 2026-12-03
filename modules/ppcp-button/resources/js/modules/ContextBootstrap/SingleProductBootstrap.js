@@ -290,7 +290,7 @@ class SingleProductBootstrap {
 						currency: PayPalCommerceGateway.currency,
 						intent: 'subscription',
 						vault: true,
-						disable_funding:
+						disableFunding:
 							this.gateway.url_params[ 'disable-funding' ],
 					},
 					actionHandler.subscriptionsConfiguration(

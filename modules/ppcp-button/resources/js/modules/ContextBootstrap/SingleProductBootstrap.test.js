@@ -115,6 +115,7 @@ describe( 'SingleProductBootstrap render', () => {
 		global.PayPalCommerceGateway.data_client_id.paypal_subscriptions_enabled = true;
 		global.PayPalCommerceGateway.subscription_plan_id = 'PLAN-1';
 		const instance = buildBootstrap();
+		instance.gateway.url_params = { 'disable-funding': 'card,venmo' };
 
 		instance.render();
 
@@ -122,6 +123,10 @@ describe( 'SingleProductBootstrap render', () => {
 			'PLAN-1'
 		);
 		expect( mockLoadPaypalJsScript ).toHaveBeenCalledTimes( 1 );
+		// PayPal rejects the snake_case `disable_funding` query param with HTTP 400.
+		const [ options ] = mockLoadPaypalJsScript.mock.calls[ 0 ];
+		expect( options.disableFunding ).toBe( 'card,venmo' );
+		expect( options ).not.toHaveProperty( 'disable_funding' );
 		expect( instance.subscriptionButtonsLoaded ).toBe( true );
 		expect( instance.renderer.render ).not.toHaveBeenCalled();
 	} );
