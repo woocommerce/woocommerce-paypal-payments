@@ -125,7 +125,10 @@ class ApproveSubscriptionEndpoint implements EndpointInterface {
 				WC()->session->set( 'ppcp_subscription_cart_hash', WC()->cart->get_cart_hash() );
 			}
 
-			if ( $this->pay_now_order_handler->applies( $data ) ) {
+			// A PayPal subscription order carries no shipping options, so a cart
+			// that needs shipping cannot become a WC order here: the buyer picks
+			// shipping on the checkout the client falls back to.
+			if ( $this->pay_now_order_handler->applies( $data ) && ! $this->cart_needs_shipping() ) {
 				$redirect_url = $this->pay_now_order_handler->pay( $order );
 				wp_send_json_success( array( 'order_received_url' => $redirect_url ) );
 			}
@@ -146,6 +149,12 @@ class ApproveSubscriptionEndpoint implements EndpointInterface {
 				)
 			);
 		}
+	}
+
+	private function cart_needs_shipping(): bool {
+		$cart = WC()->cart;
+
+		return $cart instanceof \WC_Cart && $cart->needs_shipping();
 	}
 
 	/**
