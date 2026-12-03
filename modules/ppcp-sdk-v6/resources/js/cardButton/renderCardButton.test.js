@@ -1,3 +1,5 @@
+import '@ppcp-test/helpers/silenceConsole';
+
 const mockCreateOrder = jest.fn();
 jest.mock( '../endpointsAdapter', () => ( {
 	createOrder: ( ...args ) => mockCreateOrder( ...args ),
@@ -13,7 +15,7 @@ jest.mock( '../methods/gatewayPlacement', () => ( {
 	revealMethodGateway: ( ...args ) => mockRevealWalletGateway( ...args ),
 } ) );
 
-import { initCardButton } from './renderCardButton';
+import { closeCardForm, initCardButton } from './renderCardButton';
 
 const baseConfig = ( overrides = {} ) => ( {
 	page_context: 'checkout',
@@ -34,6 +36,11 @@ function sessionsWithCard( session ) {
 beforeEach( () => {
 	jest.clearAllMocks();
 	document.body.innerHTML = '<div id="card-button-wrapper"></div>';
+} );
+
+// The opened session is module state; forget it so no test inherits one.
+afterEach( () => {
+	closeCardForm( baseConfig() );
 } );
 
 describe( 'initCardButton', () => {
@@ -173,7 +180,10 @@ describe( 'initCardButton', () => {
 	} );
 
 	test( 'starts the session with the button as target and forwards the gateway id to createOrder on bcdc-click', async () => {
-		const session = { start: jest.fn().mockResolvedValue( undefined ) };
+		const session = {
+			start: jest.fn().mockResolvedValue( undefined ),
+			cancel: jest.fn(),
+		};
 		const config = baseConfig();
 		mockCreateOrder.mockReturnValue( 'ORDER_PROMISE' );
 
@@ -201,7 +211,10 @@ describe( 'initCardButton', () => {
 
 	test( 'routes a thrown session.start error to handleError', async () => {
 		const error = new Error( 'card session failed' );
-		const session = { start: jest.fn().mockRejectedValue( error ) };
+		const session = {
+			start: jest.fn().mockRejectedValue( error ),
+			cancel: jest.fn(),
+		};
 
 		await initCardButton( baseConfig(), sessionsWithCard( session ) );
 
@@ -213,5 +226,217 @@ describe( 'initCardButton', () => {
 		await Promise.resolve();
 
 		expect( mockHandleError ).toHaveBeenCalledWith( error );
+	} );
+} );
+
+describe( 'closeCardForm', () => {
+	const cardButton = () =>
+		document.querySelector(
+			'#card-button-wrapper paypal-basic-card-button'
+		);
+
+	async function renderAndClick( session ) {
+		await initCardButton( baseConfig(), sessionsWithCard( session ) );
+		cardButton().dispatchEvent( new Event( 'bcdc-click' ) );
+		await Promise.resolve();
+	}
+
+	const openSession = () => ( {
+		start: jest.fn().mockResolvedValue( undefined ),
+		cancel: jest.fn(),
+	} );
+
+	test( 'cancels the session whose card form the buyer opened', async () => {
+		const session = openSession();
+		await renderAndClick( session );
+
+		closeCardForm( baseConfig() );
+
+		expect( session.cancel ).toHaveBeenCalledTimes( 1 );
+	} );
+
+	test( 'empties the card wrapper after the form was closed, because the SDK can leave the old button disabled', async () => {
+		await renderAndClick( openSession() );
+
+		closeCardForm( baseConfig() );
+
+		expect(
+			document.querySelector( '#card-button-wrapper' ).childElementCount
+		).toBe( 0 );
+	} );
+
+	test( 'does nothing when the buyer never opened the card form', async () => {
+		const session = openSession();
+		await initCardButton( baseConfig(), sessionsWithCard( session ) );
+
+		closeCardForm( baseConfig() );
+
+		expect( session.cancel ).not.toHaveBeenCalled();
+		expect( cardButton() ).not.toBeNull();
+	} );
+
+	test( 'renders a fresh button into the emptied wrapper', async () => {
+		const session = openSession();
+		await renderAndClick( session );
+		const oldButton = cardButton();
+		closeCardForm( baseConfig() );
+
+		await initCardButton( baseConfig(), sessionsWithCard( session ) );
+
+		expect( cardButton() ).not.toBeNull();
+		expect( cardButton() ).not.toBe( oldButton );
+	} );
+
+	test( 'cancels only once when called again after the form was closed', async () => {
+		const session = openSession();
+		await renderAndClick( session );
+
+		closeCardForm( baseConfig() );
+		closeCardForm( baseConfig() );
+
+		expect( session.cancel ).toHaveBeenCalledTimes( 1 );
+	} );
+
+	test( 'cancels again after the buyer reopens the form on the fresh button', async () => {
+		const session = openSession();
+		await renderAndClick( session );
+		closeCardForm( baseConfig() );
+		await initCardButton( baseConfig(), sessionsWithCard( session ) );
+		cardButton().dispatchEvent( new Event( 'bcdc-click' ) );
+		await Promise.resolve();
+
+		closeCardForm( baseConfig() );
+
+		expect( session.cancel ).toHaveBeenCalledTimes( 2 );
+	} );
+
+	test( 'swallows a cancel failure without showing a checkout error notice', async () => {
+		const session = openSession();
+		session.cancel.mockImplementation( () => {
+			throw new Error( 'cancel failed' );
+		} );
+		await renderAndClick( session );
+
+		expect( () => closeCardForm( baseConfig() ) ).not.toThrow();
+		expect( mockHandleError ).not.toHaveBeenCalled();
+	} );
+
+	test( 'still empties the card wrapper when cancel fails', async () => {
+		const session = openSession();
+		session.cancel.mockImplementation( () => {
+			throw new Error( 'cancel failed' );
+		} );
+		await renderAndClick( session );
+
+		closeCardForm( baseConfig() );
+
+		expect(
+			document.querySelector( '#card-button-wrapper' ).childElementCount
+		).toBe( 0 );
+	} );
+
+	describe( 'closed notice', () => {
+		const NOTICE_SELECTOR = '.ppcp-card-form-closed-notice';
+		const notices = () => document.querySelectorAll( NOTICE_SELECTOR );
+
+		const changePaymentMethodInput = ( name ) => {
+			const input = document.createElement( 'input' );
+			input.name = name;
+			document.body.appendChild( input );
+			input.dispatchEvent( new Event( 'change', { bubbles: true } ) );
+		};
+
+		async function openAndClose( session = openSession() ) {
+			await renderAndClick( session );
+			closeCardForm( baseConfig() );
+			return session;
+		}
+
+		test( 'shows the notice right before the card wrapper, outside it', async () => {
+			await openAndClose();
+
+			const wrapper = document.querySelector( '#card-button-wrapper' );
+			const notice = wrapper.previousElementSibling;
+			expect( notice ).toBe( document.querySelector( NOTICE_SELECTOR ) );
+			expect( notice.classList.contains( 'woocommerce-info' ) ).toBe(
+				true
+			);
+			expect( notice.getAttribute( 'role' ) ).toBe( 'status' );
+			expect( notice.textContent ).toBe(
+				'Your order total changed, so the card form was closed. Click the card button again to pay the new total.'
+			);
+			expect( wrapper.contains( notice ) ).toBe( false );
+		} );
+
+		test( 'shows only one notice when the form is reopened and closed again', async () => {
+			const session = await openAndClose();
+			await initCardButton( baseConfig(), sessionsWithCard( session ) );
+			cardButton().dispatchEvent( new Event( 'bcdc-click' ) );
+			await Promise.resolve();
+
+			closeCardForm( baseConfig() );
+
+			expect( notices() ).toHaveLength( 1 );
+		} );
+
+		test( 'shows no notice when no form was opened', async () => {
+			await initCardButton(
+				baseConfig(),
+				sessionsWithCard( openSession() )
+			);
+
+			closeCardForm( baseConfig() );
+
+			expect( notices() ).toHaveLength( 0 );
+		} );
+
+		test( 'shows no notice when the card wrapper is missing', async () => {
+			await renderAndClick( openSession() );
+			document.querySelector( '#card-button-wrapper' ).remove();
+
+			expect( () => closeCardForm( baseConfig() ) ).not.toThrow();
+
+			expect( notices() ).toHaveLength( 0 );
+		} );
+
+		test( 'removes the notice when the buyer clicks the new card button', async () => {
+			const session = await openAndClose();
+			await initCardButton( baseConfig(), sessionsWithCard( session ) );
+			expect( notices() ).toHaveLength( 1 );
+
+			cardButton().dispatchEvent( new Event( 'bcdc-click' ) );
+
+			expect( notices() ).toHaveLength( 0 );
+		} );
+
+		test( 'removes the notice when the buyer picks a payment method', async () => {
+			await openAndClose();
+
+			changePaymentMethodInput( 'payment_method' );
+
+			expect( notices() ).toHaveLength( 0 );
+		} );
+
+		test( 'keeps the notice when another input changes', async () => {
+			await openAndClose();
+
+			changePaymentMethodInput( 'billing_email' );
+
+			expect( notices() ).toHaveLength( 1 );
+		} );
+
+		test( 'removes a later notice on a payment method change after an earlier one was removed', async () => {
+			const session = await openAndClose();
+			changePaymentMethodInput( 'payment_method' );
+			await initCardButton( baseConfig(), sessionsWithCard( session ) );
+			cardButton().dispatchEvent( new Event( 'bcdc-click' ) );
+			await Promise.resolve();
+			closeCardForm( baseConfig() );
+			expect( notices() ).toHaveLength( 1 );
+
+			changePaymentMethodInput( 'payment_method' );
+
+			expect( notices() ).toHaveLength( 0 );
+		} );
 	} );
 } );
