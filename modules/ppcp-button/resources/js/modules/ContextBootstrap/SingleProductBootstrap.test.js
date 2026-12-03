@@ -15,7 +15,7 @@ jest.mock( '@ppcp-button/ActionHandler/SingleProductActionHandler', () =>
 	} ) )
 );
 
-const mockLoadPaypalJsScript = jest.fn();
+const mockLoadPaypalJsScript = jest.fn( () => Promise.resolve() );
 jest.mock( '@ppcp-button/Helper/ScriptLoading', () => ( {
 	loadPaypalJsScript: ( ...args ) => mockLoadPaypalJsScript( ...args ),
 } ) );
@@ -66,7 +66,6 @@ function buildBootstrap( overrides = {} ) {
 	};
 	instance.renderer = { render: jest.fn() };
 	instance.errorHandler = {};
-	instance.subscriptionButtonsLoaded = false;
 	instance.variations = jest.fn( () => null );
 	instance.form = jest.fn( () => null );
 
@@ -115,6 +114,7 @@ describe( 'SingleProductBootstrap render', () => {
 		global.PayPalCommerceGateway.data_client_id.paypal_subscriptions_enabled = true;
 		global.PayPalCommerceGateway.subscription_plan_id = 'PLAN-1';
 		const instance = buildBootstrap();
+		instance.gateway.url_params = { 'disable-funding': 'card,venmo' };
 
 		instance.render();
 
@@ -122,7 +122,11 @@ describe( 'SingleProductBootstrap render', () => {
 			'PLAN-1'
 		);
 		expect( mockLoadPaypalJsScript ).toHaveBeenCalledTimes( 1 );
-		expect( instance.subscriptionButtonsLoaded ).toBe( true );
+		const [ options ] = mockLoadPaypalJsScript.mock.calls[ 0 ];
+		expect( options.disableFunding ).toBe( 'card,venmo' );
+		expect( options ).not.toHaveProperty( 'disable_funding' );
+		expect( options.dataNamespace ).toBe( 'ppcpPaypalSubscriptions' );
+		expect( instance.subscriptionButtonsPlan ).toBe( 'PLAN-1' );
 		expect( instance.renderer.render ).not.toHaveBeenCalled();
 	} );
 
@@ -130,7 +134,7 @@ describe( 'SingleProductBootstrap render', () => {
 		global.PayPalCommerceGateway.data_client_id.has_subscriptions = true;
 		global.PayPalCommerceGateway.data_client_id.paypal_subscriptions_enabled = true;
 		global.PayPalCommerceGateway.subscription_plan_id = 'PLAN-1';
-		const instance = buildBootstrap( { subscriptionButtonsLoaded: true } );
+		const instance = buildBootstrap( { subscriptionButtonsPlan: 'PLAN-1' } );
 
 		instance.render();
 
@@ -225,6 +229,132 @@ describe( 'SingleProductBootstrap render', () => {
 		expect(
 			document.querySelector( '#ppc-button-ppcp-gateway .stale-button' )
 		).toBeNull();
+	} );
+
+	describe( 'with a PayPal subscription plan', () => {
+		let mockButtonsRender;
+
+		const enableSubscriptions = ( plan = 'PLAN-1' ) => {
+			global.PayPalCommerceGateway.data_client_id.has_subscriptions = true;
+			global.PayPalCommerceGateway.data_client_id.paypal_subscriptions_enabled = true;
+			global.PayPalCommerceGateway.subscription_plan_id = plan;
+		};
+
+		beforeEach( () => {
+			mockButtonsRender = jest.fn();
+			window.paypal = {
+				Buttons: jest.fn( () => ( { render: mockButtonsRender } ) ),
+			};
+		} );
+
+		afterEach( () => {
+			delete window.paypal;
+		} );
+
+		test( 'reuses the page SDK when it already has subscription intent', () => {
+			enableSubscriptions();
+			const instance = buildBootstrap();
+			instance.gateway.url_params = { intent: 'subscription' };
+
+			instance.render();
+
+			expect( window.paypal.Buttons ).toHaveBeenCalledWith( {
+				plan: 'PLAN-1',
+			} );
+			expect( mockButtonsRender ).toHaveBeenCalledWith(
+				'#ppc-button-ppcp-gateway'
+			);
+			expect( mockLoadPaypalJsScript ).not.toHaveBeenCalled();
+			expect( instance.subscriptionButtonsPlan ).toBe( 'PLAN-1' );
+		} );
+
+		test.each( [
+			[ 'the page SDK intent is not subscription', 'capture', true ],
+			[ 'window.paypal.Buttons is not a function', 'subscription', false ],
+		] )( 'loads a separate SDK when %s', ( _name, intent, hasButtons ) => {
+			enableSubscriptions();
+			if ( ! hasButtons ) {
+				window.paypal = {};
+			}
+			const instance = buildBootstrap();
+			instance.gateway.url_params = { intent };
+
+			instance.render();
+
+			expect( mockLoadPaypalJsScript ).toHaveBeenCalledTimes( 1 );
+			expect( mockButtonsRender ).not.toHaveBeenCalled();
+		} );
+
+		test( 'retries loading the separate SDK on the next render after a load failure', async () => {
+			const consoleError = jest
+				.spyOn( console, 'error' )
+				.mockImplementation( () => {} );
+			mockLoadPaypalJsScript.mockImplementationOnce( () =>
+				Promise.reject( new Error( 'load failed' ) )
+			);
+			enableSubscriptions();
+			const instance = buildBootstrap();
+			instance.gateway.url_params = { intent: 'capture' };
+
+			instance.render();
+			await new Promise( ( resolve ) => setTimeout( resolve, 0 ) );
+
+			expect( instance.subscriptionButtonsPlan ).toBeNull();
+
+			instance.render();
+
+			expect( mockLoadPaypalJsScript ).toHaveBeenCalledTimes( 2 );
+			consoleError.mockRestore();
+		} );
+
+		test( 'does not render the same plan again', () => {
+			enableSubscriptions();
+			const instance = buildBootstrap();
+			instance.gateway.url_params = { intent: 'subscription' };
+
+			instance.render();
+			document.getElementById( 'ppc-button-ppcp-gateway' ).innerHTML =
+				'<div class="rendering-button"></div>';
+			instance.render();
+
+			expect( window.paypal.Buttons ).toHaveBeenCalledTimes( 1 );
+			expect( mockLoadPaypalJsScript ).not.toHaveBeenCalled();
+			expect(
+				document.querySelector( '.rendering-button' )
+			).not.toBeNull();
+		} );
+
+		test( 'renders again when the plan changes', () => {
+			enableSubscriptions( 'PLAN-1' );
+			const instance = buildBootstrap();
+			instance.gateway.url_params = { intent: 'subscription' };
+
+			instance.render();
+			global.PayPalCommerceGateway.subscription_plan_id = 'PLAN-2';
+			instance.render();
+
+			expect( window.paypal.Buttons ).toHaveBeenCalledTimes( 2 );
+			expect( window.paypal.Buttons ).toHaveBeenLastCalledWith( {
+				plan: 'PLAN-2',
+			} );
+		} );
+
+		test( 'renders the plan again after a standard render in between', () => {
+			enableSubscriptions( 'PLAN-1' );
+			const instance = buildBootstrap();
+			instance.gateway.url_params = { intent: 'subscription' };
+
+			instance.render();
+			instance.gateway.vaultingEnabled = false;
+			instance.gateway.manualRenewalEnabled = '1';
+			global.PayPalCommerceGateway.subscription_plan_id = '';
+			instance.render();
+			global.PayPalCommerceGateway.subscription_plan_id = 'PLAN-1';
+			instance.render();
+
+			expect( instance.renderer.render ).toHaveBeenCalledTimes( 1 );
+			expect( window.paypal.Buttons ).toHaveBeenCalledTimes( 2 );
+		} );
 	} );
 } );
 

@@ -250,12 +250,43 @@ class ApproveSubscriptionEndpointTest extends TestCase
 	}
 
 	/**
+	 * GIVEN a subscription approval to which the Pay Now handler applies
+	 * AND the cart contains shippable products
+	 * WHEN the approval request is handled
+	 * THEN the order is not paid and the response carries no URL
+	 * AND the client can fall back to the checkout, where shipping is chosen
+	 */
+	public function test_approval_does_not_pay_when_cart_needs_shipping(): void
+	{
+		$responses = $this->handle_approval( true, '', true );
+
+		$this->assertSame( array( null ), $responses );
+	}
+
+	/**
+	 * GIVEN a subscription approval to which the Pay Now handler applies
+	 * AND the cart contains no shippable products
+	 * WHEN the approval request is handled
+	 * THEN the order is paid and the response carries the URL returned by the handler
+	 */
+	public function test_approval_pays_when_cart_does_not_need_shipping(): void
+	{
+		$redirect  = 'https://shop.example/checkout/order-received/56/?key=wc_order_def';
+		$responses = $this->handle_approval( true, $redirect );
+
+		$this->assertSame( array( 'order_received_url' => $redirect ), $responses[0] );
+	}
+
+	/**
 	 * Runs an approval for which the handler applies or not, and returns the given URL when it pays.
 	 *
 	 * @return array The payloads sent with wp_send_json_success().
 	 */
-	private function handle_approval( bool $applies, string $redirect = '' ): array
-	{
+	private function handle_approval(
+		bool $applies,
+		string $redirect = '',
+		bool $needs_shipping = false
+	): array {
 		$order = Mockery::mock( Order::class );
 		$order->shouldReceive( 'purchase_units' )->andReturn( array() );
 
@@ -264,7 +295,7 @@ class ApproveSubscriptionEndpointTest extends TestCase
 		$this->order_endpoint->shouldReceive( 'order' )->with( 'ORDER-1' )->andReturn( $order );
 		$this->session_handler->shouldReceive( 'replace_order' );
 		$this->pay_now_order_handler->shouldReceive( 'applies' )->andReturn( $applies );
-		if ( $applies ) {
+		if ( $applies && ! $needs_shipping ) {
 			$this->pay_now_order_handler->shouldReceive( 'pay' )
 				->with( $order )
 				->andReturn( $redirect );
@@ -272,7 +303,7 @@ class ApproveSubscriptionEndpointTest extends TestCase
 			$this->pay_now_order_handler->shouldReceive( 'pay' )->never();
 		}
 
-		$this->mock_wc_session( 'shopper-session' );
+		$this->mock_wc_session( 'shopper-session', $this->wc_cart( $needs_shipping ) );
 
 		$responses = array();
 		when( 'wp_send_json_success' )->alias(
@@ -290,6 +321,15 @@ class ApproveSubscriptionEndpointTest extends TestCase
 	{
 		$cart = Mockery::mock();
 		$cart->shouldReceive( 'get_cart_hash' )->andReturn( 'cart-hash' );
+
+		return $cart;
+	}
+
+	private function wc_cart( bool $needs_shipping ): \Mockery\MockInterface
+	{
+		$cart = Mockery::mock( \WC_Cart::class );
+		$cart->shouldReceive( 'get_cart_hash' )->andReturn( 'cart-hash' );
+		$cart->shouldReceive( 'needs_shipping' )->andReturn( $needs_shipping );
 
 		return $cart;
 	}

@@ -96,7 +96,7 @@ export const loadPaypalScriptPromise = ( config ) => {
 };
 
 export const loadPaypalJsScript = ( options, buttons, container ) => {
-	loadScript( options ).then( ( paypal ) => {
+	return loadScript( options ).then( ( paypal ) => {
 		paypal.Buttons( buttons ).render( container );
 	} );
 };
