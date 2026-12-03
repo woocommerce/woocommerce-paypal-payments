@@ -10,6 +10,7 @@ namespace WooCommerce\PayPalCommerce\Button\Endpoint;
 
 use Exception;
 use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
+use WC_Cart;
 use WC_Session_Handler;
 use WooCommerce\PayPalCommerce\ApiClient\Endpoint\BillingSubscriptions;
 use WooCommerce\PayPalCommerce\ApiClient\Endpoint\OrderEndpoint;
@@ -101,9 +102,7 @@ class ApproveSubscriptionEndpoint implements \WooCommerce\PayPalCommerce\Button\
                 WC()->session->set('ppcp_subscription_id', $paypal_subscription_id);
                 WC()->session->set('ppcp_subscription_cart_hash', WC()->cart->get_cart_hash());
             }
-            // A PayPal subscription order carries no shipping options, so a cart
-            // that needs shipping cannot become a WC order here: the buyer picks
-            // shipping on the checkout the client falls back to.
+            // Subscription orders carry no shipping options; the buyer picks shipping on checkout.
             if ($this->pay_now_order_handler->applies($data) && !$this->cart_needs_shipping()) {
                 $redirect_url = $this->pay_now_order_handler->pay($order);
                 wp_send_json_success(array('order_received_url' => $redirect_url));
@@ -119,7 +118,7 @@ class ApproveSubscriptionEndpoint implements \WooCommerce\PayPalCommerce\Button\
     private function cart_needs_shipping(): bool
     {
         $cart = WC()->cart;
-        return $cart instanceof \WC_Cart && $cart->needs_shipping();
+        return $cart instanceof WC_Cart && $cart->needs_shipping();
     }
     /**
      * Validates subscription status, ownership and plan ID.
