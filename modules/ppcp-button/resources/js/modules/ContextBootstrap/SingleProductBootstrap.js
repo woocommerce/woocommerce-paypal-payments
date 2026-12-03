@@ -284,6 +284,27 @@ class SingleProductBootstrap {
 				);
 				buttonWrapper.innerHTML = '';
 
+				const buttonsConfig =
+					actionHandler.subscriptionsConfiguration(
+						subscription_plan
+					);
+
+				// The page's SDK already has subscription intent (the server
+				// sets it for PayPal subscription products): render with it.
+				// A second v5 SDK would share zoid's global state and destroy
+				// the main SDK's components, such as Pay Later messages.
+				if (
+					this.gateway.url_params?.intent === 'subscription' &&
+					typeof window.paypal?.Buttons === 'function'
+				) {
+					window.paypal
+						.Buttons( buttonsConfig )
+						.render( this.gateway.button.wrapper );
+
+					this.subscriptionButtonsLoaded = true;
+					return;
+				}
+
 				loadPaypalJsScript(
 					{
 						clientId: PayPalCommerceGateway.client_id,
@@ -292,10 +313,12 @@ class SingleProductBootstrap {
 						vault: true,
 						disableFunding:
 							this.gateway.url_params[ 'disable-funding' ],
+						// A separate namespace keeps this SDK from replacing
+						// window.paypal, which would destroy the components
+						// (e.g. Pay Later messages) of the page's main SDK.
+						dataNamespace: 'ppcpPaypalSubscriptions',
 					},
-					actionHandler.subscriptionsConfiguration(
-						subscription_plan
-					),
+					buttonsConfig,
 					this.gateway.button.wrapper
 				);
 

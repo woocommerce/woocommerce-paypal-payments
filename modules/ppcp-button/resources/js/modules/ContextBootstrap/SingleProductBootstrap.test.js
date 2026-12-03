@@ -127,6 +127,8 @@ describe( 'SingleProductBootstrap render', () => {
 		const [ options ] = mockLoadPaypalJsScript.mock.calls[ 0 ];
 		expect( options.disableFunding ).toBe( 'card,venmo' );
 		expect( options ).not.toHaveProperty( 'disable_funding' );
+		// A separate namespace keeps this SDK from replacing the main window.paypal.
+		expect( options.dataNamespace ).toBe( 'ppcpPaypalSubscriptions' );
 		expect( instance.subscriptionButtonsLoaded ).toBe( true );
 		expect( instance.renderer.render ).not.toHaveBeenCalled();
 	} );
@@ -230,6 +232,61 @@ describe( 'SingleProductBootstrap render', () => {
 		expect(
 			document.querySelector( '#ppc-button-ppcp-gateway .stale-button' )
 		).toBeNull();
+	} );
+
+	describe( 'with a PayPal subscription plan', () => {
+		let mockButtonsRender;
+
+		const enableSubscriptions = ( plan = 'PLAN-1' ) => {
+			global.PayPalCommerceGateway.data_client_id.has_subscriptions = true;
+			global.PayPalCommerceGateway.data_client_id.paypal_subscriptions_enabled = true;
+			global.PayPalCommerceGateway.subscription_plan_id = plan;
+		};
+
+		beforeEach( () => {
+			mockButtonsRender = jest.fn();
+			window.paypal = {
+				Buttons: jest.fn( () => ( { render: mockButtonsRender } ) ),
+			};
+		} );
+
+		afterEach( () => {
+			delete window.paypal;
+		} );
+
+		test( 'reuses the page SDK when it already has subscription intent', () => {
+			enableSubscriptions();
+			const instance = buildBootstrap();
+			instance.gateway.url_params = { intent: 'subscription' };
+
+			instance.render();
+
+			expect( window.paypal.Buttons ).toHaveBeenCalledWith( {
+				plan: 'PLAN-1',
+			} );
+			expect( mockButtonsRender ).toHaveBeenCalledWith(
+				'#ppc-button-ppcp-gateway'
+			);
+			expect( mockLoadPaypalJsScript ).not.toHaveBeenCalled();
+			expect( instance.subscriptionButtonsLoaded ).toBe( true );
+		} );
+
+		test.each( [
+			[ 'the page SDK intent is not subscription', 'capture', true ],
+			[ 'window.paypal.Buttons is not a function', 'subscription', false ],
+		] )( 'loads a separate SDK when %s', ( _name, intent, hasButtons ) => {
+			enableSubscriptions();
+			if ( ! hasButtons ) {
+				window.paypal = {};
+			}
+			const instance = buildBootstrap();
+			instance.gateway.url_params = { intent };
+
+			instance.render();
+
+			expect( mockLoadPaypalJsScript ).toHaveBeenCalledTimes( 1 );
+			expect( mockButtonsRender ).not.toHaveBeenCalled();
+		} );
 	} );
 } );
 
