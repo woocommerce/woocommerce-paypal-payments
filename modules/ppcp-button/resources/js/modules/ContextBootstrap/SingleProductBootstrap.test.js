@@ -287,6 +287,59 @@ describe( 'SingleProductBootstrap render', () => {
 			expect( mockLoadPaypalJsScript ).toHaveBeenCalledTimes( 1 );
 			expect( mockButtonsRender ).not.toHaveBeenCalled();
 		} );
+
+		test( 'does not render the same plan again after subscriptionButtonsLoaded is reset', () => {
+			enableSubscriptions();
+			const instance = buildBootstrap();
+			instance.gateway.url_params = { intent: 'subscription' };
+
+			instance.render();
+			instance.subscriptionButtonsLoaded = false;
+			document.getElementById( 'ppc-button-ppcp-gateway' ).innerHTML =
+				'<div class="rendering-button"></div>';
+			instance.render();
+
+			expect( window.paypal.Buttons ).toHaveBeenCalledTimes( 1 );
+			expect( mockLoadPaypalJsScript ).not.toHaveBeenCalled();
+			// Clearing would remove buttons that are still rendering.
+			expect(
+				document.querySelector( '.rendering-button' )
+			).not.toBeNull();
+		} );
+
+		test( 'renders again when the plan changes', () => {
+			enableSubscriptions( 'PLAN-1' );
+			const instance = buildBootstrap();
+			instance.gateway.url_params = { intent: 'subscription' };
+
+			instance.render();
+			instance.subscriptionButtonsLoaded = false;
+			global.PayPalCommerceGateway.subscription_plan_id = 'PLAN-2';
+			instance.render();
+
+			expect( window.paypal.Buttons ).toHaveBeenCalledTimes( 2 );
+			expect( window.paypal.Buttons ).toHaveBeenLastCalledWith( {
+				plan: 'PLAN-2',
+			} );
+		} );
+
+		test( 'renders the plan again after a standard render in between', () => {
+			enableSubscriptions( 'PLAN-1' );
+			const instance = buildBootstrap();
+			instance.gateway.url_params = { intent: 'subscription' };
+
+			instance.render();
+			instance.subscriptionButtonsLoaded = false;
+			instance.gateway.vaultingEnabled = false;
+			instance.gateway.manualRenewalEnabled = '1';
+			global.PayPalCommerceGateway.subscription_plan_id = '';
+			instance.render();
+			global.PayPalCommerceGateway.subscription_plan_id = 'PLAN-1';
+			instance.render();
+
+			expect( instance.renderer.render ).toHaveBeenCalledTimes( 1 );
+			expect( window.paypal.Buttons ).toHaveBeenCalledTimes( 2 );
+		} );
 	} );
 } );
 

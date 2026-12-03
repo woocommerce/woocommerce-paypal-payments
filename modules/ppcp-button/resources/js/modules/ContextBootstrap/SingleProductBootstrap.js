@@ -40,6 +40,7 @@ class SingleProductBootstrap {
 		);
 
 		this.subscriptionButtonsLoaded = false;
+		this.subscriptionButtonsPlan = null;
 	}
 
 	form() {
@@ -270,7 +271,14 @@ class SingleProductBootstrap {
 			}
 
 			if ( subscription_plan ) {
-				if ( this.subscriptionButtonsLoaded ) {
+				// handleChange() resets subscriptionButtonsLoaded and calls
+				// render() again, also right after init() rendered. Clearing
+				// the wrapper then would remove buttons still rendering, so
+				// only re-render when the plan changed.
+				if (
+					this.subscriptionButtonsLoaded ||
+					this.subscriptionButtonsPlan === subscription_plan
+				) {
 					return;
 				}
 
@@ -302,6 +310,7 @@ class SingleProductBootstrap {
 						.render( this.gateway.button.wrapper );
 
 					this.subscriptionButtonsLoaded = true;
+					this.subscriptionButtonsPlan = subscription_plan;
 					return;
 				}
 
@@ -323,6 +332,7 @@ class SingleProductBootstrap {
 				);
 
 				this.subscriptionButtonsLoaded = true;
+				this.subscriptionButtonsPlan = subscription_plan;
 				return;
 			}
 		}
@@ -337,6 +347,7 @@ class SingleProductBootstrap {
 			return;
 		}
 
+		this.subscriptionButtonsPlan = null;
 		this.renderer.render( actionHandler.configuration() );
 	}
 
