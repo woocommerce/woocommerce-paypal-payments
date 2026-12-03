@@ -96,9 +96,13 @@ export const loadPaypalScriptPromise = ( config ) => {
 };
 
 export const loadPaypalJsScript = ( options, buttons, container ) => {
-	loadScript( options ).then( ( paypal ) => {
-		paypal.Buttons( buttons ).render( container );
-	} );
+	loadScript( options )
+		.then( ( paypal ) => {
+			paypal.Buttons( buttons ).render( container );
+		} )
+		.catch( ( error ) => {
+			console.error( 'Failed to load the PayPal JS SDK:', error );
+		} );
 };
 
 export const loadPaypalJsScriptPromise = ( options ) => {
