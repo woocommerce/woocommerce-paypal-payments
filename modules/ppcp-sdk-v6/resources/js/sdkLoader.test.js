@@ -237,6 +237,34 @@ describe( 'loadSdkV6', () => {
 		);
 	} );
 
+	describe( 'testBuyerCountry', () => {
+		test( 'passes test_buyer_country to createInstance', async () => {
+			await loadSdkV6(
+				baseConfig( { test_buyer_country: 'US' } ),
+				'checkout'
+			);
+
+			expect( window.paypal.createInstance ).toHaveBeenCalledWith(
+				expect.objectContaining( { testBuyerCountry: 'US' } )
+			);
+		} );
+
+		// An undefined testBuyerCountry key would still be sent to the SDK.
+		test.each( [
+			[ 'an empty string', { test_buyer_country: '' } ],
+			[ 'missing', {} ],
+		] )(
+			'omits the testBuyerCountry key when test_buyer_country is %s',
+			async ( _label, overrides ) => {
+				await loadSdkV6( baseConfig( overrides ), 'checkout' );
+
+				const options =
+					window.paypal.createInstance.mock.calls[ 0 ][ 0 ];
+				expect( options ).not.toHaveProperty( 'testBuyerCountry' );
+			}
+		);
+	} );
+
 	test( 'retries without the locale when the SDK rejects it', async () => {
 		window.paypal.createInstance
 			.mockReset()
