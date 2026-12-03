@@ -15,7 +15,7 @@ jest.mock( '@ppcp-button/ActionHandler/SingleProductActionHandler', () =>
 	} ) )
 );
 
-const mockLoadPaypalJsScript = jest.fn();
+const mockLoadPaypalJsScript = jest.fn( () => Promise.resolve() );
 jest.mock( '@ppcp-button/Helper/ScriptLoading', () => ( {
 	loadPaypalJsScript: ( ...args ) => mockLoadPaypalJsScript( ...args ),
 } ) );
@@ -66,7 +66,6 @@ function buildBootstrap( overrides = {} ) {
 	};
 	instance.renderer = { render: jest.fn() };
 	instance.errorHandler = {};
-	instance.subscriptionButtonsLoaded = false;
 	instance.variations = jest.fn( () => null );
 	instance.form = jest.fn( () => null );
 
@@ -123,13 +122,11 @@ describe( 'SingleProductBootstrap render', () => {
 			'PLAN-1'
 		);
 		expect( mockLoadPaypalJsScript ).toHaveBeenCalledTimes( 1 );
-		// PayPal rejects the snake_case `disable_funding` query param with HTTP 400.
 		const [ options ] = mockLoadPaypalJsScript.mock.calls[ 0 ];
 		expect( options.disableFunding ).toBe( 'card,venmo' );
 		expect( options ).not.toHaveProperty( 'disable_funding' );
-		// A separate namespace keeps this SDK from replacing the main window.paypal.
 		expect( options.dataNamespace ).toBe( 'ppcpPaypalSubscriptions' );
-		expect( instance.subscriptionButtonsLoaded ).toBe( true );
+		expect( instance.subscriptionButtonsPlan ).toBe( 'PLAN-1' );
 		expect( instance.renderer.render ).not.toHaveBeenCalled();
 	} );
 
@@ -137,7 +134,7 @@ describe( 'SingleProductBootstrap render', () => {
 		global.PayPalCommerceGateway.data_client_id.has_subscriptions = true;
 		global.PayPalCommerceGateway.data_client_id.paypal_subscriptions_enabled = true;
 		global.PayPalCommerceGateway.subscription_plan_id = 'PLAN-1';
-		const instance = buildBootstrap( { subscriptionButtonsLoaded: true } );
+		const instance = buildBootstrap( { subscriptionButtonsPlan: 'PLAN-1' } );
 
 		instance.render();
 
@@ -268,7 +265,7 @@ describe( 'SingleProductBootstrap render', () => {
 				'#ppc-button-ppcp-gateway'
 			);
 			expect( mockLoadPaypalJsScript ).not.toHaveBeenCalled();
-			expect( instance.subscriptionButtonsLoaded ).toBe( true );
+			expect( instance.subscriptionButtonsPlan ).toBe( 'PLAN-1' );
 		} );
 
 		test.each( [
@@ -288,20 +285,40 @@ describe( 'SingleProductBootstrap render', () => {
 			expect( mockButtonsRender ).not.toHaveBeenCalled();
 		} );
 
-		test( 'does not render the same plan again after subscriptionButtonsLoaded is reset', () => {
+		test( 'retries loading the separate SDK on the next render after a load failure', async () => {
+			const consoleError = jest
+				.spyOn( console, 'error' )
+				.mockImplementation( () => {} );
+			mockLoadPaypalJsScript.mockImplementationOnce( () =>
+				Promise.reject( new Error( 'load failed' ) )
+			);
+			enableSubscriptions();
+			const instance = buildBootstrap();
+			instance.gateway.url_params = { intent: 'capture' };
+
+			instance.render();
+			await new Promise( ( resolve ) => setTimeout( resolve, 0 ) );
+
+			expect( instance.subscriptionButtonsPlan ).toBeNull();
+
+			instance.render();
+
+			expect( mockLoadPaypalJsScript ).toHaveBeenCalledTimes( 2 );
+			consoleError.mockRestore();
+		} );
+
+		test( 'does not render the same plan again', () => {
 			enableSubscriptions();
 			const instance = buildBootstrap();
 			instance.gateway.url_params = { intent: 'subscription' };
 
 			instance.render();
-			instance.subscriptionButtonsLoaded = false;
 			document.getElementById( 'ppc-button-ppcp-gateway' ).innerHTML =
 				'<div class="rendering-button"></div>';
 			instance.render();
 
 			expect( window.paypal.Buttons ).toHaveBeenCalledTimes( 1 );
 			expect( mockLoadPaypalJsScript ).not.toHaveBeenCalled();
-			// Clearing would remove buttons that are still rendering.
 			expect(
 				document.querySelector( '.rendering-button' )
 			).not.toBeNull();
@@ -313,7 +330,6 @@ describe( 'SingleProductBootstrap render', () => {
 			instance.gateway.url_params = { intent: 'subscription' };
 
 			instance.render();
-			instance.subscriptionButtonsLoaded = false;
 			global.PayPalCommerceGateway.subscription_plan_id = 'PLAN-2';
 			instance.render();
 
@@ -329,7 +345,6 @@ describe( 'SingleProductBootstrap render', () => {
 			instance.gateway.url_params = { intent: 'subscription' };
 
 			instance.render();
-			instance.subscriptionButtonsLoaded = false;
 			instance.gateway.vaultingEnabled = false;
 			instance.gateway.manualRenewalEnabled = '1';
 			global.PayPalCommerceGateway.subscription_plan_id = '';

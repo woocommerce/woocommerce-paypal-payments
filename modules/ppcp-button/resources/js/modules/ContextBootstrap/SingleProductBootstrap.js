@@ -39,7 +39,6 @@ class SingleProductBootstrap {
 			true
 		);
 
-		this.subscriptionButtonsLoaded = false;
 		this.subscriptionButtonsPlan = null;
 	}
 
@@ -48,8 +47,6 @@ class SingleProductBootstrap {
 	}
 
 	handleChange() {
-		this.subscriptionButtonsLoaded = false;
-
 		if ( ! this.shouldRender() ) {
 			this.renderer.disableSmartButtons( this.gateway.button.wrapper );
 			hide( this.gateway.button.wrapper, this.formSelector );
@@ -271,14 +268,8 @@ class SingleProductBootstrap {
 			}
 
 			if ( subscription_plan ) {
-				// handleChange() resets subscriptionButtonsLoaded and calls
-				// render() again, also right after init() rendered. Clearing
-				// the wrapper then would remove buttons still rendering, so
-				// only re-render when the plan changed.
-				if (
-					this.subscriptionButtonsLoaded ||
-					this.subscriptionButtonsPlan === subscription_plan
-				) {
+				// Same plan: clearing the wrapper would remove buttons still rendering.
+				if ( this.subscriptionButtonsPlan === subscription_plan ) {
 					return;
 				}
 
@@ -297,10 +288,7 @@ class SingleProductBootstrap {
 						subscription_plan
 					);
 
-				// The page's SDK already has subscription intent (the server
-				// sets it for PayPal subscription products): render with it.
-				// A second v5 SDK would share zoid's global state and destroy
-				// the main SDK's components, such as Pay Later messages.
+				// Reuse the page SDK when it has subscription intent; a second one would break its components.
 				if (
 					this.gateway.url_params?.intent === 'subscription' &&
 					typeof window.paypal?.Buttons === 'function'
@@ -308,30 +296,33 @@ class SingleProductBootstrap {
 					window.paypal
 						.Buttons( buttonsConfig )
 						.render( this.gateway.button.wrapper );
-
-					this.subscriptionButtonsLoaded = true;
-					this.subscriptionButtonsPlan = subscription_plan;
-					return;
+				} else {
+					loadPaypalJsScript(
+						{
+							clientId: PayPalCommerceGateway.client_id,
+							currency: PayPalCommerceGateway.currency,
+							intent: 'subscription',
+							vault: true,
+							disableFunding:
+								this.gateway.url_params[ 'disable-funding' ],
+							dataNamespace: 'ppcpPaypalSubscriptions',
+						},
+						buttonsConfig,
+						this.gateway.button.wrapper
+					).catch( ( error ) => {
+						console.error(
+							'Failed to load the PayPal JS SDK:',
+							error
+						);
+						// Let the next form change retry this plan.
+						if (
+							this.subscriptionButtonsPlan === subscription_plan
+						) {
+							this.subscriptionButtonsPlan = null;
+						}
+					} );
 				}
 
-				loadPaypalJsScript(
-					{
-						clientId: PayPalCommerceGateway.client_id,
-						currency: PayPalCommerceGateway.currency,
-						intent: 'subscription',
-						vault: true,
-						disableFunding:
-							this.gateway.url_params[ 'disable-funding' ],
-						// A separate namespace keeps this SDK from replacing
-						// window.paypal, which would destroy the components
-						// (e.g. Pay Later messages) of the page's main SDK.
-						dataNamespace: 'ppcpPaypalSubscriptions',
-					},
-					buttonsConfig,
-					this.gateway.button.wrapper
-				);
-
-				this.subscriptionButtonsLoaded = true;
 				this.subscriptionButtonsPlan = subscription_plan;
 				return;
 			}

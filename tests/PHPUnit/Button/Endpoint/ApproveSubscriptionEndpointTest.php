@@ -258,7 +258,7 @@ class ApproveSubscriptionEndpointTest extends TestCase
 	 */
 	public function test_approval_does_not_pay_when_cart_needs_shipping(): void
 	{
-		$responses = $this->handle_approval( true, '', $this->wc_cart( true ), false );
+		$responses = $this->handle_approval( true, '', true );
 
 		$this->assertSame( array( null ), $responses );
 	}
@@ -272,7 +272,7 @@ class ApproveSubscriptionEndpointTest extends TestCase
 	public function test_approval_pays_when_cart_does_not_need_shipping(): void
 	{
 		$redirect  = 'https://shop.example/checkout/order-received/56/?key=wc_order_def';
-		$responses = $this->handle_approval( true, $redirect, $this->wc_cart( false ) );
+		$responses = $this->handle_approval( true, $redirect );
 
 		$this->assertSame( array( 'order_received_url' => $redirect ), $responses[0] );
 	}
@@ -285,8 +285,7 @@ class ApproveSubscriptionEndpointTest extends TestCase
 	private function handle_approval(
 		bool $applies,
 		string $redirect = '',
-		?\Mockery\MockInterface $cart = null,
-		bool $expects_pay = true
+		bool $needs_shipping = false
 	): array {
 		$order = Mockery::mock( Order::class );
 		$order->shouldReceive( 'purchase_units' )->andReturn( array() );
@@ -296,7 +295,7 @@ class ApproveSubscriptionEndpointTest extends TestCase
 		$this->order_endpoint->shouldReceive( 'order' )->with( 'ORDER-1' )->andReturn( $order );
 		$this->session_handler->shouldReceive( 'replace_order' );
 		$this->pay_now_order_handler->shouldReceive( 'applies' )->andReturn( $applies );
-		if ( $applies && $expects_pay ) {
+		if ( $applies && ! $needs_shipping ) {
 			$this->pay_now_order_handler->shouldReceive( 'pay' )
 				->with( $order )
 				->andReturn( $redirect );
@@ -304,7 +303,7 @@ class ApproveSubscriptionEndpointTest extends TestCase
 			$this->pay_now_order_handler->shouldReceive( 'pay' )->never();
 		}
 
-		$this->mock_wc_session( 'shopper-session', $cart );
+		$this->mock_wc_session( 'shopper-session', $this->wc_cart( $needs_shipping ) );
 
 		$responses = array();
 		when( 'wp_send_json_success' )->alias(
