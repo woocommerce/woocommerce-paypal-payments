@@ -4,8 +4,8 @@
  * Plugin Name: WooCommerce PayPal Payments
  * Plugin URI:  https://woocommerce.com/products/woocommerce-paypal-payments/
  * Description: PayPal's latest complete payments processing solution. Accept PayPal, Pay Later, credit/debit cards, alternative digital wallets local payment types and bank accounts. Turn on only PayPal options or process a full suite of payment methods. Enable global transaction with extensive currency and country coverage.
- * Version: 4.2.2-alpha20261201+pcp-7246-venmo-unsuccessfully-payment-with-venmo-on-all-pages-with-error-on-frontend-and-buyer-country-value-not-supported-for-payment-method-on-console.7fb00ec
- * SHA: 7fb00ecbabaf4571266af165be39a89dfa108e63
+ * Version: 4.2.2-alpha20261201+pcp-7246-venmo-unsuccessfully-payment-with-venmo-on-all-pages-with-error-on-frontend-and-buyer-country-value-not-supported-for-payment-method-on-console.1a1fc92
+ * SHA: 1a1fc922e7bd420e978bc0637a400409c6906492
  * Author:      PayPal
  * Author URI:  https://paypal.com/
  * License:     GPL-2.0
