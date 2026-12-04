@@ -48,7 +48,6 @@ return array(
 			$endpoint,
 			$rest_endpoint,
 			$last_webhook_storage,
-			$container->get( 'webhook.status.simulation' ),
 			$container->get( 'webhook.orchestration' ),
 			$logger,
 			$container->get( 'webhook.own-resolver' )
