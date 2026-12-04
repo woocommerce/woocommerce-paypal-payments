@@ -1,3 +1,4 @@
+const CART_BLOCK = 'woocommerce-paypal-payments/cart-paylater-messages';
 const FILTER_NAMESPACE =
 	'woocommerce-paypal-payments/modify-cart-paylater-messages';
 
@@ -34,6 +35,17 @@ const getRegisteredFilter = ( wp ) => {
 	);
 	return call?.[ 2 ];
 };
+
+const baseSettings = () => ( {
+	title: 'Cart messages',
+	attributes: {
+		ppcpId: { type: 'string' },
+		lock: {
+			type: 'object',
+			default: { move: false, remove: true },
+		},
+	},
+} );
 
 describe( 'cart-paylater-block-inserter', () => {
 	let originalWp;
@@ -74,5 +86,13 @@ describe( 'cart-paylater-block-inserter', () => {
 				);
 			}
 		);
+
+		test( 'makes the cart pay later block removable', () => {
+			const filter = getRegisteredFilter( loadInserter() );
+
+			const result = filter( baseSettings(), CART_BLOCK );
+
+			expect( result.attributes.lock.default.remove ).toBe( false );
+		} );
 	} );
 } );
