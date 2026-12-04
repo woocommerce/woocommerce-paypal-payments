@@ -94,5 +94,16 @@ describe( 'cart-paylater-block-inserter', () => {
 
 			expect( result.attributes.lock.default.remove ).toBe( false );
 		} );
+
+		test( 'keeps the other attributes, lock keys and settings keys', () => {
+			const filter = getRegisteredFilter( loadInserter() );
+
+			const result = filter( baseSettings(), CART_BLOCK );
+
+			expect( result.title ).toBe( 'Cart messages' );
+			expect( result.attributes.ppcpId ).toEqual( { type: 'string' } );
+			expect( result.attributes.lock.type ).toBe( 'object' );
+			expect( result.attributes.lock.default.move ).toBe( false );
+		} );
 	} );
 } );
