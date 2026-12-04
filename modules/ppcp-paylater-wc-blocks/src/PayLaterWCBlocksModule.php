@@ -366,6 +366,14 @@ class PayLaterWCBlocksModule implements ServiceModule, ExecutableModule {
 						true
 					);
 
+					wp_localize_script(
+						$handle,
+						'PcpCartPayLaterBlockInserter',
+						array(
+							'placementEnabled' => self::is_placement_enabled( $c->get( 'wcgateway.settings.status' ), 'cart' ),
+						)
+					);
+
 					wp_enqueue_script( $handle );
 				}
 			);

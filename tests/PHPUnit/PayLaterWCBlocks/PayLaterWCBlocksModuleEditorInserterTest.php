@@ -20,6 +20,7 @@ class PayLaterWCBlocksModuleEditorInserterTest extends TestCase
 	private const HANDLE = 'ppcp-checkout-paylater-block-editor-inserter';
 
 	private array $registered_dependencies = [];
+	private array $localized = [];
 	private array $enqueued = [];
 
 	public function setUp(): void
@@ -27,11 +28,15 @@ class PayLaterWCBlocksModuleEditorInserterTest extends TestCase
 		parent::setUp();
 
 		$this->registered_dependencies = [];
+		$this->localized = [];
 		$this->enqueued = [];
 
 		when('get_current_screen')->justReturn(null);
 		when('wp_register_script')->alias(function (string $handle, string $src, array $deps = []): void {
 			$this->registered_dependencies[$handle] = $deps;
+		});
+		when('wp_localize_script')->alias(function (string $handle, string $object_name, array $data): void {
+			$this->localized[$handle][$object_name] = $data;
 		});
 		when('wp_enqueue_script')->alias(function (string $handle): void {
 			$this->enqueued[] = $handle;
