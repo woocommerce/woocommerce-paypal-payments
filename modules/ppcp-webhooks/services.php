@@ -77,7 +77,6 @@ return array(
 		}
 
 		$webhook_event_factory      = $container->get( 'api.factory.webhook-event' );
-		$simulation      = $container->get( 'webhook.status.simulation' );
 		$last_webhook_storage = $container->get( 'webhook.last-webhook-storage' );
 
 		return new IncomingWebhookEndpoint(
@@ -86,7 +85,6 @@ return array(
 			$logger,
 			$verify_request,
 			$webhook_event_factory,
-			$simulation,
 			$last_webhook_storage,
 			...$handler
 		);
