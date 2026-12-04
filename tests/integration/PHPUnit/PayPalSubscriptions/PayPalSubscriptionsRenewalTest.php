@@ -4,7 +4,10 @@ namespace WooCommerce\PayPalCommerce\Tests\Integration\PayPalSubscriptions;
 
 use Psr\Log\LoggerInterface;
 use WC_Product_Simple;
+use WooCommerce\PayPalCommerce\ApiClient\Entity\Money;
+use WooCommerce\PayPalCommerce\ApiClient\Entity\SellerReceivableBreakdown;
 use WooCommerce\PayPalCommerce\PayPalSubscriptions\RenewalHandler;
+use WooCommerce\PayPalCommerce\WcGateway\Gateway\PayPalGateway;
 use WooCommerce\PayPalCommerce\Tests\Integration\TestCase;
 
 /**
@@ -24,7 +27,7 @@ class PayPalSubscriptionsRenewalTest extends TestCase
 	public function test_renewal_order_is_not_created_just_after_receiving_webhook()
 	{
 		$c = $this->getContainer();
-		$handler = new RenewalHandler($c->get('woocommerce.logger.woocommerce'));
+		$handler = new RenewalHandler($c->get('woocommerce.logger.woocommerce'), $c->get('wcgateway.helper.fees-updater'));
 
 		// Simulates receiving webhook 1 minute after subscription start.
 		$subscription = $this->createSubscription('-1 minute');
@@ -44,7 +47,7 @@ class PayPalSubscriptionsRenewalTest extends TestCase
 	public function test_renewal_order_is_created_when_receiving_webhook_nine_hours_later()
 	{
 		$c = $this->getContainer();
-		$handler = new RenewalHandler($c->get('woocommerce.logger.woocommerce'));
+		$handler = new RenewalHandler($c->get('woocommerce.logger.woocommerce'), $c->get('wcgateway.helper.fees-updater'));
 
 		// Simulates receiving webhook 9 hours after subscription start.
 		$subscription = $this->createSubscription('-9 hour');
@@ -65,7 +68,7 @@ class PayPalSubscriptionsRenewalTest extends TestCase
 	public function test_renewal_order_is_created_when_subscription_has_renewal_meta()
 	{
 		$c = $this->getContainer();
-		$handler = new RenewalHandler($c->get('woocommerce.logger.woocommerce'));
+		$handler = new RenewalHandler($c->get('woocommerce.logger.woocommerce'), $c->get('wcgateway.helper.fees-updater'));
 
 		// Create a subscription that's only 5 minutes old (would normally not trigger renewal)
 		$subscription = $this->createSubscription('-5 minute');
@@ -91,7 +94,7 @@ class PayPalSubscriptionsRenewalTest extends TestCase
 	public function test_renewal_order_payment_method_matches_subscription()
 	{
 		$c = $this->getContainer();
-		$handler = new RenewalHandler($c->get('woocommerce.logger.woocommerce'));
+		$handler = new RenewalHandler($c->get('woocommerce.logger.woocommerce'), $c->get('wcgateway.helper.fees-updater'));
 
 		$subscription = $this->createSubscription('-9 hour');
 		$payment_method = 'ppcp-gateway';
@@ -117,7 +120,7 @@ class PayPalSubscriptionsRenewalTest extends TestCase
 	public function test_renewal_order_is_marked_as_paid()
 	{
 		$c = $this->getContainer();
-		$handler = new RenewalHandler($c->get('woocommerce.logger.woocommerce'));
+		$handler = new RenewalHandler($c->get('woocommerce.logger.woocommerce'), $c->get('wcgateway.helper.fees-updater'));
 
 		$subscription = $this->createSubscription('-9 hour');
 
@@ -141,7 +144,7 @@ class PayPalSubscriptionsRenewalTest extends TestCase
 	public function test_transaction_id_is_set_on_renewal_order()
 	{
 		$c = $this->getContainer();
-		$handler = new RenewalHandler($c->get('woocommerce.logger.woocommerce'));
+		$handler = new RenewalHandler($c->get('woocommerce.logger.woocommerce'), $c->get('wcgateway.helper.fees-updater'));
 
 		$subscription = $this->createSubscription('-9 hour');
 		$transaction_id = 'TEST-TRANSACTION-ID-' . uniqid();
@@ -164,7 +167,7 @@ class PayPalSubscriptionsRenewalTest extends TestCase
 	public function test_subscription_status_is_set_to_on_hold_before_renewal()
 	{
 		$c = $this->getContainer();
-		$handler = new RenewalHandler($c->get('woocommerce.logger.woocommerce'));
+		$handler = new RenewalHandler($c->get('woocommerce.logger.woocommerce'), $c->get('wcgateway.helper.fees-updater'));
 
 		$subscription = $this->createSubscription('-9 hour');
 		$initial_status = $subscription->get_status();
@@ -188,7 +191,7 @@ class PayPalSubscriptionsRenewalTest extends TestCase
 	public function test_transaction_id_is_set_on_parent_order_when_no_renewal()
 	{
 		$c = $this->getContainer();
-		$handler = new RenewalHandler($c->get('woocommerce.logger.woocommerce'));
+		$handler = new RenewalHandler($c->get('woocommerce.logger.woocommerce'), $c->get('wcgateway.helper.fees-updater'));
 
 		$subscription = $this->createSubscription('-1 minute');
 
@@ -218,7 +221,7 @@ class PayPalSubscriptionsRenewalTest extends TestCase
 	public function test_subscription_meta_is_set_when_processing_parent_order()
 	{
 		$c = $this->getContainer();
-		$handler = new RenewalHandler($c->get('woocommerce.logger.woocommerce'));
+		$handler = new RenewalHandler($c->get('woocommerce.logger.woocommerce'), $c->get('wcgateway.helper.fees-updater'));
 
 		$subscription = $this->createSubscription('-1 minute');
 
@@ -244,7 +247,7 @@ class PayPalSubscriptionsRenewalTest extends TestCase
 	public function test_subscription_without_valid_parent_order()
 	{
 		$c = $this->getContainer();
-		$handler = new RenewalHandler($c->get('woocommerce.logger.woocommerce'));
+		$handler = new RenewalHandler($c->get('woocommerce.logger.woocommerce'), $c->get('wcgateway.helper.fees-updater'));
 
 		$subscription = $this->createSubscription('-9 hour');
 		$transaction_id = 'TEST-TRANSACTION-ID-' . uniqid();
@@ -292,7 +295,7 @@ class PayPalSubscriptionsRenewalTest extends TestCase
 	{
 		$c = $this->getContainer();
 		$logger = $c->get('woocommerce.logger.woocommerce');
-		$handler = new RenewalHandler($logger);
+		$handler = new RenewalHandler($logger, $c->get('wcgateway.helper.fees-updater'));
 
 		// Create a subscription that's not ready for renewal
 		$subscription = $this->createSubscription('-1 minute');
@@ -330,7 +333,7 @@ class PayPalSubscriptionsRenewalTest extends TestCase
 		// The logger should not be called at all with an empty array
 		$logger_mock->shouldNotReceive('info');
 
-		$handler = new RenewalHandler($logger_mock);
+		$handler = new RenewalHandler($logger_mock, $this->getContainer()->get('wcgateway.helper.fees-updater'));
 		$transaction_id = 'TEST-TRANSACTION-EMPTY-ARRAY';
 
 		// Process an empty array of subscriptions
@@ -339,6 +342,88 @@ class PayPalSubscriptionsRenewalTest extends TestCase
 		// Test is successful if no exceptions are thrown
 		// and the mock expectations are met (logger not called)
 		$this->assertTrue(true, 'No exceptions were thrown when processing an empty array of subscriptions');
+	}
+
+	/**
+	 * GIVEN a subscription created 9 hours ago
+	 * WHEN the process method is called with a fee breakdown of the sale
+	 * THEN the renewal order stores the PayPal fee breakdown
+	 * AND the renewal order stores the PayPal transaction fee
+	 */
+	public function test_renewal_order_stores_fee_meta_when_breakdown_is_given()
+	{
+		$handler = $this->createHandler();
+		$subscription = $this->createSubscription('-9 hour');
+		$breakdown = $this->createBreakdown(10.00, 0.64);
+
+		$handler->process([$subscription], 'TRANSACTION-ID', $breakdown);
+
+		$renewal_order = $this->getRenewalOrder($subscription);
+		$this->assertEquals($breakdown->to_array(), $renewal_order->get_meta(PayPalGateway::FEES_META_KEY));
+		$this->assertSame('0.64', $renewal_order->get_meta('PayPal Transaction Fee'));
+	}
+
+	/**
+	 * GIVEN a subscription created 9 hours ago
+	 * WHEN the process method is called without a fee breakdown
+	 * THEN the renewal order stores no PayPal fee meta
+	 */
+	public function test_renewal_order_has_no_fee_meta_when_no_breakdown_is_given()
+	{
+		$handler = $this->createHandler();
+		$subscription = $this->createSubscription('-9 hour');
+
+		$handler->process([$subscription], 'TRANSACTION-ID');
+
+		$renewal_order = $this->getRenewalOrder($subscription);
+		$this->assertSame('', $renewal_order->get_meta(PayPalGateway::FEES_META_KEY));
+		$this->assertSame('', $renewal_order->get_meta('PayPal Transaction Fee'));
+	}
+
+	/**
+	 * GIVEN a subscription created 1 minute ago, so the payment belongs to its parent order
+	 * WHEN the process method is called with a fee breakdown
+	 * THEN the parent order stores no PayPal fee meta
+	 */
+	public function test_parent_order_has_no_fee_meta_when_breakdown_is_given()
+	{
+		$handler = $this->createHandler();
+		$subscription = $this->createSubscription('-1 minute');
+		$parent_order_id = $subscription->get_parent_id();
+
+		$handler->process([$subscription], 'TRANSACTION-ID', $this->createBreakdown(10.00, 0.64));
+
+		$parent_order = wc_get_order($parent_order_id);
+		$this->assertSame('', $parent_order->get_meta(PayPalGateway::FEES_META_KEY));
+		$this->assertSame('', $parent_order->get_meta('PayPal Transaction Fee'));
+	}
+
+	private function createHandler(): RenewalHandler
+	{
+		$c = $this->getContainer();
+
+		return new RenewalHandler($c->get('woocommerce.logger.woocommerce'), $c->get('wcgateway.helper.fees-updater'));
+	}
+
+	private function createBreakdown(float $gross, float $fee): SellerReceivableBreakdown
+	{
+		return new SellerReceivableBreakdown(
+			new Money($gross, 'USD'),
+			new Money($fee, 'USD'),
+			null,
+			new Money(round($gross - $fee, 2), 'USD'),
+			null,
+			null,
+			[]
+		);
+	}
+
+	private function getRenewalOrder(\WC_Subscription $subscription): \WC_Order
+	{
+		$renewal_ids = $subscription->get_related_orders('ids', array('renewal'));
+		$this->assertCount(1, $renewal_ids);
+
+		return wc_get_order(reset($renewal_ids));
 	}
 
 	private function createSubscription(string $startDate)

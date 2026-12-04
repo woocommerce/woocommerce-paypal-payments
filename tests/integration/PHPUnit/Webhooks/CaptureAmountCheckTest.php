@@ -33,7 +33,12 @@ class CaptureAmountCheckTest extends IntegrationMockedTestCase
 		$order_endpoint = $this->createStub(OrderEndpoint::class);
 		$order_endpoint->method('order')->willThrowException(new RuntimeException('No PayPal API in tests.'));
 
-		$this->capture_handler = new PaymentCaptureCompleted($logger, $order_endpoint);
+		$this->capture_handler = new PaymentCaptureCompleted(
+			$logger,
+			$order_endpoint,
+			$container->get('api.factory.seller-receivable-breakdown'),
+			$container->get('wcgateway.helper.fees-updater')
+		);
 		$this->order_handler = new CheckoutOrderCompleted($logger);
 
 		$this->product = new WC_Product_Simple();

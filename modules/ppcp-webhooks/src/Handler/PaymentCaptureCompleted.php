@@ -13,6 +13,9 @@ use Exception;
 use WC_Order;
 use WooCommerce\PayPalCommerce\ApiClient\Endpoint\OrderEndpoint;
 use Psr\Log\LoggerInterface;
+use WooCommerce\PayPalCommerce\ApiClient\Exception\RuntimeException;
+use WooCommerce\PayPalCommerce\ApiClient\Factory\SellerReceivableBreakdownFactory;
+use WooCommerce\PayPalCommerce\WcGateway\Helper\FeesUpdater;
 use WooCommerce\PayPalCommerce\WcGateway\Processor\AuthorizedPaymentsProcessor;
 use WooCommerce\PayPalCommerce\WcGateway\Processor\TransactionIdHandlingTrait;
 use WP_REST_Response;
@@ -29,18 +32,20 @@ class PaymentCaptureCompleted implements RequestHandler {
 
 	private OrderEndpoint $order_endpoint;
 
-	/**
-	 * PaymentCaptureCompleted constructor.
-	 *
-	 * @param LoggerInterface $logger The logger.
-	 * @param OrderEndpoint   $order_endpoint The order endpoint.
-	 */
+	private SellerReceivableBreakdownFactory $breakdown_factory;
+
+	private FeesUpdater $fees_updater;
+
 	public function __construct(
 		LoggerInterface $logger,
-		OrderEndpoint $order_endpoint
+		OrderEndpoint $order_endpoint,
+		SellerReceivableBreakdownFactory $breakdown_factory,
+		FeesUpdater $fees_updater
 	) {
-		$this->logger         = $logger;
-		$this->order_endpoint = $order_endpoint;
+		$this->logger            = $logger;
+		$this->order_endpoint    = $order_endpoint;
+		$this->breakdown_factory = $breakdown_factory;
+		$this->fees_updater      = $fees_updater;
 	}
 
 	/**
@@ -116,6 +121,7 @@ class PaymentCaptureCompleted implements RequestHandler {
 
 		$wc_order->payment_complete();
 		$wc_order->update_meta_data( AuthorizedPaymentsProcessor::CAPTURED_META_KEY, 'true' );
+		$this->apply_fees( $resource['seller_receivable_breakdown'] ?? null, $wc_order );
 		$wc_order->save();
 		$this->logger->info(
 			sprintf(
@@ -138,6 +144,37 @@ class PaymentCaptureCompleted implements RequestHandler {
 		}
 
 		return $this->success_response();
+	}
+
+	/**
+	 * Sets the fee meta from the capture's seller_receivable_breakdown, without saving.
+	 *
+	 * @param mixed $breakdown_data The seller_receivable_breakdown from the webhook resource.
+	 */
+	private function apply_fees( $breakdown_data, WC_Order $wc_order ): void {
+		if ( ! is_array( $breakdown_data ) ) {
+			return;
+		}
+
+		$breakdown_object = json_decode( (string) wp_json_encode( $breakdown_data ) );
+		if ( ! $breakdown_object instanceof \stdClass ) {
+			return;
+		}
+
+		try {
+			$breakdown = $this->breakdown_factory->from_paypal_response( $breakdown_object );
+		} catch ( RuntimeException $exception ) {
+			$this->logger->warning(
+				sprintf(
+					'Could not read the PayPal fees of WC order %1$d: %2$s',
+					$wc_order->get_id(),
+					$exception->getMessage()
+				)
+			);
+			return;
+		}
+
+		$this->fees_updater->apply_breakdown( $wc_order, $breakdown );
 	}
 
 	/**
