@@ -565,6 +565,149 @@ describe( 'initCardFields', () => {
 		expect( nativeSubmits ).toBe( 1 );
 	} );
 
+	describe( 'switching to the card gateway, then a refresh that keeps #place_order', () => {
+		const emptyField = { isEmpty: true, isValid: false, isFocused: false };
+
+		function selectCardGateway() {
+			document.querySelector( 'input[value="ppcp-gateway"]' ).checked = false;
+			document.querySelector(
+				'input[value="ppcp-credit-card-gateway"]'
+			).checked = true;
+			triggerBodyEvent( 'payment_method_selected' );
+		}
+
+		function deferred() {
+			const result = {};
+			result.promise = new Promise( ( resolve, reject ) => {
+				result.resolve = resolve;
+				result.reject = reject;
+			} );
+			return result;
+		}
+
+		const sdkFor = ( session ) => ( {
+			createCardFieldsOneTimePaymentSession: () => session,
+		} );
+
+		beforeEach( () => {
+			buildCheckoutDom( 'ppcp-gateway' );
+			mockCreateCardOrder.mockResolvedValue( { orderId: 'CARDORDER1' } );
+			mockApproveCardOrder.mockResolvedValue( undefined );
+		} );
+
+		test( 'mounts the fields into the new inputs and submits through the new session when the SDK had already loaded', async () => {
+			const firstSession = makeCardSession( { id: 'first' } );
+			const secondSession = makeCardSession( { id: 'second' } );
+			mockLoadSdkV6
+				.mockResolvedValueOnce( sdkFor( firstSession ) )
+				.mockResolvedValueOnce( sdkFor( secondSession ) );
+
+			await initCardFields( baseConfig() );
+			selectCardGateway();
+			await flushPromises();
+
+			replaceCardInputsKeepingPlaceOrder();
+			triggerBodyEvent( 'updated_checkout' );
+			await flushPromises();
+
+			const newNumberInput = document.querySelector(
+				'#ppcp-credit-card-gateway-card-number'
+			);
+			expect(
+				secondSession.createCardFieldsComponent
+			).toHaveBeenCalledTimes( 3 );
+			expect( newNumberInput.nextSibling.dataset.session ).toBe(
+				'second'
+			);
+
+			document.querySelector( '#place_order' ).click();
+			await flushPromises();
+
+			expect( mockCreateCardOrder ).toHaveBeenCalledTimes( 1 );
+			expect( secondSession.submit ).toHaveBeenCalledWith( 'CARDORDER1' );
+			expect( firstSession.submit ).not.toHaveBeenCalled();
+			expect( mockHandleError ).not.toHaveBeenCalled();
+		} );
+
+		test( 'ignores a stale SDK load that resolves after the refresh, mounting and reading field state only from the new session', async () => {
+			// The first session reports empty fields: if its stale run overwrote
+			// the field-state tracker, the submit would fail with fields_empty.
+			const firstSession = makeCardSession( {
+				id: 'first',
+				fieldData: {
+					number: emptyField,
+					expiry: emptyField,
+					cvv: emptyField,
+				},
+			} );
+			const secondSession = makeCardSession( { id: 'second' } );
+			const firstLoad = deferred();
+			mockLoadSdkV6
+				.mockReturnValueOnce( firstLoad.promise )
+				.mockResolvedValueOnce( sdkFor( secondSession ) );
+
+			await initCardFields( baseConfig() );
+			selectCardGateway();
+			await flushPromises();
+
+			replaceCardInputsKeepingPlaceOrder();
+			triggerBodyEvent( 'updated_checkout' );
+			await flushPromises();
+
+			firstLoad.resolve( sdkFor( firstSession ) );
+			await flushPromises();
+
+			const newNumberInput = document.querySelector(
+				'#ppcp-credit-card-gateway-card-number'
+			);
+			expect(
+				firstSession.createCardFieldsComponent
+			).not.toHaveBeenCalled();
+			expect(
+				secondSession.createCardFieldsComponent
+			).toHaveBeenCalledTimes( 3 );
+			expect( newNumberInput.nextSibling.dataset.session ).toBe(
+				'second'
+			);
+
+			document.querySelector( '#place_order' ).click();
+			await flushPromises();
+
+			expect( mockCreateCardOrder ).toHaveBeenCalledTimes( 1 );
+			expect( secondSession.submit ).toHaveBeenCalledWith( 'CARDORDER1' );
+			expect( firstSession.submit ).not.toHaveBeenCalled();
+			expect( mockHandleError ).not.toHaveBeenCalledWith(
+				expect.objectContaining( { message: labels.fields_empty } )
+			);
+		} );
+
+		test( 'keeps the new session when a stale SDK load rejects after the refresh', async () => {
+			const secondSession = makeCardSession( { id: 'second' } );
+			const firstLoad = deferred();
+			mockLoadSdkV6
+				.mockReturnValueOnce( firstLoad.promise )
+				.mockResolvedValueOnce( sdkFor( secondSession ) );
+
+			await initCardFields( baseConfig() );
+			selectCardGateway();
+			await flushPromises();
+
+			replaceCardInputsKeepingPlaceOrder();
+			triggerBodyEvent( 'updated_checkout' );
+			await flushPromises();
+
+			firstLoad.reject( new Error( 'sdk load failed' ) );
+			await flushPromises();
+
+			document.querySelector( '#place_order' ).click();
+			await flushPromises();
+
+			expect( mockLoadSdkV6 ).toHaveBeenCalledTimes( 2 );
+			expect( mockCreateCardOrder ).toHaveBeenCalledTimes( 1 );
+			expect( secondSession.submit ).toHaveBeenCalledWith( 'CARDORDER1' );
+		} );
+	} );
+
 	test( 'does not re-bind when updated_checkout fires without actually replacing the DOM', async () => {
 		buildCheckoutDom( 'ppcp-credit-card-gateway' );
 		const cardSession = makeCardSession();
