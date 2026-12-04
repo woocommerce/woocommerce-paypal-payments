@@ -124,4 +124,12 @@ describe( 'cart-paylater-block-inserter', () => {
 			expect( filter( settings, 'core/paragraph' ) ).toBe( settings );
 		} );
 	} );
+
+	describe( 'auto-insertion', () => {
+		test( 'subscribes to editor changes when the localized placement setting is "1"', () => {
+			const wp = loadInserter( { placementEnabled: '1' } );
+
+			expect( wp.data.subscribe ).toHaveBeenCalledTimes( 1 );
+		} );
+	} );
 } );
