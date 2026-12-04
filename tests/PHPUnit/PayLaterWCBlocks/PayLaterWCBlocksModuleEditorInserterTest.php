@@ -95,4 +95,29 @@ class PayLaterWCBlocksModuleEditorInserterTest extends TestCase
 		$this->assertContains('wp-hooks', $this->registered_dependencies[self::HANDLE]);
 		$this->assertSame([self::HANDLE], $this->enqueued);
 	}
+
+	/**
+	 * GIVEN the cart Pay Later messaging placement is <state>
+	 * WHEN the block editor assets are enqueued in the post editor
+	 * THEN the inserter script is told whether the placement is enabled
+	 *
+	 * @dataProvider cart_placement_provider
+	 */
+	public function test_inserter_script_receives_cart_placement_setting(bool $cart_messaging_enabled): void
+	{
+		$this->run_editor_assets_callback($cart_messaging_enabled);
+
+		$this->assertSame(
+			['placementEnabled' => $cart_messaging_enabled],
+			$this->localized[self::HANDLE]['PcpCartPayLaterBlockInserter']
+		);
+	}
+
+	public function cart_placement_provider(): array
+	{
+		return [
+			'cart placement enabled' => [true],
+			'cart placement disabled' => [false],
+		];
+	}
 }
