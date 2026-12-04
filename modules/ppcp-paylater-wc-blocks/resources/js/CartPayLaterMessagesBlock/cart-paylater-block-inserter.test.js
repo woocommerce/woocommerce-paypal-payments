@@ -105,5 +105,16 @@ describe( 'cart-paylater-block-inserter', () => {
 			expect( result.attributes.lock.type ).toBe( 'object' );
 			expect( result.attributes.lock.default.move ).toBe( false );
 		} );
+
+		test( 'does not mutate the input settings', () => {
+			const filter = getRegisteredFilter( loadInserter() );
+			const settings = baseSettings();
+
+			const result = filter( settings, CART_BLOCK );
+
+			expect( result ).not.toBe( settings );
+			expect( settings ).toEqual( baseSettings() );
+			expect( settings.attributes.lock.default.remove ).toBe( true );
+		} );
 	} );
 } );
