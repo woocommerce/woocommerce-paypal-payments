@@ -18,9 +18,7 @@ import {
 } from './cardButtonElement';
 
 /**
- * The session whose card form the buyer last opened. The open form keeps the
- * PayPal order it created on click, so closeCardForm() needs it when the total
- * changes.
+ * The session whose card form the buyer last opened, for closeCardForm().
  *
  * @type {?Object}
  */
@@ -31,9 +29,8 @@ const CLOSED_NOTICE_CLASS = 'ppcp-card-form-closed-notice';
 /**
  * Renders the card button into its gateway row, if it belongs on this page.
  *
- * Idempotent, because it runs again on every checkout update. The wrapper is
- * printed outside #payment, so the update keeps it and its button; a pass only
- * renders into a wrapper that is still empty.
+ * Idempotent: it runs on every checkout update, which keeps the wrapper (it is
+ * outside #payment), so a pass renders only into an empty wrapper.
  *
  * @param {Object}   config         - The wc_ppcp_sdk_v6 config object.
  * @param {Function} ensureSessions - Resolves the sessions for a context.
@@ -109,23 +106,19 @@ export async function initCardButton( config, ensureSessions ) {
 }
 
 /**
- * Closes the card form, if the buyer opened one, after the checkout total changed.
+ * Closes the open card form after the checkout total changed.
  *
- * The form keeps the PayPal order it created on click, so it would go on showing
- * the old total. Closed, the next click creates an order for the new total.
- * Updating the open form instead would be smoother, but the guest session offers
- * no way to change its amount; replace this if PayPal adds one.
+ * The form keeps the order it created on click, so it would show the old total;
+ * the next click creates an order for the new one. The guest session cannot
+ * update an open form's amount; switch to that if PayPal adds it.
  *
- * The button is removed as well, and the caller renders a new one with
- * initCardButton(): after a cancel() the SDK sometimes leaves the button disabled.
- * A notice above it tells the buyer why the form closed, but only while the card
- * method is selected: with another method picked, the buyer cannot see the form,
- * and a notice about it closing would only confuse them. Coming back, they find a
- * fresh button that opens a form for the new total.
+ * Empties the wrapper for the caller to render a new button: the SDK can leave
+ * the old one disabled after cancel(). The notice shows only while the card
+ * method is selected, since otherwise the buyer never saw the form close.
  *
- * The session is not tracked as closed when the buyer closes the form, so this may
- * cancel a session with no open form; the SDK is expected to ignore that. A failure
- * is only logged: the buyer did nothing, so an error notice would confuse them.
+ * May cancel a form the buyer already closed; the SDK is expected to ignore
+ * that. A cancel failure is only logged: the buyer did nothing, so an error
+ * notice would confuse them.
  *
  * @param {Object} config - The wc_ppcp_sdk_v6 config object.
  */
@@ -156,10 +149,8 @@ export function closeCardForm( config ) {
 }
 
 /**
- * Whether the buyer has the card button's payment method selected.
- *
- * WooCommerce keeps the radio checked even when it hides it because only one
- * method is offered.
+ * Whether the card button's payment method is selected. WooCommerce hides the
+ * radio of a sole method but keeps it checked.
  *
  * @param {Object} config - The wc_ppcp_sdk_v6 config object.
  * @return {boolean} True when the card method's radio is checked.
@@ -172,15 +163,12 @@ function isCardMethodSelected( config ) {
 }
 
 /**
- * Tells the buyer why the card form disappeared, above the card button.
+ * Tells the buyer why the card form closed, above the card button.
  *
- * Next to the wrapper, not in it: initCardButton() renders only into an empty
- * wrapper. Never shown twice: a close needs a click first, and the click removes
- * the notice.
- *
- * Removed when the buyer picks another payment method: the wrapper is hidden
- * then, and the notice outside it would be left behind. A native change event,
- * because WooCommerce's payment_method_selected also fires on checkout updates.
+ * Outside the wrapper, which initCardButton() renders into only when empty.
+ * Removed on the next click, or on a payment method change, which hides the
+ * wrapper but not the notice. A native change event, because WooCommerce's
+ * payment_method_selected also fires on checkout updates.
  *
  * @param {HTMLElement} wrapper - The card button's wrapper.
  */

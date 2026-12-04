@@ -376,9 +376,9 @@ const ELIGIBILITY_REFRESH_DEBOUNCE_MS = 300;
 		// Read before the new total lands, to compare against it below.
 		const wasFreeTrial = isFreeTrialCart( config, amount );
 
-		// An open card form keeps the order it created on click, so it would show
-		// the old total. Compared with the previous Store API total, not
-		// config.amount: PHP may format that one differently.
+		// An open card form would keep showing the old total. Compared with
+		// the previous Store API total, not config.amount, which PHP may format
+		// differently.
 		const previousCartTotal = cartTotal;
 		cartTotal = ( await fetchCartTotal( config ) ) || cartTotal;
 		if ( previousCartTotal && cartTotal !== previousCartTotal ) {
@@ -522,9 +522,8 @@ const ELIGIBILITY_REFRESH_DEBOUNCE_MS = 300;
 			}
 		);
 
-		// The card button's wrapper sits outside #payment, so the update keeps it
-		// and its button. This pass only renders into a wrapper that is still
-		// empty, e.g. when an earlier pass had no card session.
+		// The update keeps the card button (its wrapper is outside #payment);
+		// this only renders one where an earlier pass could not.
 		jQuery( document.body ).on( 'updated_checkout', initCardButtonSafely );
 
 		// Total-changing updates: eligibility must be re-checked too, and the
