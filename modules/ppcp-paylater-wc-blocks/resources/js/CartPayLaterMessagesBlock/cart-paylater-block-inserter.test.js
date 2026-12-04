@@ -131,5 +131,17 @@ describe( 'cart-paylater-block-inserter', () => {
 
 			expect( wp.data.subscribe ).toHaveBeenCalledTimes( 1 );
 		} );
+
+		test.each( [
+			[ 'disabled ("")', '' ],
+			[ 'not defined', undefined ],
+		] )(
+			'does not subscribe when the localized placement setting is %s',
+			( _label, placementEnabled ) => {
+				const wp = loadInserter( { placementEnabled } );
+
+				expect( wp.data.subscribe ).not.toHaveBeenCalled();
+			}
+		);
 	} );
 } );
