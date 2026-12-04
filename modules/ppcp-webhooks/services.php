@@ -32,7 +32,6 @@ use WooCommerce\PayPalCommerce\Webhooks\Handler\PaymentSaleCompleted;
 use WooCommerce\PayPalCommerce\Webhooks\Handler\PaymentSaleRefunded;
 use WooCommerce\PayPalCommerce\Webhooks\Handler\VaultPaymentTokenDeleted;
 use WooCommerce\PayPalCommerce\Webhooks\OwnWebhookResolver;
-use WooCommerce\PayPalCommerce\Webhooks\Status\WebhookSimulation;
 
 return array(
 
@@ -176,17 +175,6 @@ return array(
 				$webhooks
 			),
 			'empty_placeholder' => $empty_placeholder,
-		);
-	},
-
-	'webhook.status.simulation'               => static function ( ContainerInterface $container ): WebhookSimulation {
-		$webhook_endpoint = $container->get( 'api.endpoint.webhook' );
-		$webhook  = $container->get( 'webhook.current' );
-		return new WebhookSimulation(
-			$webhook_endpoint,
-			$webhook,
-			'CHECKOUT.ORDER.APPROVED',
-			'2.0'
 		);
 	},
 
