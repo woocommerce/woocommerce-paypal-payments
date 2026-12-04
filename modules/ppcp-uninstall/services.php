@@ -17,7 +17,6 @@ use WooCommerce\PayPalCommerce\WcGateway\Gateway\CardButtonGateway;
 use WooCommerce\PayPalCommerce\WcGateway\Gateway\CreditCardGateway;
 use WooCommerce\PayPalCommerce\WcGateway\Gateway\PayPalGateway;
 use WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\PayUponInvoice\PayUponInvoiceGateway;
-use WooCommerce\PayPalCommerce\Webhooks\Status\WebhookSimulation;
 use WooCommerce\PayPalCommerce\Webhooks\WebhookRegistrar;
 
 return array(
@@ -31,7 +30,7 @@ return array(
 			'woocommerce_' . CardButtonGateway::ID . '_settings',
 			'woocommerce-ppcp-version',
 			'woocommerce-ppcp-sdk-v6-eligible',
-			WebhookSimulation::OPTION_ID,
+			'ppcp-webhook-simulation',
 			WebhookRegistrar::KEY,
 			'ppcp_payment_tokens_migration_initialized',
 			MigrationManager::OPTION_NAME_MIGRATION_IS_DONE,

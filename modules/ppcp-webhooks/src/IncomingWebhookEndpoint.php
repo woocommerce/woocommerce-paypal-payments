@@ -18,7 +18,6 @@ use WooCommerce\PayPalCommerce\ApiClient\Factory\WebhookEventFactory;
 use WooCommerce\PayPalCommerce\Webhooks\Handler\RequestHandler;
 use Psr\Log\LoggerInterface;
 use WooCommerce\PayPalCommerce\Webhooks\Handler\RequestHandlerTrait;
-use WooCommerce\PayPalCommerce\Webhooks\Status\WebhookSimulation;
 
 /**
  * Class IncomingWebhookEndpoint
@@ -72,13 +71,6 @@ class IncomingWebhookEndpoint {
 	private $webhook_event_factory;
 
 	/**
-	 * The simulation handler.
-	 *
-	 * @var WebhookSimulation
-	 */
-	private $simulation;
-
-	/**
 	 * The last webhook event storage.
 	 *
 	 * @var WebhookEventStorage
@@ -101,7 +93,6 @@ class IncomingWebhookEndpoint {
 	 * @param LoggerInterface     $logger The logger.
 	 * @param bool                $verify_request Whether requests need to be verified or not.
 	 * @param WebhookEventFactory $webhook_event_factory The webhook event factory.
-	 * @param WebhookSimulation   $simulation The simulation handler.
 	 * @param WebhookEventStorage $last_webhook_event_storage The last webhook event storage.
 	 * @param RequestHandler      ...$handlers The handlers, which process a request in the end.
 	 */
@@ -111,7 +102,6 @@ class IncomingWebhookEndpoint {
 		LoggerInterface $logger,
 		bool $verify_request,
 		WebhookEventFactory $webhook_event_factory,
-		WebhookSimulation $simulation,
 		WebhookEventStorage $last_webhook_event_storage,
 		RequestHandler ...$handlers
 	) {
@@ -123,7 +113,6 @@ class IncomingWebhookEndpoint {
 		$this->verify_request             = $verify_request;
 		$this->webhook_event_factory      = $webhook_event_factory;
 		$this->last_webhook_event_storage = $last_webhook_event_storage;
-		$this->simulation                 = $simulation;
 	}
 
 	/**
@@ -192,10 +181,6 @@ class IncomingWebhookEndpoint {
 		}
 
 		try {
-			if ( $this->simulation->is_simulation_event( $event ) ) {
-				return true;
-			}
-
 			$result = $this->webhook_endpoint->verify_current_request_for_webhook( $this->webhook );
 			if ( ! $result ) {
 				$this->logger->error( 'Webhook verification failed.' );
@@ -260,12 +245,6 @@ class IncomingWebhookEndpoint {
 		);
 
 		$this->last_webhook_event_storage->save( $event );
-
-		if ( $this->simulation->is_simulation_event( $event ) ) {
-			$this->logger->info( 'Received simulated webhook.' );
-			$this->simulation->receive( $event );
-			return $this->success_response();
-		}
 
 		foreach ( $this->handlers as $handler ) {
 			if ( $handler->responsible_for_request( $request ) ) {
