@@ -15,6 +15,11 @@ jest.mock( '../methods/gatewayPlacement', () => ( {
 	revealMethodGateway: ( ...args ) => mockRevealWalletGateway( ...args ),
 } ) );
 
+jest.mock( '@wordpress/a11y', () => ( {
+	speak: jest.fn(),
+} ) );
+
+import { speak } from '@wordpress/a11y';
 import {
 	closeCardForm,
 	initCardButton,
@@ -422,11 +427,19 @@ describe( 'closeCardForm', () => {
 			expect( notice.classList.contains( 'woocommerce-info' ) ).toBe(
 				true
 			);
-			expect( notice.getAttribute( 'role' ) ).toBe( 'status' );
 			expect( notice.textContent ).toBe(
 				'Your order total changed, so the card form was closed. Click the card button again to pay the new total.'
 			);
 			expect( wrapper.contains( notice ) ).toBe( false );
+		} );
+
+		test( 'announces the notice text through speak() instead of marking the notice as a live region', async () => {
+			await openAndClose();
+
+			const notice = document.querySelector( NOTICE_SELECTOR );
+			expect( notice.hasAttribute( 'role' ) ).toBe( false );
+			expect( speak ).toHaveBeenCalledTimes( 1 );
+			expect( speak ).toHaveBeenCalledWith( notice.textContent );
 		} );
 
 		test( 'shows the notice when the card radio is checked but hidden, as WooCommerce does with a single method', async () => {
@@ -443,6 +456,7 @@ describe( 'closeCardForm', () => {
 			const session = await openAndClose();
 
 			expect( notices() ).toHaveLength( 0 );
+			expect( speak ).not.toHaveBeenCalled();
 			expect( session.cancel ).toHaveBeenCalledTimes( 1 );
 			expect(
 				document.querySelector( '#card-button-wrapper' )
@@ -485,6 +499,7 @@ describe( 'closeCardForm', () => {
 			closeCardForm( baseConfig() );
 
 			expect( notices() ).toHaveLength( 0 );
+			expect( speak ).not.toHaveBeenCalled();
 		} );
 
 		test( 'shows no notice when the card wrapper is missing', async () => {

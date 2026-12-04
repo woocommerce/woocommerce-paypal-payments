@@ -6,6 +6,7 @@
  * @package
  */
 
+import { speak } from '@wordpress/a11y';
 import { __ } from '@wordpress/i18n';
 
 import { createOrder } from '../endpointsAdapter';
@@ -178,18 +179,23 @@ function isCardMethodSelected( config ) {
  * wrapper but not the notice. A native change event, because WooCommerce's
  * payment_method_selected also fires on checkout updates.
  *
+ * Announced through speak(), not role="status": screen readers often skip a
+ * live region added together with its text.
+ *
  * @param {HTMLElement} wrapper - The card button's wrapper.
  */
 function showClosedNotice( wrapper ) {
-	const notice = document.createElement( 'div' );
-	notice.className = `woocommerce-info ${ CLOSED_NOTICE_CLASS }`;
-	notice.setAttribute( 'role', 'status' );
-	notice.textContent = __(
+	const message = __(
 		'Your order total changed, so the card form was closed. Click the card button again to pay the new total.',
 		'woocommerce-paypal-payments'
 	);
 
+	const notice = document.createElement( 'div' );
+	notice.className = `woocommerce-info ${ CLOSED_NOTICE_CLASS }`;
+	notice.textContent = message;
+
 	wrapper.before( notice );
+	speak( message );
 	document.addEventListener( 'change', removeOnPaymentMethodChange );
 }
 
