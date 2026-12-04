@@ -24,8 +24,12 @@ jest.mock( '../sdkLoader', () => ( {
 } ) );
 
 const mockInitCardButton = jest.fn();
+const mockCloseCardForm = jest.fn();
+const mockMarkCardFormClosed = jest.fn();
 jest.mock( '../cardButton/renderCardButton', () => ( {
 	initCardButton: ( ...args ) => mockInitCardButton( ...args ),
+	closeCardForm: ( ...args ) => mockCloseCardForm( ...args ),
+	markCardFormClosed: ( ...args ) => mockMarkCardFormClosed( ...args ),
 } ) );
 
 const mockCheckEligibility = jest.fn();
@@ -36,7 +40,7 @@ jest.mock( '../eligibility', () => ( {
 const mockCreateSession = jest.fn();
 jest.mock( '../sessions/createSession', () => ( {
 	createSession: ( ...args ) => mockCreateSession( ...args ),
-	SUPPORTED_METHODS: [ 'paypal', 'venmo', 'paylater' ],
+	SUPPORTED_METHODS: [ 'paypal', 'venmo', 'paylater', 'card' ],
 } ) );
 
 const mockCreateFreeTrialPayPalSession = jest.fn();
@@ -331,6 +335,109 @@ describe( 'boot', () => {
 			await jest.advanceTimersByTimeAsync( 300 );
 
 			expect( mockCheckEligibility ).toHaveBeenCalledTimes( 2 );
+		} );
+	} );
+
+	describe( 'card form on cart total change', () => {
+		// updated_cart_totals only runs the debounced refresh. updated_checkout
+		// also re-renders the card button directly, which would blur the counts.
+		const triggerRefresh = async () => {
+			global.jQuery.trigger( 'updated_cart_totals' );
+			await jest.advanceTimersByTimeAsync( 300 );
+		};
+
+		test( 'closes the open card form and renders the card button again when the cart total differs from the previous one', async () => {
+			const config = baseConfig();
+			buildDom();
+			boot( config );
+			await flush();
+			mockFetchCartTotal.mockResolvedValue( '120.00' );
+			await triggerRefresh();
+			const rendersBefore = mockInitCardButton.mock.calls.length;
+			mockFetchCartTotal.mockResolvedValue( '90.00' );
+			await triggerRefresh();
+
+			expect( mockCloseCardForm ).toHaveBeenCalledTimes( 1 );
+			expect( mockCloseCardForm ).toHaveBeenCalledWith( config );
+			expect( mockInitCardButton ).toHaveBeenCalledTimes(
+				rendersBefore + 1
+			);
+			// The render must follow the close, or it would see the old button.
+			expect(
+				mockInitCardButton.mock.invocationCallOrder.at( -1 )
+			).toBeGreaterThan(
+				mockCloseCardForm.mock.invocationCallOrder[ 0 ]
+			);
+		} );
+
+		test.each( [
+			[ 'the cart total is unchanged', [ '120.00', '120.00' ] ],
+			[
+				'it is the first fetched total, with nothing to compare against',
+				[ '120.00' ],
+			],
+			[
+				'the fetch returns an empty total and the previous one is kept',
+				[ '120.00', '' ],
+			],
+		] )(
+			'leaves the card form and button alone when %s',
+			async ( label, totals ) => {
+				buildDom();
+				boot( baseConfig() );
+				await flush();
+				let rendersBeforeLast = 0;
+				for ( const total of totals ) {
+					rendersBeforeLast = mockInitCardButton.mock.calls.length;
+					mockFetchCartTotal.mockResolvedValue( total );
+					await triggerRefresh();
+				}
+
+				expect( mockCloseCardForm ).not.toHaveBeenCalled();
+				expect( mockInitCardButton ).toHaveBeenCalledTimes(
+					rendersBeforeLast
+				);
+			}
+		);
+	} );
+
+	describe( 'card session handlers', () => {
+		const handlersFor = ( method ) =>
+			mockCreateSession.mock.calls.find(
+				( [ , calledMethod ] ) => calledMethod === method
+			)[ 4 ];
+
+		beforeEach( () => {
+			mockCheckEligibility.mockResolvedValue( {
+				paypal: true,
+				venmo: false,
+				paylater: false,
+				card: true,
+				payLaterDetails: null,
+			} );
+		} );
+
+		test( 'the card session learns of a form the buyer closed, which marks the card form closed', async () => {
+			buildDom();
+			boot( baseConfig( { card_button: { row: true } } ) );
+			await flush();
+
+			const handlers = handlersFor( 'card' );
+			expect( handlers ).toEqual( {
+				onCardFormClosed: expect.any( Function ),
+			} );
+
+			handlers.onCardFormClosed();
+
+			expect( mockMarkCardFormClosed ).toHaveBeenCalledTimes( 1 );
+		} );
+
+		test( 'other methods get no onCardFormClosed handler', async () => {
+			buildDom();
+			boot( baseConfig( { card_button: { row: true } } ) );
+			await flush();
+
+			expect( handlersFor( 'paypal' ) ).toEqual( {} );
 		} );
 	} );
 
