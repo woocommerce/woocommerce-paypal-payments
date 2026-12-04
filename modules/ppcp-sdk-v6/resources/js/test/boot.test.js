@@ -25,9 +25,11 @@ jest.mock( '../sdkLoader', () => ( {
 
 const mockInitCardButton = jest.fn();
 const mockCloseCardForm = jest.fn();
+const mockMarkCardFormClosed = jest.fn();
 jest.mock( '../cardButton/renderCardButton', () => ( {
 	initCardButton: ( ...args ) => mockInitCardButton( ...args ),
 	closeCardForm: ( ...args ) => mockCloseCardForm( ...args ),
+	markCardFormClosed: ( ...args ) => mockMarkCardFormClosed( ...args ),
 } ) );
 
 const mockCheckEligibility = jest.fn();
@@ -38,7 +40,7 @@ jest.mock( '../eligibility', () => ( {
 const mockCreateSession = jest.fn();
 jest.mock( '../sessions/createSession', () => ( {
 	createSession: ( ...args ) => mockCreateSession( ...args ),
-	SUPPORTED_METHODS: [ 'paypal', 'venmo', 'paylater' ],
+	SUPPORTED_METHODS: [ 'paypal', 'venmo', 'paylater', 'card' ],
 } ) );
 
 const mockCreateFreeTrialPayPalSession = jest.fn();
@@ -397,6 +399,46 @@ describe( 'boot', () => {
 				);
 			}
 		);
+	} );
+
+	describe( 'card session handlers', () => {
+		const handlersFor = ( method ) =>
+			mockCreateSession.mock.calls.find(
+				( [ , calledMethod ] ) => calledMethod === method
+			)[ 4 ];
+
+		beforeEach( () => {
+			mockCheckEligibility.mockResolvedValue( {
+				paypal: true,
+				venmo: false,
+				paylater: false,
+				card: true,
+				payLaterDetails: null,
+			} );
+		} );
+
+		test( 'the card session learns of a form the buyer closed, which marks the card form closed', async () => {
+			buildDom();
+			boot( baseConfig( { card_button: { row: true } } ) );
+			await flush();
+
+			const handlers = handlersFor( 'card' );
+			expect( handlers ).toEqual( {
+				onCardFormClosed: expect.any( Function ),
+			} );
+
+			handlers.onCardFormClosed();
+
+			expect( mockMarkCardFormClosed ).toHaveBeenCalledTimes( 1 );
+		} );
+
+		test( 'other methods get no onCardFormClosed handler', async () => {
+			buildDom();
+			boot( baseConfig( { card_button: { row: true } } ) );
+			await flush();
+
+			expect( handlersFor( 'paypal' ) ).toEqual( {} );
+		} );
 	} );
 
 	describe( 'Venmo button visibility', () => {

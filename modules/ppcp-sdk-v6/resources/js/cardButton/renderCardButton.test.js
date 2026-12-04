@@ -15,7 +15,11 @@ jest.mock( '../methods/gatewayPlacement', () => ( {
 	revealMethodGateway: ( ...args ) => mockRevealWalletGateway( ...args ),
 } ) );
 
-import { closeCardForm, initCardButton } from './renderCardButton';
+import {
+	closeCardForm,
+	initCardButton,
+	markCardFormClosed,
+} from './renderCardButton';
 
 const baseConfig = ( overrides = {} ) => ( {
 	page_context: 'checkout',
@@ -308,6 +312,44 @@ describe( 'closeCardForm', () => {
 		closeCardForm( baseConfig() );
 
 		expect( session.cancel ).toHaveBeenCalledTimes( 2 );
+	} );
+
+	describe( 'after markCardFormClosed', () => {
+		const NOTICE_SELECTOR = '.ppcp-card-form-closed-notice';
+
+		beforeEach( () => {
+			const radio = document.createElement( 'input' );
+			radio.type = 'radio';
+			radio.name = 'payment_method';
+			radio.value = 'ppcp-card-button-gateway';
+			radio.checked = true;
+			document.body.appendChild( radio );
+		} );
+
+		test( 'closeCardForm does not cancel, empty the wrapper or show the notice, because the buyer closed the form themselves', async () => {
+			const session = openSession();
+			await renderAndClick( session );
+
+			markCardFormClosed();
+			closeCardForm( baseConfig() );
+
+			expect( session.cancel ).not.toHaveBeenCalled();
+			expect( cardButton() ).not.toBeNull();
+			expect( document.querySelector( NOTICE_SELECTOR ) ).toBeNull();
+		} );
+
+		test( 'closeCardForm cancels again once the buyer clicks the card button again', async () => {
+			const session = openSession();
+			await renderAndClick( session );
+			markCardFormClosed();
+
+			cardButton().dispatchEvent( new Event( 'bcdc-click' ) );
+			await Promise.resolve();
+			closeCardForm( baseConfig() );
+
+			expect( session.cancel ).toHaveBeenCalledTimes( 1 );
+			expect( document.querySelector( NOTICE_SELECTOR ) ).not.toBeNull();
+		} );
 	} );
 
 	test( 'swallows a cancel failure without showing a checkout error notice', async () => {

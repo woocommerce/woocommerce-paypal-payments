@@ -18,7 +18,7 @@ import {
 } from './cardButtonElement';
 
 /**
- * The session whose card form the buyer last opened, for closeCardForm().
+ * The session whose card form is open, for closeCardForm().
  *
  * @type {?Object}
  */
@@ -116,9 +116,9 @@ export async function initCardButton( config, ensureSessions ) {
  * the old one disabled after cancel(). The notice shows only while the card
  * method is selected, since otherwise the buyer never saw the form close.
  *
- * May cancel a form the buyer already closed; the SDK is expected to ignore
- * that. A cancel failure is only logged: the buyer did nothing, so an error
- * notice would confuse them.
+ * After an SDK error the form may already be closed; the SDK is expected to
+ * ignore that cancel. A cancel failure is only logged: the buyer did nothing,
+ * so an error notice would confuse them.
  *
  * @param {Object} config - The wc_ppcp_sdk_v6 config object.
  */
@@ -146,6 +146,14 @@ export function closeCardForm( config ) {
 	if ( isCardMethodSelected( config ) ) {
 		showClosedNotice( wrapper );
 	}
+}
+
+/**
+ * Forgets the open card form once the buyer closed or completed it, so a later
+ * total change does not report closing it.
+ */
+export function markCardFormClosed() {
+	openedSession = null;
 }
 
 /**

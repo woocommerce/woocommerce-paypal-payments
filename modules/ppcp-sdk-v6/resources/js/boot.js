@@ -31,7 +31,11 @@ import {
 	createVaultSetupToken,
 } from './sessions/freeTrialSave';
 import { initCardFields } from './cardFields/renderer';
-import { closeCardForm, initCardButton } from './cardButton/renderCardButton';
+import {
+	closeCardForm,
+	initCardButton,
+	markCardFormClosed,
+} from './cardButton/renderCardButton';
 import { hasJQuery } from './utils/api';
 import { watchViewedTotal } from './utils/viewedTotal';
 import { watchProductAmount } from './messages/productAmount';
@@ -234,7 +238,10 @@ const ELIGIBILITY_REFRESH_DEBOUNCE_MS = 300;
 				sdk,
 				method,
 				config,
-				context
+				context,
+				method === FundingSources.CARD
+					? { onCardFormClosed: markCardFormClosed }
+					: {}
 			);
 		}
 
