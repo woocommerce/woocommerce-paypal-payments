@@ -1,0 +1,51 @@
+{
+    "$schema": "vendor/infection/infection/resources/schema.json",
+    "source": {
+        "directories": [
+            "/var/www/html/src",
+            "/var/www/html/modules"
+        ],
+        "excludes": [
+            "#^[a-z][a-z0-9-]*/(?!src/)#"
+        ]
+    },
+    "bootstrap": "tests/PHPUnit/bootstrap.php",
+    "threads": "max",
+    "phpUnit": {
+        "configDir": "../.."
+    },
+    "logs": {
+        "text": "../../infection/infection.log",
+        "html": "../../infection/index.html",
+        "summary": "../../infection/summary.log",
+        "json": "../../infection/infection.json",
+        "perMutator": "../../infection/per-mutator.md"
+    },
+    "tmpDir": "/tmp",
+    "mutators": {
+        "@arithmetic": true,
+        "@boolean": true,
+        "ArrayItem": false,
+
+        "@conditional_boundary": true,
+        "@conditional_negotiation": true,
+        "@return_value": true,
+        "@loop": true,
+        "@regex": true,
+
+        "OneZeroFloat": true,
+
+        "ReturnRemoval": true,
+        "MethodCallRemoval": true,
+        "CatchBlockRemoval": true,
+
+        "Ternary": true,
+        "Coalesce": true,
+        "AssignCoalesce": true,
+        "IfNegation": true,
+        "ElseIfNegation": true,
+        "Throw_": true,
+
+        "PublicVisibility": true
+    }
+}
