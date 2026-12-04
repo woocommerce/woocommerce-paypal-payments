@@ -33,18 +33,22 @@
 		}
 	);
 
-	/**
-	 * Subscribes to changes in the block editor, specifically checking for the presence of 'woocommerce/cart'.
-	 */
-	subscribe( () => {
-		const currentBlocks = getBlocks();
+	// The lock filter above applies with the cart placement off too; only the
+	// auto-insertion follows the setting.
+	if ( window.PcpCartPayLaterBlockInserter?.placementEnabled ) {
+		/**
+		 * Subscribes to changes in the block editor, specifically checking for the presence of 'woocommerce/cart'.
+		 */
+		subscribe( () => {
+			const currentBlocks = getBlocks();
 
-		currentBlocks.forEach( ( block ) => {
-			if ( block.name === 'woocommerce/cart' ) {
-				ensurePayLaterBlockExists( block );
-			}
+			currentBlocks.forEach( ( block ) => {
+				if ( block.name === 'woocommerce/cart' ) {
+					ensurePayLaterBlockExists( block );
+				}
+			} );
 		} );
-	} );
+	}
 
 	/**
 	 * Ensures the 'woocommerce-paypal-payments/cart-paylater-messages' block exists inside the 'woocommerce/cart' block.
