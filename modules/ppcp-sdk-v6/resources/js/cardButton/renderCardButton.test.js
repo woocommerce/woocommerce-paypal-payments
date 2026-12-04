@@ -346,6 +346,25 @@ describe( 'closeCardForm', () => {
 			input.dispatchEvent( new Event( 'change', { bubbles: true } ) );
 		};
 
+		const selectPaymentMethod = ( value, { hidden = false } = {} ) => {
+			document
+				.querySelectorAll( 'input[name="payment_method"]' )
+				.forEach( ( radio ) => radio.remove() );
+			const radio = document.createElement( 'input' );
+			radio.type = 'radio';
+			radio.name = 'payment_method';
+			radio.value = value;
+			radio.checked = true;
+			if ( hidden ) {
+				radio.style.display = 'none';
+			}
+			document.body.appendChild( radio );
+		};
+
+		beforeEach( () => {
+			selectPaymentMethod( 'ppcp-card-button-gateway' );
+		} );
+
 		async function openAndClose( session = openSession() ) {
 			await renderAndClick( session );
 			closeCardForm( baseConfig() );
@@ -366,6 +385,42 @@ describe( 'closeCardForm', () => {
 				'Your order total changed, so the card form was closed. Click the card button again to pay the new total.'
 			);
 			expect( wrapper.contains( notice ) ).toBe( false );
+		} );
+
+		test( 'shows the notice when the card radio is checked but hidden, as WooCommerce does with a single method', async () => {
+			selectPaymentMethod( 'ppcp-card-button-gateway', { hidden: true } );
+
+			await openAndClose();
+
+			expect( notices() ).toHaveLength( 1 );
+		} );
+
+		test( 'shows no notice when another payment method is selected, yet still cancels the session and empties the wrapper', async () => {
+			selectPaymentMethod( 'ppcp-gateway' );
+
+			const session = await openAndClose();
+
+			expect( notices() ).toHaveLength( 0 );
+			expect( session.cancel ).toHaveBeenCalledTimes( 1 );
+			expect(
+				document.querySelector( '#card-button-wrapper' )
+					.childElementCount
+			).toBe( 0 );
+		} );
+
+		test( 'shows no notice when no payment method radio is checked, yet still cancels the session and empties the wrapper', async () => {
+			document
+				.querySelectorAll( 'input[name="payment_method"]' )
+				.forEach( ( radio ) => radio.remove() );
+
+			const session = await openAndClose();
+
+			expect( notices() ).toHaveLength( 0 );
+			expect( session.cancel ).toHaveBeenCalledTimes( 1 );
+			expect(
+				document.querySelector( '#card-button-wrapper' )
+					.childElementCount
+			).toBe( 0 );
 		} );
 
 		test( 'shows only one notice when the form is reopened and closed again', async () => {

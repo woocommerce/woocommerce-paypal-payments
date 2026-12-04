@@ -118,7 +118,10 @@ export async function initCardButton( config, ensureSessions ) {
  *
  * The button is removed as well, and the caller renders a new one with
  * initCardButton(): after a cancel() the SDK sometimes leaves the button disabled.
- * A notice above it tells the buyer why the form closed.
+ * A notice above it tells the buyer why the form closed, but only while the card
+ * method is selected: with another method picked, the buyer cannot see the form,
+ * and a notice about it closing would only confuse them. Coming back, they find a
+ * fresh button that opens a form for the new total.
  *
  * The session is not tracked as closed when the buyer closes the form, so this may
  * cancel a session with no open form; the SDK is expected to ignore that. A failure
@@ -146,7 +149,26 @@ export function closeCardForm( config ) {
 	}
 
 	wrapper.replaceChildren();
-	showClosedNotice( wrapper );
+
+	if ( isCardMethodSelected( config ) ) {
+		showClosedNotice( wrapper );
+	}
+}
+
+/**
+ * Whether the buyer has the card button's payment method selected.
+ *
+ * WooCommerce keeps the radio checked even when it hides it because only one
+ * method is offered.
+ *
+ * @param {Object} config - The wc_ppcp_sdk_v6 config object.
+ * @return {boolean} True when the card method's radio is checked.
+ */
+function isCardMethodSelected( config ) {
+	return (
+		document.querySelector( 'input[name="payment_method"]:checked' )
+			?.value === config.card_button?.payment_method
+	);
 }
 
 /**
