@@ -17,8 +17,6 @@ use WooCommerce\PayPalCommerce\Assets\AssetGetter;
 use WooCommerce\PayPalCommerce\Assets\AssetGetterFactory;
 use WooCommerce\PayPalCommerce\Vendor\Psr\Container\ContainerInterface;
 use WooCommerce\PayPalCommerce\Webhooks\Endpoint\ResubscribeEndpoint;
-use WooCommerce\PayPalCommerce\Webhooks\Endpoint\SimulateEndpoint;
-use WooCommerce\PayPalCommerce\Webhooks\Endpoint\SimulationStateEndpoint;
 use WooCommerce\PayPalCommerce\Webhooks\Handler\BillingPlanPricingChangeActivated;
 use WooCommerce\PayPalCommerce\Webhooks\Handler\BillingPlanUpdated;
 use WooCommerce\PayPalCommerce\Webhooks\Handler\BillingSubscriptionCancelled;
@@ -202,23 +200,6 @@ return array(
 		return new ResubscribeEndpoint(
 			$registrar,
 			$request_data
-		);
-	},
-
-	'webhook.endpoint.simulate'               => static function ( ContainerInterface $container ): SimulateEndpoint {
-		$simulation = $container->get( 'webhook.status.simulation' );
-		$request_data = $container->get( 'button.request-data' );
-
-		return new SimulateEndpoint(
-			$simulation,
-			$request_data
-		);
-	},
-	'webhook.endpoint.simulation-state'       => static function ( ContainerInterface $container ): SimulationStateEndpoint {
-		$simulation = $container->get( 'webhook.status.simulation' );
-
-		return new SimulationStateEndpoint(
-			$simulation
 		);
 	},
 
