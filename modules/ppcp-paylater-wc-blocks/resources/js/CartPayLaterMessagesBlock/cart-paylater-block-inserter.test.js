@@ -116,5 +116,12 @@ describe( 'cart-paylater-block-inserter', () => {
 			expect( settings ).toEqual( baseSettings() );
 			expect( settings.attributes.lock.default.remove ).toBe( true );
 		} );
+
+		test( 'returns the same settings object for other blocks', () => {
+			const filter = getRegisteredFilter( loadInserter() );
+			const settings = baseSettings();
+
+			expect( filter( settings, 'core/paragraph' ) ).toBe( settings );
+		} );
 	} );
 } );
