@@ -1,3 +1,6 @@
+const FILTER_NAMESPACE =
+	'woocommerce-paypal-payments/modify-cart-paylater-messages';
+
 const mockWp = () => ( {
 	blocks: { createBlock: jest.fn() },
 	data: {
@@ -23,6 +26,15 @@ const loadInserter = ( { placementEnabled } = {} ) => {
 	return window.wp;
 };
 
+const getRegisteredFilter = ( wp ) => {
+	const call = wp.hooks.addFilter.mock.calls.find(
+		( [ hook, namespace ] ) =>
+			hook === 'blocks.registerBlockType' &&
+			namespace === FILTER_NAMESPACE
+	);
+	return call?.[ 2 ];
+};
+
 describe( 'cart-paylater-block-inserter', () => {
 	let originalWp;
 
@@ -46,4 +58,21 @@ describe( 'cart-paylater-block-inserter', () => {
 			expect( () => loadInserter( { placementEnabled } ) ).not.toThrow();
 		}
 	);
+
+	describe( 'blocks.registerBlockType filter', () => {
+		test.each( [
+			[ 'enabled ("1")', '1' ],
+			[ 'disabled ("")', '' ],
+			[ 'undefined', undefined ],
+		] )(
+			'is added when the localized placement setting is %s',
+			( _label, placementEnabled ) => {
+				const wp = loadInserter( { placementEnabled } );
+
+				expect( getRegisteredFilter( wp ) ).toEqual(
+					expect.any( Function )
+				);
+			}
+		);
+	} );
 } );
