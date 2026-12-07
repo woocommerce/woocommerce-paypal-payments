@@ -283,6 +283,27 @@ trait RequestHandlerTrait {
 	}
 
 	/**
+	 * Another request is capturing or completing the order. PayPal redelivers
+	 * a webhook on a non-2xx status.
+	 */
+	protected function order_locked_response( int $wc_order_id, string $event_id ): WP_REST_Response {
+		$message = sprintf(
+			'WC order %1$d is being processed by another request, webhook event %2$s will be redelivered.',
+			$wc_order_id,
+			$event_id
+		);
+		$this->logger->warning( $message );
+
+		return new WP_REST_Response(
+			array(
+				'success' => false,
+				'message' => $message,
+			),
+			409
+		);
+	}
+
+	/**
 	 * Returns success response.
 	 *
 	 * @return WP_REST_Response

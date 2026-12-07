@@ -10,7 +10,9 @@ use WC_Order;
 use WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\PayUponInvoice\PayUponInvoiceGateway;
 use WooCommerce\PayPalCommerce\TestCase;
 use WooCommerce\PayPalCommerce\WcGateway\Gateway\PayPalGateway;
+use WooCommerce\PayPalCommerce\WcGateway\Processor\OrderProcessingLock;
 use WP_REST_Request;
+use function Brain\Monkey\Functions\expect;
 use function Brain\Monkey\Functions\when;
 
 /**
@@ -23,12 +25,116 @@ class CheckoutOrderCompletedTest extends TestCase
 
 	private CheckoutOrderCompleted $sut;
 
+	/** @var OrderProcessingLock&\Mockery\MockInterface */
+	private $lock;
+
 	public function setUp(): void
 	{
 		parent::setUp();
 
+		$this->lock = Mockery::mock( OrderProcessingLock::class );
+		$this->lock->allows( 'acquire' )->andReturn( true )->byDefault();
+		$this->lock->allows( 'release' )->byDefault();
+
 		$this->sut = new CheckoutOrderCompleted(
-			Mockery::mock( LoggerInterface::class )->shouldIgnoreMissing()
+			Mockery::mock( LoggerInterface::class )->shouldIgnoreMissing(),
+			$this->lock
+		);
+	}
+
+	/**
+	 * GIVEN two WooCommerce orders in one PayPal order, and another request is processing the second one
+	 * WHEN the order completed webhook arrives
+	 * THEN the webhook is answered with 409 so that PayPal redelivers it
+	 * AND no order is loaded or completed
+	 * AND the lock already taken for the first order is released
+	 * AND the other request's lock is not released
+	 */
+	public function test_webhook_is_deferred_and_taken_locks_are_released_when_an_order_is_locked(): void
+	{
+		$this->lock->expects( 'acquire' )->once()->with( 42 )->andReturn( true );
+		$this->lock->expects( 'acquire' )->once()->with( 43 )->andReturn( false );
+		$this->lock->expects( 'release' )->once()->with( 42 );
+		$this->lock->expects( 'release' )->with( 43 )->never();
+		expect( 'wc_get_orders' )->never();
+
+		$response = $this->sut->handle_request( $this->make_request( $this->two_covering_purchase_units() ) );
+
+		$this->assertSame( 409, $response->get_status() );
+		$this->assertFalse( $response->get_data()['success'] );
+	}
+
+	/**
+	 * GIVEN two WooCommerce orders in one PayPal order, both fully captured
+	 * WHEN the order completed webhook arrives
+	 * THEN both orders are marked as paid
+	 * AND the lock of each order is released
+	 */
+	public function test_every_acquired_lock_is_released_after_completing_orders(): void
+	{
+		$first  = $this->make_order( 42, '100.00', 'USD' );
+		$second = $this->make_order( 43, '100.00', 'USD' );
+		$first->expects( 'payment_complete' )->once();
+		$second->expects( 'payment_complete' )->once();
+
+		$this->lock->expects( 'release' )->once()->with( 42 );
+		$this->lock->expects( 'release' )->once()->with( 43 );
+
+		$response = $this->handle( array( $first, $second ), $this->two_covering_purchase_units() );
+
+		$this->assertTrue( $response->get_data()['success'] );
+	}
+
+	/**
+	 * GIVEN a PayPal order that lists the same WooCommerce order twice
+	 * WHEN the order completed webhook arrives
+	 * THEN the order is locked and released once
+	 */
+	public function test_duplicate_order_ids_are_locked_once(): void
+	{
+		$order = $this->make_order( 42, '100.00', 'USD' );
+		$this->lock->expects( 'acquire' )->once()->with( 42 )->andReturn( true );
+		$this->lock->expects( 'release' )->once()->with( 42 );
+
+		$covering = array( 'value' => '100.00', 'currency_code' => 'USD' );
+		$unit     = $this->purchase_unit( '42', array( $this->capture( 'COMPLETED', $covering ) ) );
+
+		$response = $this->handle( array( $order ), array( $unit, $unit ) );
+
+		$this->assertTrue( $response->get_data()['success'] );
+	}
+
+	/**
+	 * GIVEN a PayPal order with a purchase unit whose custom_id is not an order number
+	 * WHEN the order completed webhook arrives
+	 * THEN only the numeric order is locked
+	 */
+	public function test_non_numeric_custom_ids_are_not_locked(): void
+	{
+		$order = $this->make_order( 42, '100.00', 'USD' );
+		$this->lock->expects( 'acquire' )->once()->with( 42 )->andReturn( true );
+		$this->lock->expects( 'release' )->once()->with( 42 );
+
+		$covering = array( 'value' => '100.00', 'currency_code' => 'USD' );
+
+		$response = $this->handle(
+			array( $order ),
+			array(
+				$this->purchase_unit( '42', array( $this->capture( 'COMPLETED', $covering ) ) ),
+				$this->purchase_unit( 'abc', array() ),
+			)
+		);
+
+		$this->assertTrue( $response->get_data()['success'] );
+	}
+
+	private function two_covering_purchase_units(): array
+	{
+		$covering = array( 'value' => '100.00', 'currency_code' => 'USD' );
+
+		return array(
+			$this->purchase_unit( '42', array( $this->capture( 'COMPLETED', $covering ) ) ),
+			$this->purchase_unit( '43', array( $this->capture( 'COMPLETED', $covering ) ) ),
 		);
 	}
 
@@ -240,6 +346,11 @@ class CheckoutOrderCompletedTest extends TestCase
 	{
 		when( 'wc_get_orders' )->justReturn( $orders );
 
+		return $this->sut->handle_request( $this->make_request( $purchase_units ) );
+	}
+
+	private function make_request( array $purchase_units ): WP_REST_Request
+	{
 		$data = array(
 			'id'       => 'WEBHOOK-1',
 			'resource' => array(
@@ -261,6 +372,6 @@ class CheckoutOrderCompletedTest extends TestCase
 			}
 		);
 
-		return $this->sut->handle_request( $request );
+		return $request;
 	}
 }
