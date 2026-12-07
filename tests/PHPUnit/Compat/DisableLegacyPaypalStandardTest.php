@@ -20,10 +20,6 @@ class DisableLegacyPaypalStandardTest extends TestCase {
 	public function setUp(): void {
 		parent::setUp();
 
-		if ( ! defined( 'DAY_IN_SECONDS' ) ) {
-			define( 'DAY_IN_SECONDS', 86400 );
-		}
-
 		$this->sut = new class extends CompatModule {
 			private ?int $wcs_count = null;
 

@@ -47,6 +47,7 @@ class ApproveSubscriptionEndpointTest extends TestCase
 		$this->billing_subscriptions = Mockery::mock( BillingSubscriptions::class );
 		$this->logger                = Mockery::mock( LoggerInterface::class );
 		$this->subscription_helper   = Mockery::mock( SubscriptionHelper::class );
+		$this->subscription_helper->shouldReceive( 'paypal_subscription_pays_for_plan' )->andReturn( true )->byDefault();
 
 		$this->sut = new ApproveSubscriptionEndpoint(
 			$this->request_data,
@@ -80,8 +81,8 @@ class ApproveSubscriptionEndpointTest extends TestCase
 				)
 			);
 		$this->billing_subscriptions->shouldReceive( 'subscription' )->with( 'SUB-1' )->andReturn( $subscription );
-		$this->subscription_helper->shouldReceive( 'paypal_subscription_variation_from_cart' )->andReturn( '' );
-		$this->subscription_helper->shouldReceive( 'paypal_subscription_id' )->andReturn( 'PLAN-1' );
+		$this->subscription_helper->shouldReceive( 'paypal_subscription_is_linked' )->with( 'SUB-1' )->andReturn( false );
+		$this->subscription_helper->shouldReceive( 'paypal_plan_id_of_only_cart_item' )->andReturn( 'PLAN-1' );
 		$this->order_endpoint->shouldReceive( 'order' )->with( 'ORDER-OTHER' )->andReturn( $order );
 		$this->session_handler->shouldReceive( 'replace_order' )->never();
 		$this->pay_now_order_handler->shouldReceive( 'pay' )->never();
@@ -115,8 +116,8 @@ class ApproveSubscriptionEndpointTest extends TestCase
 				)
 			);
 		$this->billing_subscriptions->shouldReceive( 'subscription' )->with( 'SUB-1' )->andReturn( $subscription );
-		$this->subscription_helper->shouldReceive( 'paypal_subscription_variation_from_cart' )->andReturn( '' );
-		$this->subscription_helper->shouldReceive( 'paypal_subscription_id' )->andReturn( 'PLAN-1' );
+		$this->subscription_helper->shouldReceive( 'paypal_subscription_is_linked' )->with( 'SUB-1' )->andReturn( false );
+		$this->subscription_helper->shouldReceive( 'paypal_plan_id_of_only_cart_item' )->andReturn( 'PLAN-1' );
 		$this->order_endpoint->shouldReceive( 'order' )->with( 'ORDER-OTHER-SESSION' )->andReturn( $order );
 		$this->session_handler->shouldReceive( 'replace_order' )->never();
 		$this->pay_now_order_handler->shouldReceive( 'pay' )->never();
@@ -156,6 +157,104 @@ class ApproveSubscriptionEndpointTest extends TestCase
 	}
 
 	/**
+	 * @scenario The shopper sends the approval to the URL of a product whose plan they subscribed
+	 *           to, while the cart holds other products. Only the cart decides which plan is
+	 *           expected, so it is rejected before the order is fetched or the session replaced.
+	 */
+	public function test_plan_of_current_page_product_is_not_accepted_for_the_cart(): void
+	{
+		$session_id   = 'shopper-session';
+		$subscription = $this->subscription( $session_id, 'PAYER-A' );
+
+		$this->request_data->shouldReceive( 'read_request' )
+			->with( ApproveSubscriptionEndpoint::nonce() )
+			->andReturn(
+				array(
+					'order_id'        => 'VALID-ORDER',
+					'subscription_id' => 'SUB-1',
+				)
+			);
+		$this->billing_subscriptions->shouldReceive( 'subscription' )->with( 'SUB-1' )->andReturn( $subscription );
+		$this->subscription_helper->shouldReceive( 'paypal_subscription_is_linked' )->with( 'SUB-1' )->andReturn( false );
+		$this->subscription_helper->shouldReceive( 'paypal_plan_id_of_only_cart_item' )->once()->andReturn( '' );
+		$this->subscription_helper->shouldReceive( 'paypal_subscription_id' )->never();
+		$this->order_endpoint->shouldReceive( 'order' )->never();
+		$this->session_handler->shouldReceive( 'replace_order' )->never();
+		$this->pay_now_order_handler->shouldReceive( 'pay' )->never();
+		$this->logger->shouldReceive( 'error' )->once();
+
+		$this->mock_wc_session( $session_id );
+		expect( 'wp_send_json_error' )->once();
+
+		$this->sut->handle_request();
+	}
+
+	/**
+	 * GIVEN a subscription approved by the shopper
+	 * WHEN the cart holds other items or more than one unit, so it has no single-unit plan
+	 * THEN the approval is rejected before the order is fetched or the session replaced
+	 */
+	public function test_subscription_for_cart_with_other_items_is_rejected(): void
+	{
+		$session_id   = 'shopper-session';
+		$subscription = $this->subscription( $session_id, 'PAYER-A' );
+
+		$this->request_data->shouldReceive( 'read_request' )
+			->with( ApproveSubscriptionEndpoint::nonce() )
+			->andReturn(
+				array(
+					'order_id'        => 'VALID-ORDER',
+					'subscription_id' => 'SUB-1',
+				)
+			);
+		$this->billing_subscriptions->shouldReceive( 'subscription' )->with( 'SUB-1' )->andReturn( $subscription );
+		$this->subscription_helper->shouldReceive( 'paypal_subscription_is_linked' )->with( 'SUB-1' )->andReturn( false );
+		$this->subscription_helper->shouldReceive( 'paypal_plan_id_of_only_cart_item' )->once()->andReturn( '' );
+		$this->order_endpoint->shouldReceive( 'order' )->never();
+		$this->session_handler->shouldReceive( 'replace_order' )->never();
+		$this->pay_now_order_handler->shouldReceive( 'pay' )->never();
+		$this->logger->shouldReceive( 'error' )->once();
+
+		$this->mock_wc_session( $session_id );
+		expect( 'wp_send_json_error' )->once();
+
+		$this->sut->handle_request();
+	}
+
+	/**
+	 * GIVEN a PayPal subscription bound to the current session and created for the cart's plan
+	 * AND the subscription helper refuses it because it does not pay for its plan
+	 * WHEN the approval request is handled
+	 * THEN the approval is rejected with an error response
+	 * AND the PayPal order is not fetched, the session order is not replaced and nothing is paid
+	 */
+	public function test_subscription_refused_by_the_helper_is_rejected_without_storing_or_paying(): void
+	{
+		$session_id   = 'shopper-session';
+		$subscription = $this->subscription( $session_id, 'PAYER-A' );
+
+		$this->request_data->shouldReceive( 'read_request' )
+			->with( ApproveSubscriptionEndpoint::nonce() )
+			->andReturn(
+				array(
+					'order_id'        => 'VALID-ORDER',
+					'subscription_id' => 'SUB-1',
+				)
+			);
+		$this->billing_subscriptions->shouldReceive( 'subscription' )->with( 'SUB-1' )->andReturn( $subscription );
+		$this->subscription_helper->shouldReceive( 'paypal_subscription_pays_for_plan' )->once()->with( $subscription )->andReturn( false );
+		$this->order_endpoint->shouldReceive( 'order' )->never();
+		$this->session_handler->shouldReceive( 'replace_order' )->never();
+		$this->pay_now_order_handler->shouldReceive( 'pay' )->never();
+		$this->logger->allows( 'error' );
+
+		$this->mock_wc_session( $session_id );
+		expect( 'wp_send_json_error' )->once();
+
+		$this->sut->handle_request();
+	}
+
+	/**
 	 * @scenario A subscription and order created and approved by the current shopper pass
 	 *           validation and proceed through replace_order().
 	 */
@@ -175,8 +274,8 @@ class ApproveSubscriptionEndpointTest extends TestCase
 				)
 			);
 		$this->billing_subscriptions->shouldReceive( 'subscription' )->with( 'SUB-1' )->andReturn( $subscription );
-		$this->subscription_helper->shouldReceive( 'paypal_subscription_variation_from_cart' )->andReturn( '' );
-		$this->subscription_helper->shouldReceive( 'paypal_subscription_id' )->andReturn( 'PLAN-1' );
+		$this->subscription_helper->shouldReceive( 'paypal_subscription_is_linked' )->with( 'SUB-1' )->andReturn( false );
+		$this->subscription_helper->shouldReceive( 'paypal_plan_id_of_only_cart_item' )->andReturn( 'PLAN-1' );
 		$this->order_endpoint->shouldReceive( 'order' )->with( 'VALID-ORDER' )->andReturn( $order );
 		$this->session_handler->shouldReceive( 'replace_order' )->once()->with( $order );
 		$this->pay_now_order_handler->shouldReceive( 'applies' )->andReturn( false );
@@ -210,8 +309,8 @@ class ApproveSubscriptionEndpointTest extends TestCase
 				)
 			);
 		$this->billing_subscriptions->shouldReceive( 'subscription' )->with( 'SUB-1' )->andReturn( $subscription );
-		$this->subscription_helper->shouldReceive( 'paypal_subscription_variation_from_cart' )->andReturn( '' );
-		$this->subscription_helper->shouldReceive( 'paypal_subscription_id' )->andReturn( 'PLAN-1' );
+		$this->subscription_helper->shouldReceive( 'paypal_subscription_is_linked' )->with( 'SUB-1' )->andReturn( false );
+		$this->subscription_helper->shouldReceive( 'paypal_plan_id_of_only_cart_item' )->andReturn( 'PLAN-1' );
 		$this->order_endpoint->shouldReceive( 'order' )->with( 'VALID-ORDER' )->andReturn( $order );
 		$this->session_handler->shouldReceive( 'replace_order' )->once()->with( $order );
 		$this->pay_now_order_handler->shouldReceive( 'applies' )->andReturn( false );
@@ -219,6 +318,37 @@ class ApproveSubscriptionEndpointTest extends TestCase
 		$this->mock_wc_session( $session_id );
 		expect( 'wp_send_json_success' )->once();
 		expect( 'wp_send_json_error' )->never();
+
+		$this->sut->handle_request();
+	}
+
+	/**
+	 * GIVEN a valid subscription approved by the shopper
+	 * WHEN the approval request is handled
+	 * THEN the cart totals are calculated before the cart hash is stored,
+	 *      so the hash matches the one Pay Now builds from recalculated totals
+	 */
+	public function test_cart_totals_are_calculated_before_the_cart_hash_is_stored(): void
+	{
+		$session_id   = 'shopper-session';
+		$subscription = $this->subscription( $session_id, 'PAYER-A' );
+		$order        = $this->order_with_payer( 'PAYER-A', 'pcp_customer_' . $session_id );
+
+		$cart = Mockery::mock();
+		$cart->shouldReceive( 'calculate_totals' )->once()->globally()->ordered();
+		$cart->shouldReceive( 'get_cart_hash' )->once()->globally()->ordered()->andReturn( 'cart-hash' );
+
+		$this->request_data->shouldReceive( 'read_request' )
+			->andReturn( array( 'order_id' => 'VALID-ORDER', 'subscription_id' => 'SUB-1' ) );
+		$this->billing_subscriptions->shouldReceive( 'subscription' )->with( 'SUB-1' )->andReturn( $subscription );
+		$this->subscription_helper->shouldReceive( 'paypal_subscription_is_linked' )->with( 'SUB-1' )->andReturn( false );
+		$this->subscription_helper->shouldReceive( 'paypal_plan_id_of_only_cart_item' )->andReturn( 'PLAN-1' );
+		$this->order_endpoint->shouldReceive( 'order' )->with( 'VALID-ORDER' )->andReturn( $order );
+		$this->session_handler->shouldReceive( 'replace_order' );
+		$this->pay_now_order_handler->shouldReceive( 'applies' )->andReturn( false );
+
+		$this->mock_wc_session( $session_id, $cart );
+		expect( 'wp_send_json_success' )->once();
 
 		$this->sut->handle_request();
 	}
@@ -320,6 +450,7 @@ class ApproveSubscriptionEndpointTest extends TestCase
 	private function cart(): \Mockery\MockInterface
 	{
 		$cart = Mockery::mock();
+		$cart->shouldReceive( 'calculate_totals' );
 		$cart->shouldReceive( 'get_cart_hash' )->andReturn( 'cart-hash' );
 
 		return $cart;
@@ -335,11 +466,82 @@ class ApproveSubscriptionEndpointTest extends TestCase
 	}
 
 	/**
+	 * GIVEN a PayPal subscription bound to the current session that is already linked to a WC subscription
+	 * WHEN the shopper re-sends its approval
+	 * THEN the approval is rejected because the subscription was already used
+	 * AND the PayPal order is not fetched and the session order is not replaced
+	 */
+	public function test_subscription_already_linked_to_wc_subscription_is_rejected(): void
+	{
+		$session_id   = 'shopper-session';
+		$subscription = $this->subscription( $session_id, 'PAYER-A' );
+
+		$this->request_data->shouldReceive( 'read_request' )
+			->with( ApproveSubscriptionEndpoint::nonce() )
+			->andReturn(
+				array(
+					'order_id'        => 'VALID-ORDER',
+					'subscription_id' => 'SUB-1',
+				)
+			);
+		$this->billing_subscriptions->shouldReceive( 'subscription' )->with( 'SUB-1' )->andReturn( $subscription );
+		$this->subscription_helper->shouldReceive( 'paypal_subscription_is_linked' )->once()->with( 'SUB-1' )->andReturn( true );
+		$this->subscription_helper->shouldReceive( 'paypal_plan_id_of_only_cart_item' )->andReturn( 'PLAN-1' );
+		$this->order_endpoint->shouldReceive( 'order' )->never();
+		$this->session_handler->shouldReceive( 'replace_order' )->never();
+		$this->pay_now_order_handler->shouldReceive( 'pay' )->never();
+		$this->logger->shouldReceive( 'error' )->once();
+
+		$this->mock_wc_session( $session_id );
+		expect( 'wp_send_json_error' )->once()->with(
+			Mockery::subset( array( 'message' => 'Subscription was already used for an order' ) )
+		);
+
+		$this->sut->handle_request();
+	}
+
+	/**
+	 * GIVEN a PayPal subscription bound to the current session
+	 * WHEN the shopper sends a subscription_id that resolves to it but is not the ID PayPal reports
+	 * THEN the approval is rejected because the ID does not match the PayPal subscription
+	 * AND the linked-subscription lookup is skipped, and the PayPal order is not fetched
+	 */
+	public function test_subscription_id_differing_from_paypal_subscription_is_rejected(): void
+	{
+		$session_id   = 'shopper-session';
+		$subscription = $this->subscription( $session_id, 'PAYER-A' );
+
+		$this->request_data->shouldReceive( 'read_request' )
+			->with( ApproveSubscriptionEndpoint::nonce() )
+			->andReturn(
+				array(
+					'order_id'        => 'VALID-ORDER',
+					'subscription_id' => 'SUB-1?foo=bar',
+				)
+			);
+		$this->billing_subscriptions->shouldReceive( 'subscription' )->with( 'SUB-1?foo=bar' )->andReturn( $subscription );
+		$this->subscription_helper->shouldReceive( 'paypal_subscription_is_linked' )->never();
+		$this->subscription_helper->shouldReceive( 'paypal_plan_id_of_only_cart_item' )->andReturn( 'PLAN-1' );
+		$this->order_endpoint->shouldReceive( 'order' )->never();
+		$this->session_handler->shouldReceive( 'replace_order' )->never();
+		$this->pay_now_order_handler->shouldReceive( 'pay' )->never();
+		$this->logger->shouldReceive( 'error' )->once();
+
+		$this->mock_wc_session( $session_id );
+		expect( 'wp_send_json_error' )->once()->with(
+			Mockery::subset( array( 'message' => 'Subscription ID does not match the PayPal subscription' ) )
+		);
+
+		$this->sut->handle_request();
+	}
+
+	/**
 	 * Builds a PayPal subscription stdClass bound to the given session and subscriber.
 	 */
 	private function subscription( string $session_id, string $payer_id ): \stdClass
 	{
 		return (object) array(
+			'id'         => 'SUB-1',
 			'status'     => 'ACTIVE',
 			'custom_id'  => 'pcp_customer_' . $session_id,
 			'plan_id'    => 'PLAN-1',

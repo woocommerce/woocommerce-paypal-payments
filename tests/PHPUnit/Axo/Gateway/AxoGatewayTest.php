@@ -13,6 +13,7 @@ use WooCommerce\PayPalCommerce\ApiClient\Entity\Order;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\OrderStatus;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\Payer;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\PurchaseUnit;
+use WooCommerce\PayPalCommerce\ApiClient\Exception\RuntimeException;
 use WooCommerce\PayPalCommerce\ApiClient\Factory\ExperienceContextBuilder;
 use WooCommerce\PayPalCommerce\ApiClient\Factory\PayerFactory;
 use WooCommerce\PayPalCommerce\ApiClient\Factory\PurchaseUnitFactory;
@@ -319,11 +320,12 @@ class AxoGatewayTest extends TestCase
 	/**
 	 * @scenario When process_3ds_return() is called with a PayPal token whose custom_id
 	 *           matches the WC order id but whose captured amount is significantly
-	 *           different from the WC order total, the order is still marked paid.
-	 *           Amount comparison was deliberately removed: once custom_id matches the
-	 *           PayPal order is proven to belong to this WC order, and amount differences
-	 *           (e.g. inclusive-tax rounding, promotional adjustments) must not block
-	 *           payment. This test guards against re-introducing an amount check.
+	 *           different from the WC order total, the order is still handed to
+	 *           OrderProcessor. Comparison with the WC total was deliberately removed
+	 *           here: amount differences (e.g. inclusive-tax rounding, promotional
+	 *           adjustments) must not block payment. OrderProcessor compares the amount
+	 *           with a purchase unit rebuilt from the WC order instead. This test guards
+	 *           against re-introducing a total comparison in the gateway.
 	 * @covers \WooCommerce\PayPalCommerce\Axo\Gateway\AxoGateway::process_3ds_return
 	 */
 	public function test_allows_payment_when_paypal_amount_differs_from_wc_total(): void
@@ -352,7 +354,7 @@ class AxoGatewayTest extends TestCase
 	 * @scenario When process_3ds_return() is called with a PayPal token whose custom_id
 	 *           matches the WC order id, the order is marked paid via
 	 *           OrderProcessor::process_captured_and_authorized(). The custom_id binding
-	 *           is the sole validation criterion; amount and currency are not checked.
+	 *           is the sole validation criterion here; OrderProcessor checks amount and currency.
 	 * @covers \WooCommerce\PayPalCommerce\Axo\Gateway\AxoGateway::process_3ds_return
 	 */
 	public function test_calls_order_processor_when_custom_id_matches(): void
@@ -377,6 +379,38 @@ class AxoGatewayTest extends TestCase
 
 		// Then
 		$this->assertSame( 'success', $result['result'] );
+	}
+
+	/**
+	 * GIVEN a 3D Secure payment whose paid amount does not match the order total
+	 * WHEN the customer returns from the 3D Secure challenge
+	 * THEN the payment fails
+	 * AND the gateway reports a failure result
+	 *
+	 * @covers \WooCommerce\PayPalCommerce\Axo\Gateway\AxoGateway::process_3ds_return
+	 */
+	public function test_returns_failure_when_order_processor_refuses_paid_amount(): void
+	{
+		// Arrange
+		$wc_order = Mockery::mock( WC_Order::class );
+		$wc_order->shouldReceive( 'get_id' )->andReturn( 1 );
+
+		$paypal_order = $this->create_completed_paypal_order( '1', '10.00', 'USD' );
+		$this->order_endpoint->shouldReceive( 'order' )->with( 'valid-token' )->andReturn( $paypal_order );
+		$this->order_processor
+			->shouldReceive( 'process_captured_and_authorized' )
+			->once()
+			->with( $wc_order, $paypal_order )
+			->andThrow( new RuntimeException( 'The paid amount does not match the order total.' ) );
+		$this->logger->shouldReceive( 'error' )->once();
+
+		when( 'apply_filters' )->justReturn( true );
+
+		// When
+		$result = $this->sut->process_3ds_return_exposed( $wc_order, 'valid-token' );
+
+		// Then
+		$this->assertSame( 'failure', $result['result'] );
 	}
 
 	/**
@@ -515,6 +549,8 @@ class AxoGatewayTest extends TestCase
 	 * THEN the redirect's embedded return URL carries the PayPal order id as "token"
 	 * AND it carries a "ppcp_return_nonce" argument equal to the value ReturnUrlSecret
 	 *     returned for that same PayPal order id
+	 * AND a draft order, which WooCommerce would keep syncing with the cart during the
+	 *     challenge, is set to pending before the PayPal order is created from it
 	 *
 	 * @scenario Closes the token-replay gap: without a bound nonce, a leaked PayPal
 	 *           order id alone is enough to trigger a capture on someone else's
@@ -526,6 +562,8 @@ class AxoGatewayTest extends TestCase
 		// Arrange
 		$wc_order = Mockery::mock( WC_Order::class );
 		$wc_order->shouldReceive( 'get_id' )->andReturn( 77 );
+		$wc_order->shouldReceive( 'has_status' )->with( 'checkout-draft' )->andReturn( true );
+		$wc_order->shouldReceive( 'update_status' )->once()->with( 'pending' )->globally()->ordered();
 
 		$payer_action_link = (object) [
 			'rel'  => 'payer-action',
@@ -538,7 +576,7 @@ class AxoGatewayTest extends TestCase
 
 		$purchase_unit = Mockery::mock( PurchaseUnit::class );
 		$purchase_unit_factory = Mockery::mock( PurchaseUnitFactory::class );
-		$purchase_unit_factory->allows( 'from_wc_order' )->andReturn( $purchase_unit );
+		$purchase_unit_factory->expects( 'from_wc_order' )->andReturn( $purchase_unit )->globally()->ordered();
 
 		$shipping_preference_factory = Mockery::mock( ShippingPreferenceFactory::class );
 		$shipping_preference_factory->allows( 'from_state' )->andReturn( 'preference' );
@@ -612,6 +650,7 @@ class AxoGatewayTest extends TestCase
 	{
 		$wc_order = Mockery::mock( WC_Order::class );
 		$wc_order->shouldReceive( 'get_id' )->andReturn( 77 );
+		$wc_order->allows( 'has_status' )->with( 'checkout-draft' )->andReturn( false );
 
 		$payer = Mockery::mock( Payer::class );
 

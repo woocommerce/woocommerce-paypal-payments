@@ -29,8 +29,6 @@ class MerchantDataResolverTest extends TestCase {
 	public function setUp(): void {
 		parent::setUp();
 
-		defined( 'MINUTE_IN_SECONDS' ) || define( 'MINUTE_IN_SECONDS', 60 );
-
 		when( 'as_next_scheduled_action' )->justReturn( false );
 
 		$this->general_settings  = Mockery::mock( GeneralSettings::class );

@@ -15,8 +15,10 @@ use WC_Order;
 use Exception;
 use WP_Error;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\Order as PayPalOrder;
+use WooCommerce\PayPalCommerce\ApiClient\Entity\OrderStatus;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\Shipping;
 use WooCommerce\PayPalCommerce\ApiClient\Factory\ShippingFactory;
+use WooCommerce\PayPalCommerce\ApiClient\Helper\PayPalOrderLock;
 use Psr\Log\LoggerInterface;
 use WooCommerce\PayPalCommerce\Button\Session\CartData;
 use WooCommerce\PayPalCommerce\OrderEndpoints\Helper\WooCommerceOrderCreator;
@@ -54,13 +56,16 @@ class AgenticCheckoutProcessor {
 
 	private LoggerInterface $logger;
 
+	private PayPalOrderLock $paypal_order_lock;
+
 	public function __construct(
 		PayPalOrderManager $order_manager,
 		WooCommerceOrderCreator $wc_order_creator,
 		AgenticCartBuilder $cart_builder,
 		AppliedCouponsBuilder $applied_coupons_builder,
 		ShippingFactory $shipping_factory,
-		LoggerInterface $logger
+		LoggerInterface $logger,
+		PayPalOrderLock $paypal_order_lock
 	) {
 
 		$this->order_manager           = $order_manager;
@@ -69,6 +74,7 @@ class AgenticCheckoutProcessor {
 		$this->applied_coupons_builder = $applied_coupons_builder;
 		$this->shipping_factory        = $shipping_factory;
 		$this->logger                  = $logger;
+		$this->paypal_order_lock       = $paypal_order_lock;
 	}
 
 	/**
@@ -100,6 +106,15 @@ class AgenticCheckoutProcessor {
 			)
 		);
 
+		if ( ! $this->paypal_order_lock->acquire( $paypal_order_id ) ) {
+			$this->logger->warning(
+				'[CHECKOUT] PayPal order is already being processed',
+				array( 'order_id' => $paypal_order_id )
+			);
+
+			return new WP_Error( 'order_in_progress', 'This payment is already being processed.' );
+		}
+
 		try {
 			$paypal_order = $this->order_manager->fetch_order( $paypal_order_id );
 
@@ -110,6 +125,15 @@ class AgenticCheckoutProcessor {
 					'status'   => $paypal_order->status()->name(),
 				)
 			);
+
+			if ( $paypal_order->status()->is( OrderStatus::COMPLETED ) ) {
+				$this->logger->warning(
+					'[CHECKOUT] PayPal order is already completed',
+					array( 'order_id' => $paypal_order_id )
+				);
+
+				return new WP_Error( 'order_already_completed', 'This payment is already completed.' );
+			}
 
 			$total_discount = $this->applied_coupons_builder->calculate_total_discount(
 				$store_cart
@@ -188,6 +212,8 @@ class AgenticCheckoutProcessor {
 			);
 
 			return new WP_Error( 'order_creation_failed', $e->getMessage() );
+		} finally {
+			$this->paypal_order_lock->release( $paypal_order_id );
 		}
 	}
 

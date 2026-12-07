@@ -16,10 +16,6 @@ class ReturnUrlSecretTest extends TestCase {
 	public function setUp(): void {
 		parent::setUp();
 
-		if ( ! defined( 'DAY_IN_SECONDS' ) ) {
-			define( 'DAY_IN_SECONDS', 60 * 60 * 24 );
-		}
-
 		// tests/PHPUnit/TestCase.php registers get_transient()/delete_transient() as
 		// Brain\Monkey stubs (returnArg()) before Brain\Monkey\setUp() runs. Once a
 		// function is registered as a stub, Brain\Monkey\Functions\expect() for the

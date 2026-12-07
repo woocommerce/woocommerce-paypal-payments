@@ -4,6 +4,13 @@ declare(strict_types=1);
 namespace WooCommerce\PayPalCommerce\SavePaymentMethods;
 
 use Mockery;
+use Psr\Log\LoggerInterface;
+use RuntimeException;
+use WC_Order;
+use WooCommerce\PayPalCommerce\WcPaymentTokens\VaultCustomerOwnership;
+use WooCommerce\PayPalCommerce\ApiClient\Entity\Order;
+use WooCommerce\PayPalCommerce\ApiClient\Entity\PaymentSource;
+use WooCommerce\PayPalCommerce\WcPaymentTokens\WooCommercePaymentTokens;
 use WooCommerce\PayPalCommerce\Settings\Data\SettingsProvider;
 use WooCommerce\PayPalCommerce\TestCase;
 use WooCommerce\PayPalCommerce\Vendor\Psr\Container\ContainerInterface;
@@ -22,6 +29,7 @@ class SavePaymentMethodsModuleTest extends TestCase
 	private $container;
 	private $settings;
 	private $subscription_helper;
+	private $ownership;
 
 	public function setUp(): void
 	{
@@ -37,6 +45,11 @@ class SavePaymentMethodsModuleTest extends TestCase
 		$this->container->shouldReceive('get')->with('save-payment-methods.eligible')->andReturn(true);
 		$this->container->shouldReceive('get')->with('settings.settings-provider')->andReturn($this->settings);
 		$this->container->shouldReceive('get')->with('wc-subscriptions.helper')->andReturn($this->subscription_helper);
+
+		$this->ownership = new VaultCustomerOwnership(Mockery::mock(LoggerInterface::class)->shouldIgnoreMissing());
+		$this->container->shouldReceive('get')
+			->with('wc-payment-tokens.vault-customer-ownership')
+			->andReturnUsing(fn () => $this->ownership);
 	}
 
 	/**
@@ -219,13 +232,18 @@ class SavePaymentMethodsModuleTest extends TestCase
 
 	private function stub_pay_now_subscription_order(): void
 	{
-		$this->settings->shouldReceive('save_paypal_and_venmo')->andReturn(true);
-		$this->settings->shouldReceive('save_card_details')->andReturn(false);
-		$this->subscription_helper->shouldReceive('cart_contains_subscription')->andReturn(false);
-		$this->subscription_helper->shouldReceive('current_product_is_subscription')->andReturn(false);
-		$this->subscription_helper->shouldReceive('order_pay_contains_subscription')->andReturn(false);
-		$this->subscription_helper->shouldReceive('plugin_is_active')->andReturn(true);
-		$this->subscription_helper->shouldReceive('has_subscription')->with(123)->andReturn(true);
+		$wc_order = Mockery::mock(WC_Order::class);
+		$wc_order->allows('get_customer_id')->andReturn(7);
+		when('wc_get_order')->justReturn($wc_order);
+		when('get_current_user_id')->justReturn(7);
+
+		$this->settings->allows('save_paypal_and_venmo')->andReturn(true);
+		$this->settings->allows('save_card_details')->andReturn(false);
+		$this->subscription_helper->allows('cart_contains_subscription')->andReturn(false);
+		$this->subscription_helper->allows('current_product_is_subscription')->andReturn(false);
+		$this->subscription_helper->allows('order_pay_contains_subscription')->andReturn(false);
+		$this->subscription_helper->allows('plugin_is_active')->andReturn(true);
+		$this->subscription_helper->allows('has_subscription')->with(123)->andReturn(true);
 	}
 
 	/**
@@ -281,7 +299,7 @@ class SavePaymentMethodsModuleTest extends TestCase
 	}
 
 	/**
-	 * GIVEN a pay-now request for an existing order that contains a subscription
+	 * GIVEN a customer paying their own existing order that contains a subscription
 	 * WHEN the order is created with Venmo
 	 * THEN the Venmo payment source is vaulted
 	 */
@@ -334,7 +352,7 @@ class SavePaymentMethodsModuleTest extends TestCase
 	}
 
 	/**
-	 * GIVEN a pay-now request for an existing order that contains a subscription
+	 * GIVEN a customer paying their own existing order that contains a subscription
 	 * WHEN the order is created with Apple Pay
 	 * THEN the Apple Pay payment source is vaulted
 	 */
@@ -358,5 +376,193 @@ class SavePaymentMethodsModuleTest extends TestCase
 			'ON_SUCCESS',
 			$result['payment_source']['apple_pay']['attributes']['vault']['store_in_vault']
 		);
+	}
+
+	private function stub_pay_for_order(int $order_customer_id): void
+	{
+		$wc_order = Mockery::mock(WC_Order::class);
+		$wc_order->allows('get_customer_id')->andReturn($order_customer_id);
+		when('wc_get_order')->justReturn($wc_order);
+
+		$this->settings->allows('save_paypal_and_venmo')->andReturn(true);
+		$this->settings->allows('save_card_details')->andReturn(false);
+		$this->subscription_helper->allows('cart_contains_subscription')->andReturn(false);
+		$this->subscription_helper->allows('current_product_is_subscription')->andReturn(false);
+		$this->subscription_helper->allows('order_pay_contains_subscription')->andReturn(false);
+	}
+
+	public function other_payer_provider(): array
+	{
+		return array(
+			'another logged-in user pays the order' => array(5, 1),
+			'a guest pays the order'                => array(5, 0),
+			'a logged-in user pays a guest order'   => array(0, 1),
+		);
+	}
+
+	/**
+	 * GIVEN an order that is not paid by its own registered customer
+	 * WHEN the PayPal order is created to pay it
+	 * THEN no vault attributes are requested, so the payer's account is not bound to the customer
+	 *
+	 * @dataProvider other_payer_provider
+	 */
+	public function testDoesNotVaultWhenPayingAnotherUsersOrder(int $order_customer_id, int $current_user_id): void
+	{
+		when('get_current_user_id')->justReturn($current_user_id);
+		$this->stub_pay_for_order($order_customer_id);
+
+		$filter = $this->captured_request_body_filter();
+		$data   = $this->paypal_order_data();
+
+		$result = $filter(
+			$data,
+			PayPalGateway::ID,
+			array( 'funding_source' => 'paypal', 'order_id' => '123' )
+		);
+
+		$this->assertSame($data, $result);
+	}
+
+	/**
+	 * GIVEN an order that belongs to the registered customer paying it
+	 * WHEN the customer creates the PayPal order
+	 * THEN vault attributes are still requested
+	 */
+	public function testVaultsWhenPayingOwnOrder(): void
+	{
+		when('get_current_user_id')->justReturn(5);
+		$this->stub_pay_for_order(5);
+
+		$filter = $this->captured_request_body_filter();
+
+		$result = $filter(
+			$this->paypal_order_data(),
+			PayPalGateway::ID,
+			array( 'funding_source' => 'paypal', 'order_id' => '123' )
+		);
+
+		$this->assertSame(
+			'ON_SUCCESS',
+			$result['payment_source']['paypal']['attributes']['vault']['store_in_vault']
+		);
+	}
+
+	private function captured_after_order_handler(): callable
+	{
+		$captured_setup   = null;
+		$captured_handler = null;
+
+		expectActionAdded('after_setup_theme')
+			->once()
+			->whenHappen(
+				static function ( $callback ) use ( &$captured_setup ) {
+					$captured_setup = $callback;
+				}
+			);
+
+		expectActionAdded('woocommerce_paypal_payments_after_order_processor')
+			->once()
+			->whenHappen(
+				static function ( $callback ) use ( &$captured_handler ) {
+					$captured_handler = $callback;
+				}
+			);
+
+		( new SavePaymentMethodsModule() )->run( $this->container );
+
+		$this->assertIsCallable($captured_setup);
+		$captured_setup();
+		$this->assertIsCallable($captured_handler);
+
+		return $captured_handler;
+	}
+
+	private function vaulted_paypal_order(): Order
+	{
+		$payment_source = new PaymentSource(
+			'paypal',
+			(object) array(
+				'email_address' => 'buyer@example.com',
+				'attributes'    => (object) array(
+					'vault' => (object) array(
+						'id'       => 'TOKEN-1',
+						'customer' => (object) array( 'id' => 'CUST-1' ),
+					),
+				),
+			)
+		);
+
+		$order = Mockery::mock(Order::class);
+		$order->allows('payment_source')->andReturn($payment_source);
+
+		return $order;
+	}
+
+	private function paid_wc_order(): WC_Order
+	{
+		$wc_order = Mockery::mock(WC_Order::class);
+		$wc_order->allows('get_payment_method')->andReturn(PayPalGateway::ID);
+		$wc_order->allows('get_customer_id')->andReturn(5);
+		$wc_order->allows('get_id')->andReturn(42);
+
+		return $wc_order;
+	}
+
+	/**
+	 * GIVEN a processed order whose returned vault customer may not be saved for the order's customer
+	 * WHEN the after-order handler runs
+	 * THEN no WooCommerce payment token is created
+	 * AND the order gets a note that the payment method was not saved
+	 */
+	public function testCreatesNoPaymentTokenWhenVaultCustomerIsRefused(): void
+	{
+		$this->settings->allows('save_paypal_and_venmo')->andReturn(true);
+		$this->settings->allows('save_card_details')->andReturn(false);
+
+		$wc_order = $this->paid_wc_order();
+		$wc_order->shouldReceive('add_order_note')
+			->once()
+			->with('The payment method was not saved for the customer.');
+		$this->ownership = Mockery::mock(VaultCustomerOwnership::class);
+		$this->ownership->allows('assign_for_order')
+			->with($wc_order, 'CUST-1')
+			->andThrow(new RuntimeException('refused'));
+		$tokens = Mockery::mock(WooCommercePaymentTokens::class);
+		$tokens->shouldNotReceive('create_payment_token_paypal');
+		$tokens->shouldNotReceive('create_payment_token_venmo');
+		$tokens->shouldNotReceive('create_payment_token_card');
+		$tokens->shouldNotReceive('create_payment_token_applepay');
+		$this->container->allows('get')->with('wc-payment-tokens.wc-payment-tokens')->andReturn($tokens);
+
+		$handler = $this->captured_after_order_handler();
+		$handler($wc_order, $this->vaulted_paypal_order());
+
+		$this->addToAssertionCount(1);
+	}
+
+	/**
+	 * GIVEN a processed order whose returned vault customer may be saved for the order's customer
+	 * WHEN the after-order handler runs
+	 * THEN a PayPal payment token is created for the order's customer
+	 */
+	public function testCreatesPaymentTokenWhenVaultCustomerIsAccepted(): void
+	{
+		$this->settings->allows('save_paypal_and_venmo')->andReturn(true);
+		$this->settings->allows('save_card_details')->andReturn(false);
+
+		$wc_order = $this->paid_wc_order();
+		$this->ownership = Mockery::mock(VaultCustomerOwnership::class);
+		$this->ownership->allows('assign_for_order')->with($wc_order, 'CUST-1');
+		$tokens = Mockery::mock(WooCommercePaymentTokens::class);
+		$tokens->shouldReceive('create_payment_token_paypal')
+			->once()
+			->with(5, 'TOKEN-1', 'buyer@example.com');
+		$this->container->allows('get')->with('wc-payment-tokens.wc-payment-tokens')->andReturn($tokens);
+
+		$handler = $this->captured_after_order_handler();
+		$handler($wc_order, $this->vaulted_paypal_order());
+
+		$this->addToAssertionCount(1);
 	}
 }

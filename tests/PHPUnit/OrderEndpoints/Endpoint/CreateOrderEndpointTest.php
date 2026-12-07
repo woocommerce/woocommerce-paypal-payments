@@ -232,6 +232,41 @@ class CreateOrderEndpointTest extends TestCase
     }
 
     /**
+     * GIVEN the cart restored from the session with the totals of its last calculation
+     * WHEN the create-order request is handled
+     * THEN the cart totals are calculated again before the purchase unit is built from the cart,
+     *      so the buyer approves the current prices
+     */
+    public function test_cart_is_recalculated_before_the_purchase_unit_is_built(): void
+    {
+        $cart = Mockery::mock(\WC_Cart::class);
+        $cart->shouldReceive('calculate_totals')->once()->globally()->ordered();
+
+        // Stops right after the purchase unit is built, the rest is not relevant here.
+        $testee = $this->create_cart_testee(
+            false,
+            ['context' => 'cart', 'payment_method' => 'ppcp-gateway', 'funding_source' => 'paypal'],
+            $this->create_purchase_unit_with_total(0.0),
+            Mockery::mock(ShippingPreferenceFactory::class)
+        );
+
+        $error_payload = null;
+        when('WC')->justReturn((object) ['cart' => $cart]);
+        expect('wp_send_json_error')->once()->andReturnUsing(
+            static function ($payload) use (&$error_payload): void {
+                $error_payload = $payload;
+            }
+        );
+
+        $testee->handle_request();
+
+        $this->assertSame(
+            'The order total has changed. Please reload the page and try again.',
+            $error_payload['message']
+        );
+    }
+
+    /**
      * GIVEN a free-trial cart with a zero total, paid for by card
      * WHEN the create-order request is handled
      * THEN the order amount is raised to 1.00 so PayPal accepts it
@@ -312,7 +347,7 @@ class CreateOrderEndpointTest extends TestCase
         $request_data->shouldReceive('read_request')->andReturn($request);
 
         $purchase_unit_factory = Mockery::mock(PurchaseUnitFactory::class);
-        $purchase_unit_factory->shouldReceive('from_wc_cart')->andReturn($purchase_unit);
+        $purchase_unit_factory->shouldReceive('from_wc_cart')->globally()->ordered()->andReturn($purchase_unit);
 
         $settings_provider = Mockery::mock(SettingsProvider::class);
         $settings_provider->shouldReceive('save_paypal_and_venmo')->andReturn(false);
