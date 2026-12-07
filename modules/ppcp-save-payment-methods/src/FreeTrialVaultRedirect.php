@@ -20,13 +20,16 @@ use WC_Order;
 use WooCommerce\PayPalCommerce\ApiClient\Endpoint\PaymentMethodTokensEndpoint;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\PaymentSource;
 use WooCommerce\PayPalCommerce\SavePaymentMethods\Endpoint\FreeTrialVaultReturnEndpoint;
+use WooCommerce\PayPalCommerce\WcPaymentTokens\VaultCustomerOwnership;
 class FreeTrialVaultRedirect
 {
     private PaymentMethodTokensEndpoint $payment_method_tokens_endpoint;
+    private VaultCustomerOwnership $ownership;
     private LoggerInterface $logger;
-    public function __construct(PaymentMethodTokensEndpoint $payment_method_tokens_endpoint, LoggerInterface $logger)
+    public function __construct(PaymentMethodTokensEndpoint $payment_method_tokens_endpoint, VaultCustomerOwnership $ownership, LoggerInterface $logger)
     {
         $this->payment_method_tokens_endpoint = $payment_method_tokens_endpoint;
+        $this->ownership = $ownership;
         $this->logger = $logger;
     }
     /**
@@ -40,9 +43,14 @@ class FreeTrialVaultRedirect
      */
     public function create_redirect_url(WC_Order $wc_order): string
     {
+        if (!$this->ownership->is_paid_by_order_customer($wc_order)) {
+            $this->logger->warning("Free-trial vault redirect: the current user is not the customer of WC order {$wc_order->get_id()}.");
+            return '';
+        }
+        $order_customer_id = $wc_order->get_customer_id();
         $nonce = wp_generate_password(32, \false);
         $return_url = add_query_arg(array('ppcp_vault_wc_order' => $wc_order->get_id(), 'ppcp_vault_nonce' => $nonce), home_url(WC_AJAX::get_endpoint(FreeTrialVaultReturnEndpoint::ENDPOINT)));
-        $customer_id = is_user_logged_in() ? (string) get_user_meta(get_current_user_id(), '_ppcp_target_customer_id', \true) : '';
+        $customer_id = $order_customer_id ? (string) get_user_meta($order_customer_id, '_ppcp_target_customer_id', \true) : '';
         /**
          * Suppress ArgumentTypeCoercion
          *

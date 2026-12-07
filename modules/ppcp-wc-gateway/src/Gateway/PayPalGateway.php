@@ -19,6 +19,7 @@ use WooCommerce\PayPalCommerce\Assets\AssetGetter;
 use WooCommerce\PayPalCommerce\Button\Helper\Context;
 use WooCommerce\PayPalCommerce\WcGateway\Helper\Environment;
 use WooCommerce\PayPalCommerce\Session\SessionHandler;
+use WooCommerce\PayPalCommerce\WcPaymentTokens\VaultCustomerOwnership;
 use WooCommerce\PayPalCommerce\WcPaymentTokens\WooCommercePaymentTokens;
 use WooCommerce\PayPalCommerce\WcSubscriptions\FreeTrialHandlerTrait;
 use WooCommerce\PayPalCommerce\WcSubscriptions\Helper\SubscriptionHelper;
@@ -92,6 +93,7 @@ class PayPalGateway extends \WC_Payment_Gateway
     private $paypal_checkout_url_factory;
     private PaymentTokensEndpoint $payment_tokens_endpoint;
     private WooCommercePaymentTokens $wc_payment_tokens;
+    private VaultCustomerOwnership $vault_customer_ownership;
     private bool $admin_settings_enabled;
     private CapturePayPalPayment $capture_paypal_payment;
     private OrderEndpoint $order_endpoint;
@@ -171,8 +173,9 @@ class PayPalGateway extends \WC_Payment_Gateway
      * @param CapturePayPalPayment     $capture_paypal_payment The PayPal vault payment capture endpoint.
      * @param OrderEndpoint            $order_endpoint The order endpoint.
      * @param Context                  $context The context helper.
+     * @param VaultCustomerOwnership   $vault_customer_ownership The vault customer ownership.
      */
-    public function __construct(FundingSourceRenderer $funding_source_renderer, OrderProcessor $order_processor, SettingsProvider $config, SessionHandler $session_handler, RefundProcessor $refund_processor, bool $is_connected, \WooCommerce\PayPalCommerce\WcGateway\Gateway\TransactionUrlProvider $transaction_url_provider, SubscriptionHelper $subscription_helper, Environment $environment, LoggerInterface $logger, string $api_shop_country, callable $paypal_checkout_url_factory, PaymentTokensEndpoint $payment_tokens_endpoint, WooCommercePaymentTokens $wc_payment_tokens, AssetGetter $asset_getter, bool $admin_settings_enabled, CapturePayPalPayment $capture_paypal_payment, OrderEndpoint $order_endpoint, Context $context)
+    public function __construct(FundingSourceRenderer $funding_source_renderer, OrderProcessor $order_processor, SettingsProvider $config, SessionHandler $session_handler, RefundProcessor $refund_processor, bool $is_connected, \WooCommerce\PayPalCommerce\WcGateway\Gateway\TransactionUrlProvider $transaction_url_provider, SubscriptionHelper $subscription_helper, Environment $environment, LoggerInterface $logger, string $api_shop_country, callable $paypal_checkout_url_factory, PaymentTokensEndpoint $payment_tokens_endpoint, WooCommercePaymentTokens $wc_payment_tokens, AssetGetter $asset_getter, bool $admin_settings_enabled, CapturePayPalPayment $capture_paypal_payment, OrderEndpoint $order_endpoint, Context $context, VaultCustomerOwnership $vault_customer_ownership)
     {
         $this->id = self::ID;
         $this->funding_source_renderer = $funding_source_renderer;
@@ -194,6 +197,7 @@ class PayPalGateway extends \WC_Payment_Gateway
         $this->capture_paypal_payment = $capture_paypal_payment;
         $this->order_endpoint = $order_endpoint;
         $this->context = $context;
+        $this->vault_customer_ownership = $vault_customer_ownership;
         $default_support = array('products', 'refunds', 'tokenization', 'add_payment_method');
         $this->supports = array_merge($default_support, apply_filters('woocommerce_paypal_payments_paypal_gateway_supports', array()));
         $this->method_title = $this->define_method_title();
@@ -381,12 +385,15 @@ class PayPalGateway extends \WC_Payment_Gateway
                 }
             }
         }
-        if ('card' !== $funding_source && $this->is_free_trial_order($wc_order) && !$this->subscription_helper->paypal_subscription_id()) {
+        if ('card' !== $funding_source && $this->is_free_trial_order($wc_order) && !$this->subscription_helper->paypal_plan_id_from_cart()) {
             $ppcp_guest_payment_for_free_trial = WC()->session->get('ppcp_guest_payment_for_free_trial') ?? null;
             if (is_object($ppcp_guest_payment_for_free_trial)) {
-                $customer_id = $ppcp_guest_payment_for_free_trial->customer->id ?? '';
-                if ($customer_id) {
-                    update_user_meta($wc_order->get_customer_id(), '_ppcp_target_customer_id', $customer_id);
+                $customer_id = (string) ($ppcp_guest_payment_for_free_trial->customer->id ?? '');
+                try {
+                    $this->vault_customer_ownership->assign_for_order($wc_order, $customer_id);
+                } catch (\RuntimeException $exception) {
+                    WC()->session->set('ppcp_guest_payment_for_free_trial', null);
+                    return $this->handle_payment_failure($wc_order, new Exception(__('Could not save your PayPal account for this order.', 'woocommerce-paypal-payments')));
                 }
                 if (isset($ppcp_guest_payment_for_free_trial->payment_source->paypal)) {
                     $email = '';

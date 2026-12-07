@@ -19,6 +19,15 @@ use WooCommerce\PayPalCommerce\ApiClient\Exception\PayPalApiException;
 trait ProcessPaymentTrait
 {
     /**
+     * Sets a draft order to pending, so its items and totals cannot change while the PayPal order waits for capture.
+     */
+    protected function freeze_draft_order(WC_Order $wc_order): void
+    {
+        if ($wc_order->has_status('checkout-draft')) {
+            $wc_order->update_status('pending');
+        }
+    }
+    /**
      * Handles the payment failure.
      *
      * @param WC_Order|null $wc_order The order.

@@ -29,7 +29,6 @@ use WooCommerce\PayPalCommerce\OrderEndpoints\Endpoint\RequestData;
 class ApproveSubscriptionEndpoint implements \WooCommerce\PayPalCommerce\Button\Endpoint\EndpointInterface
 {
     const ENDPOINT = 'ppc-approve-subscription';
-    const VALID_SUBSCRIPTION_STATUSES = array('ACTIVE', 'APPROVED');
     /**
      * The request data helper.
      *
@@ -64,8 +63,6 @@ class ApproveSubscriptionEndpoint implements \WooCommerce\PayPalCommerce\Button\
     }
     /**
      * The nonce.
-     *
-     * @return string
      */
     public static function nonce(): string
     {
@@ -99,6 +96,9 @@ class ApproveSubscriptionEndpoint implements \WooCommerce\PayPalCommerce\Button\
             }
             $this->session_handler->replace_order($order);
             if ($paypal_subscription_id) {
+                // The cart hash includes the total. Pay Now recalculates the cart before it builds the
+                // order, so the hash must come from recalculated totals too, or the order fails the check.
+                WC()->cart->calculate_totals();
                 WC()->session->set('ppcp_subscription_id', $paypal_subscription_id);
                 WC()->session->set('ppcp_subscription_cart_hash', WC()->cart->get_cart_hash());
             }
@@ -121,19 +121,21 @@ class ApproveSubscriptionEndpoint implements \WooCommerce\PayPalCommerce\Button\
         return $cart instanceof WC_Cart && $cart->needs_shipping();
     }
     /**
-     * Validates subscription status, ownership and plan ID.
+     * Validates subscription status, ownership, billing terms, plan and cart contents.
      *
-     * @param string $subscription_id The PayPal subscription ID.
+     * @param string $paypal_subscription_id The PayPal subscription ID.
+     *
      * @return \stdClass The validated PayPal subscription.
-     * @throws RuntimeException When the subscription status is invalid, it does not belong
-     *                          to the current session, or the plan ID doesn't match.
+     * @throws RuntimeException When the subscription does not pay for its plan, it does not
+     *                          belong to the current session, or the plan ID does not match the
+     *                          plan of a cart that holds exactly one unit of one product.
      */
-    private function validate_subscription(string $subscription_id): \stdClass
+    private function validate_subscription(string $paypal_subscription_id): \stdClass
     {
-        $subscription = $this->billing_subscriptions->subscription($subscription_id);
-        $status = $subscription->status ?? '';
-        if (!in_array($status, self::VALID_SUBSCRIPTION_STATUSES, \true)) {
-            throw new RuntimeException("Invalid subscription status: {$status}");
+        $subscription = $this->billing_subscriptions->subscription($paypal_subscription_id);
+        if (!$this->subscription_helper->paypal_subscription_pays_for_plan($subscription)) {
+            $status = (string) ($subscription->status ?? '');
+            throw new RuntimeException("Subscription does not pay for its plan (status: {$status})");
         }
         /*
          * The subscription must carry the custom_id we injected into
@@ -141,13 +143,24 @@ class ApproveSubscriptionEndpoint implements \WooCommerce\PayPalCommerce\Button\
          * different session carries a different custom_id and is rejected before replace_order().
          */
         $this->validate_custom_id_ownership((string) ($subscription->custom_id ?? ''));
-        $plan_id = $subscription->plan_id ?? '';
-        $expected_plan_id = $this->subscription_helper->paypal_subscription_variation_from_cart();
-        if (!$expected_plan_id) {
-            $expected_plan_id = $this->subscription_helper->paypal_subscription_id();
+        /*
+         * Status, custom_id and plan do not change once the subscription has paid for an order,
+         * so only its link to a WC subscription makes an approval single-use. That lookup needs
+         * the exact ID that PayPal reports.
+         */
+        $reported_id = (string) ($subscription->id ?? '');
+        if ($reported_id !== $paypal_subscription_id) {
+            throw new RuntimeException('Subscription ID does not match the PayPal subscription');
         }
+        if ($this->subscription_helper->paypal_subscription_is_linked($paypal_subscription_id)) {
+            throw new RuntimeException('Subscription was already used for an order');
+        }
+        // ppc-change-cart adds products without the add-to-cart validation that keeps a
+        // PayPal subscription product alone in the cart, so the cart itself is checked here.
+        $plan_id = $subscription->plan_id ?? '';
+        $expected_plan_id = $this->subscription_helper->paypal_plan_id_of_only_cart_item();
         if (!$plan_id || !$expected_plan_id || $plan_id !== $expected_plan_id) {
-            throw new RuntimeException('Subscription plan ID does not match any cart product plan');
+            throw new RuntimeException('Subscription plan ID does not match the plan of a single-unit cart');
         }
         return $subscription;
     }

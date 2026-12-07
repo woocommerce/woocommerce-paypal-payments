@@ -215,6 +215,7 @@ class AxoGateway extends WC_Payment_Gateway
             if (empty($axo_nonce)) {
                 return array('result' => 'failure', 'message' => __('No payment token provided. Please try again.', 'woocommerce-paypal-payments'));
             }
+            $this->freeze_draft_order($wc_order);
             $order = $this->create_paypal_order($wc_order, $axo_nonce);
             // Check if 3DS verification is required.
             $payer_action = $this->get_payer_action_url($order);
@@ -271,11 +272,12 @@ class AxoGateway extends WC_Payment_Gateway
             }
             /*
              * If the custom_id === order_id condition is true, we know that the PayPal order
-             * and our WC order match, and there's no need for other checks.
+             * was created for our WC order.
              *
-             * Specifically, we do not compare the WC_Order total amount against the
-             * purchase unit's value, as the PU value can deviate from the WC order total, which
-             * might reject legitimate payments.
+             * We do not compare the WC_Order total amount against the purchase unit's value
+             * here, as the PU value can deviate from the WC order total, which might reject
+             * legitimate payments. OrderProcessor compares it against a purchase unit rebuilt
+             * from the WC order instead.
              */
             if ($purchase_unit->custom_id() !== (string) $wc_order->get_id()) {
                 $this->logger->error(sprintf('[AXO] 3DS return validation failed: custom_id mismatch. Token: %s, WC order ID: %s, PayPal custom_id: %s', $token, $wc_order->get_id(), $purchase_unit->custom_id()));

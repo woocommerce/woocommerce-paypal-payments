@@ -14,8 +14,10 @@ use WC_Order;
 use Exception;
 use WP_Error;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\Order as PayPalOrder;
+use WooCommerce\PayPalCommerce\ApiClient\Entity\OrderStatus;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\Shipping;
 use WooCommerce\PayPalCommerce\ApiClient\Factory\ShippingFactory;
+use WooCommerce\PayPalCommerce\ApiClient\Helper\PayPalOrderLock;
 use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
 use WooCommerce\PayPalCommerce\Button\Session\CartData;
 use WooCommerce\PayPalCommerce\OrderEndpoints\Helper\WooCommerceOrderCreator;
@@ -45,7 +47,8 @@ class AgenticCheckoutProcessor
     private AppliedCouponsBuilder $applied_coupons_builder;
     private ShippingFactory $shipping_factory;
     private LoggerInterface $logger;
-    public function __construct(\WooCommerce\PayPalCommerce\StoreSync\Helper\PayPalOrderManager $order_manager, WooCommerceOrderCreator $wc_order_creator, \WooCommerce\PayPalCommerce\StoreSync\Helper\AgenticCartBuilder $cart_builder, AppliedCouponsBuilder $applied_coupons_builder, ShippingFactory $shipping_factory, LoggerInterface $logger)
+    private PayPalOrderLock $paypal_order_lock;
+    public function __construct(\WooCommerce\PayPalCommerce\StoreSync\Helper\PayPalOrderManager $order_manager, WooCommerceOrderCreator $wc_order_creator, \WooCommerce\PayPalCommerce\StoreSync\Helper\AgenticCartBuilder $cart_builder, AppliedCouponsBuilder $applied_coupons_builder, ShippingFactory $shipping_factory, LoggerInterface $logger, PayPalOrderLock $paypal_order_lock)
     {
         $this->order_manager = $order_manager;
         $this->wc_order_creator = $wc_order_creator;
@@ -53,6 +56,7 @@ class AgenticCheckoutProcessor
         $this->applied_coupons_builder = $applied_coupons_builder;
         $this->shipping_factory = $shipping_factory;
         $this->logger = $logger;
+        $this->paypal_order_lock = $paypal_order_lock;
     }
     /**
      * Process agentic checkout: translate cart, create order, capture payment.
@@ -71,9 +75,17 @@ class AgenticCheckoutProcessor
     {
         $cart = $store_cart->paypal_cart();
         $this->logger->info('[CHECKOUT] Starting checkout', array('order_id' => $paypal_order_id, 'item_count' => count($cart->items())));
+        if (!$this->paypal_order_lock->acquire($paypal_order_id)) {
+            $this->logger->warning('[CHECKOUT] PayPal order is already being processed', array('order_id' => $paypal_order_id));
+            return new WP_Error('order_in_progress', 'This payment is already being processed.');
+        }
         try {
             $paypal_order = $this->order_manager->fetch_order($paypal_order_id);
             $this->logger->info('[CHECKOUT] PayPal order fetched', array('order_id' => $paypal_order_id, 'status' => $paypal_order->status()->name()));
+            if ($paypal_order->status()->is(OrderStatus::COMPLETED)) {
+                $this->logger->warning('[CHECKOUT] PayPal order is already completed', array('order_id' => $paypal_order_id));
+                return new WP_Error('order_already_completed', 'This payment is already completed.');
+            }
             $total_discount = $this->applied_coupons_builder->calculate_total_discount($store_cart);
             $this->order_manager->update_order($paypal_order_id, $cart, $total_discount);
             $this->logger->info('[CHECKOUT] PayPal order synced with final cart totals', array('order_id' => $paypal_order_id, 'discount' => $total_discount));
@@ -96,6 +108,8 @@ class AgenticCheckoutProcessor
         } catch (Exception $e) {
             $this->logger->error('[CHECKOUT] Checkout failed with exception', array('order_id' => $paypal_order_id, 'error' => $e->getMessage()));
             return new WP_Error('order_creation_failed', $e->getMessage());
+        } finally {
+            $this->paypal_order_lock->release($paypal_order_id);
         }
     }
     /**

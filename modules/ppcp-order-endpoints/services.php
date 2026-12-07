@@ -107,6 +107,6 @@ return array(
         return new WooCommerceOrderCreator($container->get('wcgateway.funding-source.renderer'), $container->get('session.handler'), $container->get('wc-subscriptions.helper'), $container->get('button.session.factory.card-data'), $container->get('api.factory.shipping'), $container->get('api.factory.payer'));
     },
     'order-endpoints.helper.pay-now-order-handler' => static function (ContainerInterface $container): PayNowOrderHandler {
-        return new PayNowOrderHandler($container->get('order-endpoints.helper.wc-order-creator'), $container->get('wcgateway.paypal-gateway'), $container->get('settings.settings-provider'), $container->get('button.helper.context'));
+        return new PayNowOrderHandler($container->get('order-endpoints.helper.wc-order-creator'), $container->get('wcgateway.paypal-gateway'), $container->get('settings.settings-provider'), $container->get('button.helper.context'), $container->get('api.factory.amount'), $container->get('woocommerce.logger.woocommerce'));
     },
 );

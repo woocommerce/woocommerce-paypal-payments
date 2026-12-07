@@ -57,12 +57,15 @@ class ApplePayButton implements ButtonInterface
     {
     }
     /**
-     * Adds all the Ajax actions to perform the whole workflow
+     * Registers the merchant validation AJAX action, which both SDK versions call.
      */
-    public function bootstrap_ajax_request(): void
+    public function register_merchant_validation_action(): void
     {
         add_action('wp_ajax_' . \WooCommerce\PayPalCommerce\Applepay\Assets\PropertiesDictionary::VALIDATE, array($this, 'validate'));
         add_action('wp_ajax_nopriv_' . \WooCommerce\PayPalCommerce\Applepay\Assets\PropertiesDictionary::VALIDATE, array($this, 'validate'));
+    }
+    public function register_v5_payment_sheet_actions(): void
+    {
         add_action('wp_ajax_' . \WooCommerce\PayPalCommerce\Applepay\Assets\PropertiesDictionary::CREATE_ORDER, array($this, 'create_wc_order'));
         add_action('wp_ajax_nopriv_' . \WooCommerce\PayPalCommerce\Applepay\Assets\PropertiesDictionary::CREATE_ORDER, array($this, 'create_wc_order'));
         add_action('wp_ajax_' . \WooCommerce\PayPalCommerce\Applepay\Assets\PropertiesDictionary::UPDATE_SHIPPING_CONTACT, array($this, 'update_shipping_contact'));
@@ -487,42 +490,65 @@ class ApplePayButton implements ButtonInterface
     protected function update_posted_data($applepay_request_data_object): void
     {
         // TODO : get checkout form data in here to fill more fields like: ensure billing email and phone are filled.
-        add_filter('woocommerce_checkout_posted_data', function (array $data) use ($applepay_request_data_object): array {
-            $data['payment_method'] = 'ppcp-gateway';
-            $data['shipping_method'] = $applepay_request_data_object->shipping_method();
-            $data['billing_first_name'] = $applepay_request_data_object->billing_address()['first_name'] ?? '';
-            $data['billing_last_name'] = $applepay_request_data_object->billing_address()['last_name'] ?? '';
-            $data['billing_company'] = $applepay_request_data_object->billing_address()['company'] ?? '';
-            $data['billing_country'] = $applepay_request_data_object->billing_address()['country'] ?? '';
-            $data['billing_address_1'] = $applepay_request_data_object->billing_address()['address_1'] ?? '';
-            $data['billing_address_2'] = $applepay_request_data_object->billing_address()['address_2'] ?? '';
-            $data['billing_city'] = $applepay_request_data_object->billing_address()['city'] ?? '';
-            $data['billing_state'] = $applepay_request_data_object->billing_address()['state'] ?? '';
-            $data['billing_postcode'] = $applepay_request_data_object->billing_address()['postcode'] ?? '';
-            $data['billing_email'] = $applepay_request_data_object->billing_address()['email'] ?? '';
-            $data['billing_phone'] = $applepay_request_data_object->billing_address()['phone'] ?? '';
-            // ApplePay doesn't send us a billing email or phone, use the shipping contacts instead.
-            if (empty($data['billing_email'])) {
-                $data['billing_email'] = $applepay_request_data_object->shipping_address()['email'] ?? '';
+        add_filter('woocommerce_checkout_posted_data', function ($data) use ($applepay_request_data_object) {
+            if (!is_array($data)) {
+                return $data;
             }
-            if (empty($data['billing_phone'])) {
-                $data['billing_phone'] = $applepay_request_data_object->shipping_address()['phone'] ?? '';
-            }
-            if (!empty($applepay_request_data_object->shipping_method())) {
-                $data['shipping_first_name'] = $applepay_request_data_object->shipping_address()['first_name'] ?? '';
-                $data['shipping_last_name'] = $applepay_request_data_object->shipping_address()['last_name'] ?? '';
-                $data['shipping_company'] = $applepay_request_data_object->shipping_address()['company'] ?? '';
-                $data['shipping_country'] = $applepay_request_data_object->shipping_address()['country'] ?? '';
-                $data['shipping_address_1'] = $applepay_request_data_object->shipping_address()['address_1'] ?? '';
-                $data['shipping_address_2'] = $applepay_request_data_object->shipping_address()['address_2'] ?? '';
-                $data['shipping_city'] = $applepay_request_data_object->shipping_address()['city'] ?? '';
-                $data['shipping_state'] = $applepay_request_data_object->shipping_address()['state'] ?? '';
-                $data['shipping_postcode'] = $applepay_request_data_object->shipping_address()['postcode'] ?? '';
-                $data['shipping_email'] = $applepay_request_data_object->shipping_address()['email'] ?? '';
-                $data['shipping_phone'] = $applepay_request_data_object->shipping_address()['phone'] ?? '';
-            }
-            return $data;
+            return $this->apply_apple_pay_checkout_data($data, $applepay_request_data_object);
         });
+    }
+    private function apply_apple_pay_checkout_data(array $checkout_data, \WooCommerce\PayPalCommerce\Applepay\Assets\ApplePayDataObjectHttp $applepay_request_data_object): array
+    {
+        $checkout_data['payment_method'] = 'ppcp-gateway';
+        $checkout_data['shipping_method'] = $applepay_request_data_object->shipping_method();
+        $checkout_data['billing_first_name'] = $applepay_request_data_object->billing_address()['first_name'] ?? '';
+        $checkout_data['billing_last_name'] = $applepay_request_data_object->billing_address()['last_name'] ?? '';
+        $checkout_data['billing_company'] = $applepay_request_data_object->billing_address()['company'] ?? '';
+        $checkout_data['billing_country'] = $applepay_request_data_object->billing_address()['country'] ?? '';
+        $checkout_data['billing_address_1'] = $applepay_request_data_object->billing_address()['address_1'] ?? '';
+        $checkout_data['billing_address_2'] = $applepay_request_data_object->billing_address()['address_2'] ?? '';
+        $checkout_data['billing_city'] = $applepay_request_data_object->billing_address()['city'] ?? '';
+        $checkout_data['billing_state'] = $applepay_request_data_object->billing_address()['state'] ?? '';
+        $checkout_data['billing_postcode'] = $applepay_request_data_object->billing_address()['postcode'] ?? '';
+        $checkout_data['billing_email'] = $applepay_request_data_object->billing_address()['email'] ?? '';
+        $checkout_data['billing_phone'] = $applepay_request_data_object->billing_address()['phone'] ?? '';
+        // ApplePay doesn't send us a billing email or phone, use the shipping contacts instead.
+        if (empty($checkout_data['billing_email'])) {
+            $checkout_data['billing_email'] = $applepay_request_data_object->shipping_address()['email'] ?? '';
+        }
+        if (empty($checkout_data['billing_phone'])) {
+            $checkout_data['billing_phone'] = $applepay_request_data_object->shipping_address()['phone'] ?? '';
+        }
+        // WooCommerce validates the shipping fields only when this flag is set, otherwise only the billing fields.
+        $checkout_data['ship_to_different_address'] = !empty($applepay_request_data_object->shipping_method()) && WC()->cart && WC()->cart->needs_shipping_address();
+        if (!$checkout_data['ship_to_different_address']) {
+            return $this->copy_billing_fields_to_shipping($checkout_data);
+        }
+        $checkout_data['shipping_first_name'] = $applepay_request_data_object->shipping_address()['first_name'] ?? '';
+        $checkout_data['shipping_last_name'] = $applepay_request_data_object->shipping_address()['last_name'] ?? '';
+        $checkout_data['shipping_company'] = $applepay_request_data_object->shipping_address()['company'] ?? '';
+        $checkout_data['shipping_country'] = $applepay_request_data_object->shipping_address()['country'] ?? '';
+        $checkout_data['shipping_address_1'] = $applepay_request_data_object->shipping_address()['address_1'] ?? '';
+        $checkout_data['shipping_address_2'] = $applepay_request_data_object->shipping_address()['address_2'] ?? '';
+        $checkout_data['shipping_city'] = $applepay_request_data_object->shipping_address()['city'] ?? '';
+        $checkout_data['shipping_state'] = $applepay_request_data_object->shipping_address()['state'] ?? '';
+        $checkout_data['shipping_postcode'] = $applepay_request_data_object->shipping_address()['postcode'] ?? '';
+        $checkout_data['shipping_email'] = $applepay_request_data_object->shipping_address()['email'] ?? '';
+        $checkout_data['shipping_phone'] = $applepay_request_data_object->shipping_address()['phone'] ?? '';
+        return $checkout_data;
+    }
+    private function copy_billing_fields_to_shipping(array $data): array
+    {
+        foreach (array_keys($data) as $key) {
+            if (strpos((string) $key, 'shipping_') !== 0) {
+                continue;
+            }
+            $billing_key = 'billing_' . substr((string) $key, strlen('shipping_'));
+            if (array_key_exists($billing_key, $data)) {
+                $data[$key] = $data[$billing_key];
+            }
+        }
+        return $data;
     }
     /**
      * Renders the Apple Pay button on the page
