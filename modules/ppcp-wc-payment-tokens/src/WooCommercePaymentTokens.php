@@ -271,6 +271,10 @@ class WooCommercePaymentTokens {
 				return;
 			}
 		}
+
+		$this->logger->warning(
+			"Could not attach the saved card to order {$wc_order->get_id()}: no card token with vault ID {$vault_id} for customer {$customer_id}."
+		);
 	}
 
 	/**

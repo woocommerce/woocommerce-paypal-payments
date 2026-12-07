@@ -28,6 +28,11 @@ class WooCommercePaymentTokensTest extends TestCase
 	 */
 	private $payment_tokens_endpoint;
 
+	/**
+	 * @var LoggerInterface|Mockery\MockInterface
+	 */
+	private $logger;
+
 	private WooCommercePaymentTokens $sut;
 
 	public function setUp(): void
@@ -35,10 +40,11 @@ class WooCommercePaymentTokensTest extends TestCase
 		parent::setUp();
 
 		$this->payment_tokens_endpoint = Mockery::mock(PaymentTokensEndpoint::class);
+		$this->logger                  = Mockery::mock(LoggerInterface::class)->shouldIgnoreMissing();
 
 		$this->sut = new WooCommercePaymentTokens(
 			$this->payment_tokens_endpoint,
-			Mockery::mock(LoggerInterface::class)
+			$this->logger
 		);
 	}
 
@@ -221,6 +227,7 @@ class WooCommercePaymentTokensTest extends TestCase
 
 		$order = $this->orderOfCustomer(42);
 		$order->shouldReceive('add_payment_token')->once()->with($saved_token);
+		$this->logger->shouldNotReceive('warning');
 
 		$this->sut->save_card_for_order($order, 'VAULT-NEW', $this->vaultedCard());
 
@@ -250,8 +257,48 @@ class WooCommercePaymentTokensTest extends TestCase
 
 		$order = $this->orderOfCustomer(42);
 		$order->shouldReceive('add_payment_token')->once()->with($existing_token);
+		$this->logger->shouldNotReceive('warning');
 
 		$this->sut->save_card_for_order($order, 'VAULT-EXISTING', $this->vaultedCard());
+
+		$this->addToAssertionCount(1);
+	}
+
+	/**
+	 * GIVEN a customer's order and a vault ID for which no card token can be found
+	 *      (e.g. the token could not be saved)
+	 * WHEN the card is saved for the order
+	 * THEN nothing is attached to the order
+	 * AND one warning names the order ID, the vault ID and the customer ID
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function test_save_card_for_order_warns_and_attaches_nothing_when_no_token_has_the_vault_id(): void
+	{
+		Mockery::mock('alias:WC_Payment_Tokens')
+			->allows('get_customer_tokens')
+			->with(42, CreditCardGateway::ID)
+			->andReturn([$this->savedCardToken('VAULT-OTHER')]);
+
+		$failed_token = Mockery::mock('overload:WC_Payment_Token_CC')->shouldIgnoreMissing();
+		$failed_token->allows('get_id')->andReturn(0);
+
+		$order = $this->orderOfCustomer(42);
+		$order->allows('get_id')->andReturn(1234);
+		$order->shouldNotReceive('add_payment_token');
+
+		$this->logger
+			->shouldReceive('warning')
+			->once()
+			->with(Mockery::on(
+				static fn ($message): bool => is_string($message)
+					&& strpos($message, '1234') !== false
+					&& strpos($message, 'VAULT-MISSING') !== false
+					&& strpos($message, '42') !== false
+			));
+
+		$this->sut->save_card_for_order($order, 'VAULT-MISSING', $this->vaultedCard());
 
 		$this->addToAssertionCount(1);
 	}
