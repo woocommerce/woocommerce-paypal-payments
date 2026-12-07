@@ -2,8 +2,11 @@
  * Internal dependencies
  */
 import { test } from '../../utils';
-import { vaultingClassicCheckout } from './_test-data';
-import { testVaultingClassicCheckout } from './_test-scenarios';
+import { vaultingClassicCheckout, vaultingExpress } from './_test-data';
+import {
+	testVaultingClassicCheckout,
+	testVaultingExpress,
+} from './_test-scenarios';
 
 const {
 	savePaymentMethodData,
@@ -31,4 +34,8 @@ for ( const testOrder of acdcAdditionalCardData ) {
 
 for ( const testOrder of vaultedPaymentMethodData ) {
 	testVaultedPaymentMethod( testOrder );
+}
+
+for ( const testOrder of vaultingExpress.classicCheckoutData ) {
+	testVaultingExpress( testOrder, 'classicCheckout' );
 }

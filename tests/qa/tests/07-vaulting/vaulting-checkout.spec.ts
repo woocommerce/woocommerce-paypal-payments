@@ -2,8 +2,8 @@
  * Internal dependencies
  */
 import { test } from '../../utils';
-import { vaultingCheckout } from './_test-data';
-import { testVaultingCheckout } from './_test-scenarios';
+import { vaultingCheckout, vaultingExpress } from './_test-data';
+import { testVaultingCheckout, testVaultingExpress } from './_test-scenarios';
 
 const {
 	savePaymentMethodData,
@@ -32,3 +32,23 @@ for ( const testOrder of acdcAdditionalCardData ) {
 for ( const testOrder of vaultedPaymentMethodData ) {
 	testVaultedPaymentMethod( testOrder );
 }
+
+const { checkoutData, checkoutPayNowOffData } = vaultingExpress;
+
+for ( const testOrder of checkoutData ) {
+	testVaultingExpress( testOrder, 'checkout' );
+}
+
+test.describe( 'Pay Now off', () => {
+	test.beforeAll( async ( { pcpApi } ) => {
+		await pcpApi.updatePcpSettings( { enablePayNow: false } );
+	} );
+
+	for ( const testOrder of checkoutPayNowOffData ) {
+		testVaultingExpress( testOrder, 'checkout' );
+	}
+
+	test.afterAll( async ( { pcpApi } ) => {
+		await pcpApi.updatePcpSettings( { enablePayNow: true } );
+	} );
+} );
