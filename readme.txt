@@ -161,7 +161,7 @@ If you encounter issues with the PayPal buttons not appearing after an update, p
 
 == Changelog ==
 
-= 4.2.3 - XXXX-XX-XX =
+= 4.2.3 - 2026-12-07 =
 * Fix - PayPal buttons and Pay Later messaging missing on SDK v6 pages served from a full-page cache, with client token requests sent in a loop (author @TwelveNights) #4836
 * Fix - SDK v6 card payments declined with `PAYER_CANNOT_PAY` before 3D Secure when the billing postcode does not match the card #4898
 * Fix - Standard card button orders failing on a declined capture (`INSTRUMENT_DECLINED`, `PAYER_ACTION_REQUIRED`) instead of sending the buyer back to PayPal to try again #4899
