@@ -109,7 +109,7 @@ return array(
 				$container->get( 'wcgateway.funding-source.renderer' ),
 				$container->get( 'wcgateway.order-processor' )
 			),
-			new CheckoutOrderCompleted( $logger ),
+			new CheckoutOrderCompleted( $logger, $processing_lock ),
 			new CheckoutPaymentApprovalReversed( $logger ),
 			new PaymentCaptureRefunded( $logger, $refund_fees_updater, $order_endpoint ),
 			new PaymentCaptureReversed( $logger, $order_endpoint ),

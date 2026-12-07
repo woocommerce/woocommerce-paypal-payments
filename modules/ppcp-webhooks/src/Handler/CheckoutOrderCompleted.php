@@ -13,6 +13,7 @@ use Psr\Log\LoggerInterface;
 use WC_Order;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\CaptureStatus;
 use WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\PayUponInvoice\PayUponInvoiceGateway;
+use WooCommerce\PayPalCommerce\WcGateway\Processor\OrderProcessingLock;
 use WP_REST_Request;
 use WP_REST_Response;
 
@@ -25,13 +26,11 @@ class CheckoutOrderCompleted implements RequestHandler {
 
 	private LoggerInterface $logger;
 
-	/**
-	 * CheckoutOrderCompleted constructor.
-	 *
-	 * @param LoggerInterface $logger The logger.
-	 */
-	public function __construct( LoggerInterface $logger ) {
-		$this->logger = $logger;
+	private OrderProcessingLock $processing_lock;
+
+	public function __construct( LoggerInterface $logger, OrderProcessingLock $processing_lock ) {
+		$this->logger          = $logger;
+		$this->processing_lock = $processing_lock;
 	}
 
 	/**
@@ -69,6 +68,24 @@ class CheckoutOrderCompleted implements RequestHandler {
 			return $this->no_custom_ids_response( $request );
 		}
 
+		// Lock before loading the orders: a copy read before the lock may still show pending after another request has paid it.
+		$locked_ids = array();
+		foreach ( array_unique( array_filter( array_map( 'absint', $custom_ids ) ) ) as $wc_order_id ) {
+			if ( ! $this->processing_lock->acquire( $wc_order_id ) ) {
+				$this->release_locks( $locked_ids );
+				return $this->order_locked_response( $wc_order_id, (string) ( $request['id'] ?? '' ) );
+			}
+			$locked_ids[] = $wc_order_id;
+		}
+
+		try {
+			return $this->complete_orders( $request, $custom_ids );
+		} finally {
+			$this->release_locks( $locked_ids );
+		}
+	}
+
+	private function complete_orders( WP_REST_Request $request, array $custom_ids ): WP_REST_Response {
 		$wc_orders = $this->get_wc_orders_from_custom_ids( $custom_ids, $this->get_paypal_order_id_from_request( $request ) );
 		if ( ! $wc_orders ) {
 			return $this->no_wc_orders_response( $request );
@@ -102,6 +119,15 @@ class CheckoutOrderCompleted implements RequestHandler {
 		}
 
 		return $this->success_response();
+	}
+
+	/**
+	 * @param int[] $wc_order_ids The IDs of the orders this request locked.
+	 */
+	private function release_locks( array $wc_order_ids ): void {
+		foreach ( $wc_order_ids as $wc_order_id ) {
+			$this->processing_lock->release( $wc_order_id );
+		}
 	}
 
 	/**

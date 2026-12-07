@@ -384,6 +384,8 @@ class PayPalOrderBindingTest extends TestCase
 				$refund_fees_updater = Mockery::mock( RefundFeesUpdater::class );
 				$refund_fees_updater->allows( 'update' );
 				return new $class( $logger, $refund_fees_updater, $this->order_endpoint );
+			case CheckoutOrderCompleted::class:
+				return new $class( $logger, $this->make_lock() );
 			default:
 				return new $class( $logger );
 		}
