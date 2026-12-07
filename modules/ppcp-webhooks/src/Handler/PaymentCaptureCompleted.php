@@ -14,6 +14,7 @@ use WC_Order;
 use WooCommerce\PayPalCommerce\ApiClient\Endpoint\OrderEndpoint;
 use Psr\Log\LoggerInterface;
 use WooCommerce\PayPalCommerce\WcGateway\Processor\AuthorizedPaymentsProcessor;
+use WooCommerce\PayPalCommerce\WcGateway\Processor\OrderProcessingLock;
 use WooCommerce\PayPalCommerce\WcGateway\Processor\TransactionIdHandlingTrait;
 use WP_REST_Response;
 
@@ -29,18 +30,16 @@ class PaymentCaptureCompleted implements RequestHandler {
 
 	private OrderEndpoint $order_endpoint;
 
-	/**
-	 * PaymentCaptureCompleted constructor.
-	 *
-	 * @param LoggerInterface $logger The logger.
-	 * @param OrderEndpoint   $order_endpoint The order endpoint.
-	 */
+	private OrderProcessingLock $processing_lock;
+
 	public function __construct(
 		LoggerInterface $logger,
-		OrderEndpoint $order_endpoint
+		OrderEndpoint $order_endpoint,
+		OrderProcessingLock $processing_lock
 	) {
-		$this->logger         = $logger;
-		$this->order_endpoint = $order_endpoint;
+		$this->logger          = $logger;
+		$this->order_endpoint  = $order_endpoint;
+		$this->processing_lock = $processing_lock;
 	}
 
 	/**
@@ -79,12 +78,25 @@ class PaymentCaptureCompleted implements RequestHandler {
 			return $this->failure_response( $message );
 		}
 
-		$wc_order_id = isset( $resource['custom_id'] ) ? (string) $resource['custom_id'] : 0;
-		if ( ! $wc_order_id ) {
+		$wc_order_id = (int) ( $resource['custom_id'] ?? 0 );
+		if ( $wc_order_id <= 0 ) {
 			$message = sprintf( 'No order for webhook event %s was found.', $webhook_id );
 			return $this->failure_response( $message );
 		}
 
+		// Lock before loading the order: a copy read before the lock may still show pending after another request has paid it.
+		if ( ! $this->processing_lock->acquire( $wc_order_id ) ) {
+			return $this->order_locked_response( $wc_order_id, $webhook_id );
+		}
+
+		try {
+			return $this->handle_capture( $request, $wc_order_id, $resource, $webhook_id );
+		} finally {
+			$this->processing_lock->release( $wc_order_id );
+		}
+	}
+
+	private function handle_capture( \WP_REST_Request $request, int $wc_order_id, array $resource, string $webhook_id ): WP_REST_Response {
 		$wc_order = wc_get_order( $wc_order_id );
 		if ( ! ( $wc_order instanceof WC_Order ) || ! $this->is_payment_of_wc_order( $request, $wc_order, $this->order_endpoint ) ) {
 			$message = sprintf( 'No order for webhook event %s was found.', $webhook_id );

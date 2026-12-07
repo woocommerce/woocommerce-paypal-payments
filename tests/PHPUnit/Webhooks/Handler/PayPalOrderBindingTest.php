@@ -20,6 +20,7 @@ use WooCommerce\PayPalCommerce\TestCase;
 use WooCommerce\PayPalCommerce\WcGateway\FundingSource\FundingSourceRenderer;
 use WooCommerce\PayPalCommerce\WcGateway\Gateway\PayPalGateway;
 use WooCommerce\PayPalCommerce\WcGateway\Helper\RefundFeesUpdater;
+use WooCommerce\PayPalCommerce\WcGateway\Processor\OrderProcessingLock;
 use WooCommerce\PayPalCommerce\WcGateway\Processor\OrderProcessor;
 use WP_REST_Request;
 use function Brain\Monkey\Functions\expect;
@@ -375,6 +376,7 @@ class PayPalOrderBindingTest extends TestCase
 
 		switch ( $class ) {
 			case PaymentCaptureCompleted::class:
+				return new $class( $logger, $this->order_endpoint, $this->make_lock() );
 			case PaymentCapturePending::class:
 			case PaymentCaptureReversed::class:
 				return new $class( $logger, $this->order_endpoint );
@@ -385,6 +387,18 @@ class PayPalOrderBindingTest extends TestCase
 			default:
 				return new $class( $logger );
 		}
+	}
+
+	/**
+	 * @return OrderProcessingLock&\Mockery\MockInterface
+	 */
+	private function make_lock()
+	{
+		$lock = Mockery::mock( OrderProcessingLock::class );
+		$lock->allows( 'acquire' )->andReturn( true );
+		$lock->allows( 'release' );
+
+		return $lock;
 	}
 
 	/**
