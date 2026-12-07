@@ -249,7 +249,18 @@ export class PayPalUiClassic extends PayPalUi {
 		await popupPage.waitForLoadState();
 		const popup = new PayPalPopup( popupPage );
 
-		if ( gateway.shortcut === 'paylater' ) {
+		if ( payment.isVaulted ) {
+			// Saved account: PayPal skips the login step
+			await expect(
+				popup.submitPaymentButton(),
+				'Assert submit payment button is visible'
+			).toBeVisible();
+			await expect(
+				popup.loginInput(),
+				'Assert PayPal popup has no login step'
+			).toBeHidden();
+			await popup.completePayment();
+		} else if ( gateway.shortcut === 'paylater' ) {
 			await popup.completePayLaterPayment( payPalAccount );
 		} else {
 			await popup.completePayPalPayment( payPalAccount );
@@ -566,6 +577,7 @@ export class PayPalUiClassic extends PayPalUi {
 							this.payPalVaultComponent(),
 							'Assert PayPal vault component is visible',
 						).toBeVisible();
+						await this.assertVaultComponentSdk();
 					}
 
 					await expect(

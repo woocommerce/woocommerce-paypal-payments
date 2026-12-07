@@ -111,6 +111,14 @@ export class PayPalUi {
 		} );
 	payPalVaultComponent = () =>
 		this.page.locator( '#ppcp-vault-component' );
+	// PayPal JS SDK scripts; the vault component loads its own v5 SDK under a namespace
+	sdkV6Script = () => this.page.locator( 'script[src*="/web-sdk/v6/"]' );
+	sdkV5Script = () =>
+		this.page.locator(
+			'script[src*="/sdk/js"]:not([data-namespace="ppcpVaultComponent"])'
+		);
+	vaultComponentSdkScript = () =>
+		this.page.locator( 'script[data-namespace="ppcpVaultComponent"]' );
 	// "You are currently paying with ..." notice on the review (Pay Now off) page
 	payPalCancelNotice = () => this.page.locator( '#ppcp-cancel' );
 
@@ -326,6 +334,8 @@ export class PayPalUi {
 			this.nativeSubscriptionPayPalButton(),
 			'Assert PayPal button is visible'
 		).toBeVisible();
+		// By design v5, also on a v6 site
+		await this.assertPageSdk( 'v5' );
 		await this.nativeSubscriptionPayPalButton().click();
 		// Popup opens directly or PayPal shows "Click to Continue" overlay
 		await Promise.race( [
@@ -435,6 +445,9 @@ export class PayPalUi {
 				if ( payment.isVaulted ) {
 					// pay with vaulted account
 					await this.completePayPalVaultedPayment( payment );
+					if ( ! isPayNowEnabled ) {
+						await this.assertReturnedToReview( gateway.title );
+					}
 					break;
 				}
 
@@ -561,13 +574,79 @@ export class PayPalUi {
 			return;
 		}
 		// On block cart
+		await this.completePayPalVaultedPopupPayment();
+	}
+
+	/**
+	 * Asserts the page loads only the given PayPal JS SDK (the vault component's SDK is ignored).
+	 *
+	 * @param version
+	 */
+	assertPageSdk = async ( version: 'v5' | 'v6' ) => {
+		const [ expected, other ] =
+			version === 'v5'
+				? [ this.sdkV5Script(), this.sdkV6Script() ]
+				: [ this.sdkV6Script(), this.sdkV5Script() ];
+		await expect(
+			expected,
+			`Assert page loads PayPal JS SDK ${ version }`
+		).not.toHaveCount( 0 );
+		await expect(
+			other,
+			`Assert page loads no other PayPal JS SDK than ${ version }`
+		).toHaveCount( 0 );
+	};
+
+	/**
+	 * Asserts the vault component loads its own v5 SDK on a v6 site.
+	 * The vault component has no v6 version, so the v5 SDK is expected.
+	 */
+	assertVaultComponentSdk = async () => {
+		if ( sdkVersion() !== 'v6' ) {
+			return;
+		}
+		await expect(
+			this.vaultComponentSdkScript(),
+			'Assert vault component loads its own PayPal JS SDK v5'
+		).not.toHaveCount( 0 );
+		await expect(
+			this.sdkV6Script(),
+			'Assert page loads PayPal JS SDK v6'
+		).not.toHaveCount( 0 );
+	};
+
+	/**
+	 * Asserts the card fields offer no "save" checkbox (e.g. for guests).
+	 * Waits for the card fields first, so a not yet rendered checkbox can't pass.
+	 */
+	assertAcdcSaveCheckboxNotAvailable = async () => {
+		await this.acdcGateway().click();
+		await expect(
+			this.acdcCardNumberInput(),
+			'Assert ACDC card number field is visible'
+		).toBeVisible();
+		await expect(
+			this.acdcSaveToAccountCheckbox(),
+			'Assert ACDC save to account checkbox is not visible'
+		).toBeHidden();
+	};
+
+	/**
+	 * Pays with the saved PayPal account in the popup of the PayPal button.
+	 * PayPal skips the login step for a saved account.
+	 */
+	completePayPalVaultedPopupPayment = async () => {
 		const popup = await this.openPayPalPopup();
 		await expect(
 			popup.submitPaymentButton(),
 			'Assert submit payment button is visible'
 		).toBeVisible();
+		await expect(
+			popup.loginInput(),
+			'Assert PayPal popup has no login step'
+		).toBeHidden();
 		await popup.completePayment();
-	}
+	};
 
 	/**
 	 * Completes payment with ACDC
@@ -869,6 +948,7 @@ export class PayPalUi {
 						this.payPalVaultComponent(),
 						'Assert PayPal vault component is visible'
 					).toBeVisible();
+					await this.assertVaultComponentSdk();
 					break;
 				}
 				// On block cart
