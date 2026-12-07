@@ -29,7 +29,12 @@ export type ShopOrder = WooCommerce.ShopOrder & {
 	products?: ShopProduct[];
 	isPayNowEnabled?: boolean; // Is Pay Now Experience option enabled in PCP Settings > Payment Methods
 	isCheckoutFormEmpty?: boolean; // Pay with an express button before filling the checkout form (guest only)
+	isVaultTokenChecked?: boolean; // Vaulting guest tests: ask PayPal API that no vault token was created
+	testParameters?: XrayParameters; // Iteration of a parameterized Xray test
 };
+
+// Dataset values of one Xray iteration, keyed by dataset column name, in column order
+export type XrayParameters = Record< string, string >;
 
 export type ShopRefund = ShopOrder & {
 	isApiOrder?: boolean;

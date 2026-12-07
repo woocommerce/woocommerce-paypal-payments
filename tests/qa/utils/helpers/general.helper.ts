@@ -32,6 +32,51 @@ export function annotateVisitor( customer: WooCommerce.CreateCustomer ) {
 }
 
 /**
+ * Builds test title. A parameterized Xray test gets its parameter values after a second divider:
+ * 'PCP-1234 | Summary | Cart - Pay Now Disabled'
+ *
+ * @param testOrder
+ * @param testOrder.title
+ * @param testOrder.testParameters
+ */
+export function getTestTitle( {
+	title,
+	testParameters,
+}: {
+	title?: string;
+	testParameters?: Record< string, string >;
+} ) {
+	return testParameters
+		? `${ title } | ${ Object.values( testParameters ).join( ' - ' ) }`
+		: title;
+}
+
+/**
+ * Sets test annotations: tested customer and, for a parameterized Xray test,
+ * the parameters the Xray reporter sends with the iteration.
+ *
+ * @param testOrder
+ * @param testOrder.customer
+ * @param testOrder.testParameters
+ */
+export function annotateTest( {
+	customer,
+	testParameters,
+}: {
+	customer: WooCommerce.CreateCustomer;
+	testParameters?: Record< string, string >;
+} ) {
+	const annotation = [ annotateVisitor( customer ).annotation ];
+	if ( testParameters ) {
+		annotation.push( {
+			type: 'xray-parameters',
+			description: JSON.stringify( testParameters ),
+		} );
+	}
+	return { annotation };
+}
+
+/**
  * Builds storage state file name for customer
  *
  * @param customer
