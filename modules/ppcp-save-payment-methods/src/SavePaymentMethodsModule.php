@@ -213,19 +213,17 @@ class SavePaymentMethodsModule implements ServiceModule, ExecutableModule {
 							assert( $wc_payment_tokens instanceof WooCommercePaymentTokens );
 
 							try {
-								if ( $wc_order->get_payment_method() === CreditCardGateway::ID ) {
-									$wc_payment_tokens->create_payment_token_card(
-										$wc_order->get_customer_id(),
-										(object) array(
-											'id' => $token_id,
-											'payment_source' => (object) array(
-												'card' => $payment_source->properties(),
-											),
-										)
-									);
-								}
+								$payment_method = $wc_order->get_payment_method();
+								$is_card        = $payment_method === CreditCardGateway::ID
+									|| ( $payment_method === PayPalGateway::ID && $payment_source->name() === 'card' );
 
-								if ( $wc_order->get_payment_method() === PayPalGateway::ID ) {
+								if ( $is_card ) {
+									$wc_payment_tokens->save_card_for_order(
+										$wc_order,
+										(string) $token_id,
+										$payment_source->properties()
+									);
+								} elseif ( $payment_method === PayPalGateway::ID ) {
 									switch ( $payment_source->name() ) {
 										case 'venmo':
 											$wc_payment_tokens->create_payment_token_venmo(
@@ -238,17 +236,6 @@ class SavePaymentMethodsModule implements ServiceModule, ExecutableModule {
 											$wc_payment_tokens->create_payment_token_applepay(
 												$wc_order->get_customer_id(),
 												$token_id
-											);
-											break;
-										case 'card':
-											$wc_payment_tokens->create_payment_token_card(
-												$wc_order->get_customer_id(),
-												(object) array(
-													'id' => $token_id,
-													'payment_source' => (object) array(
-														'card' => $payment_source->properties(),
-													),
-												)
 											);
 											break;
 										case 'paypal':
