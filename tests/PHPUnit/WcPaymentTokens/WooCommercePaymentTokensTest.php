@@ -217,7 +217,7 @@ class WooCommercePaymentTokensTest extends TestCase
 		Mockery::mock('alias:WC_Payment_Tokens')
 			->allows('get_customer_tokens')
 			->with(42, CreditCardGateway::ID)
-			->andReturn([$saved_token]);
+			->andReturn([], [$saved_token]);
 
 		$new_token = Mockery::mock('overload:WC_Payment_Token_CC')->shouldIgnoreMissing();
 		$new_token->allows('get_id')->andReturn(77);
