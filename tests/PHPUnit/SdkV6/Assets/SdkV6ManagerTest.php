@@ -14,6 +14,7 @@ use WooCommerce\PayPalCommerce\SavePaymentMethods\Endpoint\CreatePaymentToken;
 use WooCommerce\PayPalCommerce\SavePaymentMethods\Endpoint\CreatePaymentTokenForGuest;
 use WooCommerce\PayPalCommerce\SavePaymentMethods\Endpoint\CreateSetupToken;
 use WooCommerce\PayPalCommerce\SdkV6\Blocks\V6PaymentMethod;
+use WooCommerce\PayPalCommerce\SdkV6\Endpoint\ClientTokenEndpoint;
 use WooCommerce\PayPalCommerce\SdkV6\Helper\ApplePayConfig;
 use WooCommerce\PayPalCommerce\SdkV6\Helper\ButtonStyleMapper;
 use WooCommerce\PayPalCommerce\SdkV6\Helper\CardFieldStyles;
@@ -880,6 +881,48 @@ class SdkV6ManagerTest extends TestCase
         $data   = $testee->script_data();
 
         $this->assertSame('WooPPCP_Ecom_PS_CoreProfiler', $data['bn_code']);
+    }
+
+    /**
+     * GIVEN the buyer saved their PayPal account for a free-trial cart and must still place the order
+     * WHEN the SDK bootstrap data is generated
+     * THEN the continuation is flagged as a free trial with PayPal as funding source
+     * AND it carries the cancel link markup
+     * AND it carries no PayPal order, as none exists for a free trial
+     */
+    public function testScriptDataContinuationForFreeTrialCarriesNoOrder(): void
+    {
+        $this->stub_common_script_data_dependencies();
+        $this->context->shouldReceive('is_paypal_continuation')->andReturn(true);
+        $this->context->shouldReceive('is_free_trial_continuation')->andReturn(true);
+        $this->session_handler->shouldReceive('funding_source')->andReturn('paypal');
+        $this->cancel_view->shouldReceive('render_session_cancellation')->andReturn('<a>Cancel</a>');
+        when('add_query_arg')->justReturn('https://example.com/checkout?cancel=1');
+
+        $data = $this->createTestee()->script_data();
+
+        $this->assertSame(
+            [
+                'free_trial'     => true,
+                'funding_source' => 'paypal',
+                'cancel'         => ['html' => '<a>Cancel</a>'],
+            ],
+            $data['continuation']
+        );
+    }
+
+    /**
+     * GIVEN the buyer is not in a PayPal continuation
+     * WHEN the SDK bootstrap data is generated
+     * THEN no continuation payload is sent
+     */
+    public function testScriptDataOmitsContinuationOutsideContinuation(): void
+    {
+        $this->stub_common_script_data_dependencies();
+
+        $data = $this->createTestee()->script_data();
+
+        $this->assertArrayNotHasKey('continuation', $data);
     }
 
     /**
@@ -2170,6 +2213,22 @@ class SdkV6ManagerTest extends TestCase
         $data   = $testee->script_data();
 
         $this->assertSame('SCA_ALWAYS', $data['verification_method']);
+    }
+
+    /**
+     * GIVEN a page whose HTML a full-page cache may keep for longer than a nonce lives
+     * WHEN the SDK bootstrap data is generated
+     * THEN the client token endpoint is printed without a nonce
+     */
+    public function testScriptDataPrintsTheClientTokenEndpointWithoutANonce(): void
+    {
+        $this->stub_common_script_data_dependencies();
+        when('wp_create_nonce')->alias(static fn (string $action) => 'nonce-' . $action);
+
+        $data = $this->createTestee()->script_data();
+
+        $this->assertSame(ClientTokenEndpoint::ENDPOINT, $data['ajax']['client_token']['endpoint']);
+        $this->assertArrayNotHasKey('nonce', $data['ajax']['client_token']);
     }
 
     /**
@@ -3468,6 +3527,115 @@ class SdkV6ManagerTest extends TestCase
         $data = $this->createTestee()->script_data();
 
         $this->assertSame([], $data['venmo_button']);
+    }
+
+    private function stub_customer_with_billing_country(?string $billing_country): void
+    {
+        $wc = $this->create_wc_stub();
+
+        if (null !== $billing_country) {
+            $customer = Mockery::mock(\WC_Customer::class);
+            $customer->shouldReceive('get_billing_country')->andReturn($billing_country);
+            $wc->customer = $customer;
+        }
+
+        when('WC')->justReturn($wc);
+    }
+
+    /**
+     * GIVEN a live (production) PayPal environment and a buyer with a billing country
+     * WHEN the SDK bootstrap data is generated
+     * THEN no test buyer country is sent, so real buyers are never relocated
+     */
+    public function testScriptDataSendsNoTestBuyerCountryInProduction(): void
+    {
+        $this->stub_common_script_data_dependencies();
+        $this->environment->shouldReceive('is_sandbox')->andReturn(false);
+        $this->stub_customer_with_billing_country('DE');
+
+        $data = $this->createTestee()->script_data();
+
+        $this->assertSame('', $data['test_buyer_country']);
+    }
+
+    /**
+     * GIVEN the sandbox environment on a site where WP_DEBUG is not defined
+     * AND a buyer with a billing country
+     * WHEN the SDK bootstrap data is generated
+     * THEN no test buyer country is sent
+     */
+    public function testScriptDataSendsNoTestBuyerCountryInSandboxWithoutWpDebug(): void
+    {
+        if (defined('WP_DEBUG')) {
+            $this->markTestSkipped('WP_DEBUG is already defined in this process.');
+        }
+
+        $this->stub_common_script_data_dependencies();
+        $this->environment->shouldReceive('is_sandbox')->andReturn(true);
+        $this->stub_customer_with_billing_country('DE');
+
+        $data = $this->createTestee()->script_data();
+
+        $this->assertSame('', $data['test_buyer_country']);
+    }
+
+    /**
+     * GIVEN the sandbox environment with WP_DEBUG on
+     * AND a customer whose billing country is set, empty or malformed, or no customer at all
+     * WHEN the SDK bootstrap data is generated
+     * THEN the test buyer country is the billing country only when it is a two-letter code
+     * AND it is empty otherwise
+     *
+     * WP_DEBUG is a constant that cannot be undefined again, so each case runs in its own process.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     * @dataProvider test_buyer_country_in_sandbox_provider
+     */
+    public function testScriptDataTestBuyerCountryInSandboxWithWpDebug(?string $billing_country, string $expected): void
+    {
+        define('WP_DEBUG', true);
+
+        $this->stub_common_script_data_dependencies();
+        $this->environment->shouldReceive('is_sandbox')->andReturn(true);
+        $this->stub_customer_with_billing_country($billing_country);
+
+        $data = $this->createTestee()->script_data();
+
+        $this->assertSame($expected, $data['test_buyer_country']);
+    }
+
+    public function test_buyer_country_in_sandbox_provider(): array
+    {
+        return [
+            'two-letter billing country is simulated'    => ['US', 'US'],
+            'empty billing country sends nothing'        => ['', ''],
+            'three-letter billing country sends nothing' => ['USA', ''],
+            'one-letter billing country sends nothing'   => ['U', ''],
+            'no customer sends nothing'                  => [null, ''],
+        ];
+    }
+
+    /**
+     * GIVEN the sandbox environment with WP_DEBUG defined but false
+     * AND a buyer with a billing country
+     * WHEN the SDK bootstrap data is generated
+     * THEN no test buyer country is sent
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     */
+    public function testScriptDataSendsNoTestBuyerCountryInSandboxWhenWpDebugIsFalse(): void
+    {
+        define('WP_DEBUG', false);
+
+        $this->stub_common_script_data_dependencies();
+        $this->environment->shouldReceive('is_sandbox')->andReturn(true);
+        $this->stub_customer_with_billing_country('DE');
+
+        $data = $this->createTestee()->script_data();
+
+        $this->assertSame('', $data['test_buyer_country']);
     }
 }
 

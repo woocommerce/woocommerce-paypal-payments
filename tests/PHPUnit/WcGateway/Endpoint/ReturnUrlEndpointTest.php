@@ -13,12 +13,14 @@ use WooCommerce\PayPalCommerce\ApiClient\Endpoint\OrderEndpoint;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\Order;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\OrderStatus;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\PurchaseUnit;
+use WooCommerce\PayPalCommerce\ApiClient\Exception\RuntimeException as ApiRuntimeException;
 use WooCommerce\PayPalCommerce\ApiClient\Helper\ReturnUrlSecret;
 use WooCommerce\PayPalCommerce\Session\SessionHandler;
 use WooCommerce\PayPalCommerce\TestCase;
 use WooCommerce\PayPalCommerce\Webhooks\CustomIds;
 use WooCommerce\PayPalCommerce\WcGateway\Gateway\CreditCardGateway;
 use WooCommerce\PayPalCommerce\WcGateway\Gateway\PayPalGateway;
+use WooCommerce\PayPalCommerce\WcGateway\Processor\OrderProcessor;
 use function Brain\Monkey\Functions\expect;
 use function Brain\Monkey\Functions\when;
 
@@ -36,6 +38,23 @@ class ReturnUrlRedirected extends RuntimeException {
 }
 
 /**
+ * The unit-test stub of WC_Payment_Gateway declares get_return_url() protected, so a mock cannot
+ * stub it. Real WooCommerce has it public. Payment processing is a failure here.
+ */
+class ReturnUrlEndpointTestGateway extends PayPalGateway {
+
+	public const ORDER_RECEIVED_URL = 'https://example.com/order-received';
+
+	public function get_return_url( $order = null ) {
+		return self::ORDER_RECEIVED_URL;
+	}
+
+	public function process_payment( $order_id ): array {
+		throw new \LogicException( 'No payment may be processed.' );
+	}
+}
+
+/**
  * @covers \WooCommerce\PayPalCommerce\WcGateway\Endpoint\ReturnUrlEndpoint
  */
 class ReturnUrlEndpointTest extends TestCase {
@@ -49,7 +68,9 @@ class ReturnUrlEndpointTest extends TestCase {
 	private $gateway;
 	private $order_endpoint;
 	private $session_handler;
+	private $order_processor;
 	private $return_url_secret;
+	private $completed_return_session;
 	private LoggerInterface $logger;
 	private ReturnUrlEndpoint $sut;
 
@@ -66,23 +87,26 @@ class ReturnUrlEndpointTest extends TestCase {
 	public function setUp(): void {
 		parent::setUp();
 
-		if ( ! defined( 'DAY_IN_SECONDS' ) ) {
-			define( 'DAY_IN_SECONDS', 60 * 60 * 24 );
-		}
-
 		$this->gateway = Mockery::mock( PayPalGateway::class );
 		$this->gateway->id = 'ppcp-gateway';
 
 		$this->order_endpoint   = Mockery::mock( OrderEndpoint::class );
 		$this->session_handler  = Mockery::mock( SessionHandler::class );
+		$this->order_processor  = Mockery::mock( OrderProcessor::class );
 		$this->return_url_secret = Mockery::mock( ReturnUrlSecret::class );
 		$this->logger            = Mockery::mock( LoggerInterface::class )->shouldIgnoreMissing();
+
+		$this->completed_return_session = Mockery::mock( CompletedReturnSession::class );
+		$this->completed_return_session->allows( 'remembered_order_for' )->andReturn( null )->byDefault();
+		$this->completed_return_session->allows( 'remember' )->byDefault();
 
 		$this->sut = new ReturnUrlEndpoint(
 			$this->gateway,
 			$this->order_endpoint,
 			$this->session_handler,
 			$this->logger,
+			$this->order_processor,
+			$this->completed_return_session,
 			$this->return_url_secret
 		);
 
@@ -127,6 +151,7 @@ class ReturnUrlEndpointTest extends TestCase {
 		$wc_order = Mockery::mock( WC_Order::class );
 		$wc_order->shouldReceive( 'get_payment_method' )->andReturn( $payment_method );
 		$wc_order->shouldReceive( 'get_customer_id' )->andReturn( $customer_id );
+		$wc_order->allows( 'get_total' )->andReturn( '20.00' );
 
 		return $wc_order;
 	}
@@ -261,6 +286,100 @@ class ReturnUrlEndpointTest extends TestCase {
 		} catch ( ReturnUrlRedirected $redirected ) {
 			// Then
 			$this->assertSame( 'https://www.paypal.com/success', $redirected->url );
+		}
+	}
+
+	/**
+	 * GIVEN an authorized return for a PayPal order that is still CREATED after a 3D Secure challenge
+	 * AND the WC order is still for the amount the PayPal order was created with
+	 * WHEN handle_request() processes the return
+	 * THEN the amount is verified before the PayPal order is captured
+	 * AND process_payment() is called for the WC order
+	 */
+	public function test_verifies_amount_before_3ds_capture(): void {
+		// Arrange
+		$_GET['token']             = 'TOKEN-3DS';
+		$_GET['ppcp_return_nonce'] = 'NONCE-VALID';
+
+		$order          = $this->make_order( 'TOKEN-3DS', OrderStatus::CREATED, '77' );
+		$captured_order = $this->make_order( 'TOKEN-3DS', OrderStatus::COMPLETED, '77' );
+		$this->order_endpoint->shouldReceive( 'order' )->with( 'TOKEN-3DS' )->andReturn( $order );
+
+		$wc_order = $this->make_wc_order( 0 );
+		expect( 'wc_get_order' )->with( 77 )->andReturn( $wc_order );
+
+		$this->return_url_secret->shouldReceive( 'verify' )->with( 'TOKEN-3DS', 'NONCE-VALID' )->andReturn( true );
+		$this->return_url_secret->shouldReceive( 'consume' )->with( 'TOKEN-3DS' );
+
+		$this->order_processor->shouldReceive( 'verify_paid_amount' )
+			->once()
+			->with( $wc_order, $order )
+			->globally()
+			->ordered();
+		$this->order_endpoint->shouldReceive( 'capture' )
+			->once()
+			->with( $order )
+			->andReturn( $captured_order )
+			->globally()
+			->ordered();
+
+		$this->session_handler->shouldReceive( 'replace_order' )->with( $captured_order );
+
+		$this->gateway->shouldReceive( 'process_payment' )
+			->once()
+			->with( 77 )
+			->andReturn( array( 'result' => 'success', 'redirect' => self::SUCCESS_URL ) );
+
+		// When
+		try {
+			$this->sut->handle_request();
+			$this->fail( 'Expected handle_request() to redirect.' );
+		} catch ( ReturnUrlRedirected $redirected ) {
+			// Then
+			$this->assertSame( self::SUCCESS_URL, $redirected->url );
+		}
+	}
+
+	/**
+	 * GIVEN an authorized return for a PayPal order that is still CREATED after a 3D Secure challenge
+	 * AND the WC order changed during the challenge, so it is no longer for the amount of the PayPal order
+	 * WHEN handle_request() processes the return
+	 * THEN capture(), replace_order() and process_payment() are never called
+	 * AND the request is redirected to the checkout
+	 */
+	public function test_refuses_3ds_capture_when_wc_order_amount_changed(): void {
+		// Arrange
+		$_GET['token']             = 'TOKEN-3DS';
+		$_GET['ppcp_return_nonce'] = 'NONCE-VALID';
+
+		$order = $this->make_order( 'TOKEN-3DS', OrderStatus::CREATED, '77' );
+		$this->order_endpoint->shouldReceive( 'order' )->with( 'TOKEN-3DS' )->andReturn( $order );
+		$this->order_endpoint->shouldReceive( 'capture' )->never();
+
+		$wc_order = $this->make_wc_order( 0 );
+		expect( 'wc_get_order' )->with( 77 )->andReturn( $wc_order );
+
+		$this->return_url_secret->shouldReceive( 'verify' )->with( 'TOKEN-3DS', 'NONCE-VALID' )->andReturn( true );
+		$this->return_url_secret->shouldReceive( 'consume' )->never();
+
+		$this->order_processor->shouldReceive( 'verify_paid_amount' )
+			->once()
+			->with( $wc_order, $order )
+			->andThrow( new ApiRuntimeException( 'The paid amount does not match the order total.' ) );
+
+		$this->session_handler->shouldReceive( 'replace_order' )->never();
+
+		expect( 'wc_add_notice' )->once();
+
+		$this->gateway->shouldReceive( 'process_payment' )->never();
+
+		// When
+		try {
+			$this->sut->handle_request();
+			$this->fail( 'Expected handle_request() to redirect.' );
+		} catch ( ReturnUrlRedirected $redirected ) {
+			// Then
+			$this->assertSame( self::CHECKOUT_URL, $redirected->url );
 		}
 	}
 
@@ -419,6 +538,76 @@ class ReturnUrlEndpointTest extends TestCase {
 		} catch ( ReturnUrlRedirected $redirected ) {
 			// Then
 			$this->assertSame( 'https://www.paypal.com/ok', $redirected->url );
+		}
+	}
+
+	/**
+	 * GIVEN a successful return remembered by the WC session of the requester
+	 * WHEN the same token arrives again in that session
+	 * THEN the requester is redirected to the order-received URL of the WC order
+	 * AND PayPal is not asked for the order
+	 * AND no payment is processed and no notice is added
+	 */
+	public function test_repeated_return_in_same_session_redirects_to_order_received_page(): void {
+		$_GET['token'] = 'TOKEN-REPEAT';
+
+		$wc_order = $this->make_wc_order( 0 );
+		$this->completed_return_session->allows( 'remembered_order_for' )
+			->with( 'TOKEN-REPEAT' )
+			->andReturn( $wc_order );
+
+		$gateway     = ( new \ReflectionClass( ReturnUrlEndpointTestGateway::class ) )->newInstanceWithoutConstructor();
+		$gateway->id = 'ppcp-gateway';
+		$sut         = new ReturnUrlEndpoint(
+			$gateway,
+			$this->order_endpoint,
+			$this->session_handler,
+			$this->logger,
+			$this->order_processor,
+			$this->completed_return_session,
+			$this->return_url_secret
+		);
+
+		$this->order_endpoint->shouldNotReceive( 'order' );
+		$this->order_endpoint->shouldNotReceive( 'capture' );
+		expect( 'wc_add_notice' )->never();
+
+		try {
+			$sut->handle_request();
+			$this->fail( 'Expected handle_request() to redirect.' );
+		} catch ( ReturnUrlRedirected $redirected ) {
+			$this->assertSame( ReturnUrlEndpointTestGateway::ORDER_RECEIVED_URL, $redirected->url );
+		}
+	}
+
+	/**
+	 * GIVEN an authorized return whose payment processing fails
+	 * WHEN handle_request() finishes the return
+	 * THEN the return is not remembered
+	 * AND the return secret is not consumed
+	 */
+	public function test_does_not_remember_return_when_payment_fails(): void {
+		$_GET['token']             = 'TOKEN-FAILED';
+		$_GET['ppcp_return_nonce'] = 'NONCE-VALID';
+
+		$order = $this->make_order( 'TOKEN-FAILED', OrderStatus::APPROVED, '78' );
+		$this->order_endpoint->allows( 'order' )->with( 'TOKEN-FAILED' )->andReturn( $order );
+		when( 'wc_get_order' )->justReturn( $this->make_wc_order( 0 ) );
+		when( 'wc_add_notice' )->justReturn();
+
+		$this->return_url_secret->allows( 'verify' )->with( 'TOKEN-FAILED', 'NONCE-VALID' )->andReturn( true );
+		$this->return_url_secret->shouldNotReceive( 'consume' );
+		$this->session_handler->allows( 'replace_order' );
+
+		$this->gateway->allows( 'process_payment' )->with( 78 )->andReturn( array( 'result' => 'failure' ) );
+
+		$this->completed_return_session->shouldNotReceive( 'remember' );
+
+		try {
+			$this->sut->handle_request();
+			$this->fail( 'Expected handle_request() to redirect.' );
+		} catch ( ReturnUrlRedirected $redirected ) {
+			$this->assertSame( self::CHECKOUT_URL, $redirected->url );
 		}
 	}
 
@@ -640,6 +829,236 @@ class ReturnUrlEndpointTest extends TestCase {
 	}
 
 	/**
+	 * GIVEN an authorized return for a PayPal order that the payer has not approved
+	 * AND the session of the visitor holds a different PayPal order
+	 * WHEN handle_request() processes the return
+	 * THEN no gateway processes a payment and nothing is captured
+	 * AND the session order is not replaced and the return secret is not consumed
+	 * AND the visitor is sent back to the checkout with a notice
+	 */
+	public function test_refuses_unapproved_return_when_session_holds_another_paypal_order(): void {
+		$_GET['token']             = 'TOKEN-UNAPPROVED';
+		$_GET['ppcp_return_nonce'] = 'NONCE-VALID';
+
+		$order = $this->make_order( 'TOKEN-UNAPPROVED', OrderStatus::PAYER_ACTION_REQUIRED, '79' );
+		$this->order_endpoint->shouldReceive( 'order' )->with( 'TOKEN-UNAPPROVED' )->andReturn( $order );
+		$this->order_endpoint->shouldReceive( 'capture' )->never();
+
+		when( 'wc_get_order' )->justReturn( $this->make_wc_order( 0 ) );
+
+		$this->return_url_secret->shouldReceive( 'verify' )->with( 'TOKEN-UNAPPROVED', 'NONCE-VALID' )->andReturn( true );
+		$this->return_url_secret->shouldReceive( 'consume' )->never();
+
+		$this->session_handler->shouldReceive( 'order' )
+			->andReturn( $this->make_order( 'ORDER-OF-THE-VISITOR', OrderStatus::APPROVED, 'pcp_customer_visitor' ) );
+		$this->session_handler->shouldReceive( 'replace_order' )->never();
+		$this->session_handler->shouldReceive( 'destroy_session_data' )->never();
+
+		$this->gateway->shouldReceive( 'process_payment' )->never();
+
+		expect( 'wc_add_notice' )->once()->with( Mockery::type( 'string' ), 'error' );
+
+		try {
+			$this->sut->handle_request();
+			$this->fail( 'Expected handle_request() to redirect.' );
+		} catch ( ReturnUrlRedirected $redirected ) {
+			$this->assertSame( self::CHECKOUT_URL, $redirected->url );
+		}
+	}
+
+	/**
+	 * GIVEN an authorized return for a PayPal order that the payer has not approved
+	 * AND the session holds no other PayPal order (none, or the one the return names)
+	 * WHEN handle_request() processes the return
+	 * THEN the gateway of the WC order still processes the payment
+	 * AND the visitor is redirected to the gateway's URL
+	 *
+	 * @dataProvider harmless_session_provider
+	 *
+	 * @param string|null $session_order_id ID of the PayPal order in the session, if any.
+	 */
+	public function test_processes_unapproved_return_when_session_holds_no_other_paypal_order(
+		?string $session_order_id
+	): void {
+		$_GET['token']             = 'TOKEN-UNAPPROVED';
+		$_GET['ppcp_return_nonce'] = 'NONCE-VALID';
+
+		$order = $this->make_order( 'TOKEN-UNAPPROVED', OrderStatus::PAYER_ACTION_REQUIRED, '79' );
+		$this->order_endpoint->shouldReceive( 'order' )->with( 'TOKEN-UNAPPROVED' )->andReturn( $order );
+
+		when( 'wc_get_order' )->justReturn( $this->make_wc_order( 0 ) );
+
+		$this->return_url_secret->shouldReceive( 'verify' )->with( 'TOKEN-UNAPPROVED', 'NONCE-VALID' )->andReturn( true );
+		$this->return_url_secret->shouldReceive( 'consume' )->with( 'TOKEN-UNAPPROVED' );
+
+		$session_order = $session_order_id
+			? $this->make_order( $session_order_id, OrderStatus::PAYER_ACTION_REQUIRED, '79' )
+			: null;
+		$this->session_handler->shouldReceive( 'order' )->andReturn( $session_order );
+		$this->session_handler->shouldReceive( 'replace_order' )->never();
+
+		$this->gateway->shouldReceive( 'process_payment' )
+			->once()
+			->with( 79 )
+			->andReturn( array( 'result' => 'success', 'redirect' => 'https://www.paypal.com/checkoutnow' ) );
+
+		try {
+			$this->sut->handle_request();
+			$this->fail( 'Expected handle_request() to redirect.' );
+		} catch ( ReturnUrlRedirected $redirected ) {
+			$this->assertSame( 'https://www.paypal.com/checkoutnow', $redirected->url );
+		}
+	}
+
+	public function harmless_session_provider(): array {
+		return array(
+			'the session holds no PayPal order'         => array( null ),
+			'the session holds the PayPal order named by the return' => array( 'TOKEN-UNAPPROVED' ),
+		);
+	}
+
+	/**
+	 * GIVEN an authorized return for a WC order with no total to pay
+	 * AND the session holds a vaulted PayPal account object staged for a free trial
+	 * WHEN handle_request() processes the return, whatever the status of the PayPal order
+	 * THEN no gateway processes a payment
+	 * AND the session order is not replaced and the return secret is not consumed
+	 * AND the visitor is sent back to the checkout with a notice
+	 *
+	 * @dataProvider paypal_order_status_provider
+	 */
+	public function test_refuses_return_for_free_trial_order_when_session_holds_staged_paypal_account(
+		string $paypal_status
+	): void {
+		$this->arrange_authorized_return( $paypal_status, $this->make_wc_order_with_total( '0.00' ) );
+		$this->stub_wc_session_values( array( 'ppcp_guest_payment_for_free_trial' => new \stdClass() ) );
+
+		$this->assert_return_is_refused();
+	}
+
+	public function paypal_order_status_provider(): array {
+		return array(
+			'the PayPal order is approved'                    => array( OrderStatus::APPROVED ),
+			'the PayPal order still needs the payer to act'   => array( OrderStatus::PAYER_ACTION_REQUIRED ),
+		);
+	}
+
+	/**
+	 * GIVEN an authorized return for a WC order with no total to pay
+	 * AND the session holds a saved card token staged for a free trial
+	 * WHEN handle_request() processes the return
+	 * THEN no gateway processes a payment
+	 * AND the session order is not replaced and the return secret is not consumed
+	 * AND the visitor is sent back to the checkout with a notice
+	 */
+	public function test_refuses_return_for_free_trial_order_when_session_holds_staged_card_token(): void {
+		$this->arrange_authorized_return( OrderStatus::APPROVED, $this->make_wc_order_with_total( '0.00' ) );
+		$this->stub_wc_session_values( array( 'ppcp_card_payment_token_for_free_trial' => 'tok_123' ) );
+
+		$this->assert_return_is_refused();
+	}
+
+	/**
+	 * GIVEN an authorized return for a WC order with a total to pay
+	 * AND the session holds payment methods staged for a free trial
+	 * WHEN handle_request() processes the return
+	 * THEN the gateway of the WC order processes the payment
+	 * AND the visitor is redirected to the gateway's URL
+	 */
+	public function test_processes_return_for_order_with_total_even_when_session_holds_free_trial_markers(): void {
+		$this->arrange_authorized_return( OrderStatus::APPROVED, $this->make_wc_order_with_total( '20.00' ) );
+		$this->stub_wc_session_values(
+			array(
+				'ppcp_guest_payment_for_free_trial'      => new \stdClass(),
+				'ppcp_card_payment_token_for_free_trial' => 'tok_123',
+			)
+		);
+
+		$this->assert_return_is_processed();
+	}
+
+	/**
+	 * GIVEN an authorized return for a WC order with no total to pay
+	 * AND the session holds no payment method staged for a free trial
+	 * WHEN handle_request() processes the return
+	 * THEN the gateway of the WC order processes the payment
+	 * AND the visitor is redirected to the gateway's URL
+	 */
+	public function test_processes_return_for_free_trial_order_when_session_holds_no_staged_payment_method(): void {
+		$this->arrange_authorized_return( OrderStatus::APPROVED, $this->make_wc_order_with_total( '0.00' ) );
+		$this->stub_wc_session_values( array() );
+
+		$this->assert_return_is_processed();
+	}
+
+	private function make_wc_order_with_total( string $total ): WC_Order {
+		$wc_order = Mockery::mock( WC_Order::class );
+		$wc_order->allows( 'get_payment_method' )->andReturn( 'ppcp-gateway' );
+		$wc_order->allows( 'get_customer_id' )->andReturn( 0 );
+		$wc_order->allows( 'get_id' )->andReturn( 79 );
+		$wc_order->allows( 'get_total' )->andReturn( $total );
+
+		return $wc_order;
+	}
+
+	private function arrange_authorized_return( string $paypal_status, WC_Order $wc_order ): void {
+		$_GET['token']             = 'TOKEN-FREE-TRIAL';
+		$_GET['ppcp_return_nonce'] = 'NONCE-VALID';
+
+		$order = $this->make_order( 'TOKEN-FREE-TRIAL', $paypal_status, '79' );
+		$this->order_endpoint->allows( 'order' )->with( 'TOKEN-FREE-TRIAL' )->andReturn( $order );
+
+		when( 'wc_get_order' )->justReturn( $wc_order );
+
+		$this->return_url_secret->allows( 'verify' )->with( 'TOKEN-FREE-TRIAL', 'NONCE-VALID' )->andReturn( true );
+		$this->session_handler->allows( 'order' )->andReturn( null );
+	}
+
+	/**
+	 * @param array<string, mixed> $values Values that WC()->session->get() gives, by session key.
+	 */
+	private function stub_wc_session_values( array $values ): void {
+		$wc_session = Mockery::mock( 'WC_Session' );
+		$wc_session->allows( 'get' )->andReturnUsing(
+			static function ( string $key ) use ( $values ) {
+				return $values[ $key ] ?? null;
+			}
+		);
+
+		when( 'WC' )->justReturn( (object) array( 'session' => $wc_session ) );
+	}
+
+	private function assert_return_is_refused(): void {
+		$this->session_handler->shouldReceive( 'replace_order' )->never();
+		$this->return_url_secret->shouldReceive( 'consume' )->never();
+		$this->gateway->shouldReceive( 'process_payment' )->never();
+		expect( 'wc_add_notice' )->once()->with( Mockery::type( 'string' ), 'error' );
+
+		try {
+			$this->sut->handle_request();
+			$this->fail( 'Expected handle_request() to redirect.' );
+		} catch ( ReturnUrlRedirected $redirected ) {
+			$this->assertSame( self::CHECKOUT_URL, $redirected->url );
+		}
+	}
+
+	private function assert_return_is_processed(): void {
+		$this->session_handler->allows( 'replace_order' );
+		$this->return_url_secret->allows( 'consume' );
+		$this->gateway->shouldReceive( 'process_payment' )
+			->once()
+			->with( 79 )
+			->andReturn( array( 'result' => 'success', 'redirect' => 'https://www.paypal.com/free-trial' ) );
+
+		try {
+			$this->sut->handle_request();
+			$this->fail( 'Expected handle_request() to redirect.' );
+		} catch ( ReturnUrlRedirected $redirected ) {
+			$this->assertSame( 'https://www.paypal.com/free-trial', $redirected->url );
+		}
+	}
+
+	/**
 	 * GIVEN the custom_id carries the customer-id prefix and its suffix matches the
 	 *       WC session customer id, and no ppcp_return_nonce is present
 	 * WHEN handle_request() processes the return
@@ -704,6 +1123,7 @@ class ReturnUrlEndpointTest extends TestCase {
 		$wc_order = Mockery::mock( WC_Order::class );
 		$wc_order->shouldReceive( 'get_payment_method' )->andReturn( 'ppcp-gateway' );
 		$wc_order->shouldReceive( 'get_customer_id' )->once()->andReturn( 42 );
+		$wc_order->allows( 'get_total' )->andReturn( '20.00' );
 		expect( 'wc_get_order' )->with( 131 )->andReturn( $wc_order );
 
 		$this->return_url_secret->shouldReceive( 'verify' )->with( 'TOKEN-OWNER', '' )->andReturn( false );
@@ -1063,6 +1483,26 @@ class ReturnUrlEndpointTest extends TestCase {
 
 	/**
 	 * GIVEN the buyer returns from 3DS with a valid resume nonce
+	 * AND the order's payment method was changed from the card gateway to another gateway of this plugin
+	 * WHEN the return URL endpoint handles the request
+	 * THEN no gateway processes a payment
+	 * AND the buyer is sent back to the checkout
+	 */
+	public function test_resume_processes_no_payment_when_order_left_the_card_gateway(): void {
+		$this->arrange_resume_fixture();
+		$this->payment_method = 'ppcp-gateway';
+
+		$card_gateway = Mockery::mock( WC_Payment_Gateway::class );
+		$card_gateway->shouldNotReceive( 'process_payment' );
+		$this->available_gateways[ self::CARD_METHOD ]  = $card_gateway;
+		$this->registered_gateways[ self::CARD_METHOD ] = $card_gateway;
+		$this->paypal_gateway->shouldNotReceive( 'process_payment' );
+
+		$this->assertSame( self::CHECKOUT_URL, $this->resume_redirect_target() );
+	}
+
+	/**
+	 * GIVEN the buyer returns from 3DS with a valid resume nonce
 	 * AND the order's payment method is not a gateway of this plugin, or is a
 	 *     disabled gateway of this plugin
 	 * WHEN the return URL endpoint handles the request
@@ -1168,7 +1608,9 @@ class ReturnUrlEndpointTest extends TestCase {
 			$gateway,
 			Mockery::mock( OrderEndpoint::class ),
 			Mockery::mock( SessionHandler::class ),
-			Mockery::mock( LoggerInterface::class )->shouldIgnoreMissing()
+			Mockery::mock( LoggerInterface::class )->shouldIgnoreMissing(),
+			Mockery::mock( OrderProcessor::class ),
+			$this->completed_return_session
 		);
 	}
 

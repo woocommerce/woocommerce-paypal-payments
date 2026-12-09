@@ -1240,6 +1240,25 @@ class SdkV6Manager {
 	}
 
 	/**
+	 * PayPal locates the buyer by IP and rejects a Venmo session outside the US,
+	 * so sandbox testers elsewhere simulate the billing country instead.
+	 */
+	private function test_buyer_country(): string {
+		// constant(): the WordPress stubs declare WP_DEBUG as false.
+		if ( ! $this->environment->is_sandbox() || ! defined( 'WP_DEBUG' ) || ! constant( 'WP_DEBUG' ) ) {
+			return '';
+		}
+
+		if ( ! WC()->customer instanceof \WC_Customer ) {
+			return '';
+		}
+
+		$billing_country = WC()->customer->get_billing_country();
+
+		return strlen( $billing_country ) === 2 ? $billing_country : '';
+	}
+
+	/**
 	 * The configuration data for the SDK v6 bootstrap script.
 	 *
 	 * Also consumed by the block payment method (V6PaymentMethod), which
@@ -1259,8 +1278,6 @@ class SdkV6Manager {
 		$page_context = $this->get_page_context();
 
 		$shipping_contexts = $this->shipping_contexts( $page_context );
-
-		$store_api_base = rtrim( rest_url( 'wc/store/v1/cart' ), '/' );
 
 		$button_styles    = array();
 		$pay_later_button = array();
@@ -1297,6 +1314,7 @@ class SdkV6Manager {
 			'currency'            => get_woocommerce_currency(),
 			'amount'              => $this->transaction_amount(),
 			'buyer_country'       => $buyer_country,
+			'test_buyer_country'  => $this->test_buyer_country(),
 			'merchant_country'    => $this->iso_merchant_country(),
 			'locale'              => SdkLocale::from_wp_locale( get_locale() ),
 			'bn_code'             => $this->partner_attribution->get_bn_code(),
@@ -1322,7 +1340,6 @@ class SdkV6Manager {
 			'ajax'                => array(
 				'client_token'                   => array(
 					'endpoint' => \WC_AJAX::get_endpoint( ClientTokenEndpoint::ENDPOINT ),
-					'nonce'    => wp_create_nonce( ClientTokenEndpoint::nonce() ),
 				),
 				'change_cart'                    => array(
 					'endpoint' => \WC_AJAX::get_endpoint( ChangeCartEndpoint::ENDPOINT ),
@@ -1372,9 +1389,9 @@ class SdkV6Manager {
 					'nonce'    => wp_create_nonce( FrontendLogEndpoint::nonce() ),
 				),
 				'wc_store_api'                   => array(
-					'cart'                 => $store_api_base,
-					'select_shipping_rate' => $store_api_base . '/select-shipping-rate',
-					'update_customer'      => $store_api_base . '/update-customer',
+					'cart'                 => $this->frontend_rest_url( 'wc/store/v1/cart' ),
+					'select_shipping_rate' => $this->frontend_rest_url( 'wc/store/v1/cart/select-shipping-rate' ),
+					'update_customer'      => $this->frontend_rest_url( 'wc/store/v1/cart/update-customer' ),
 					'nonce'                => wp_create_nonce( 'wc_store_api' ),
 				),
 			),
@@ -1571,27 +1588,20 @@ class SdkV6Manager {
 	}
 
 	/**
-	 * Whether the buyer is returning from an approved PayPal order and should
-	 * see the order review instead of the express buttons.
+	 * Whether the buyer is in a PayPal continuation: an approved order, or a vaulted free-trial account.
 	 */
 	public function is_continuation(): bool {
 		return $this->context->is_paypal_continuation();
 	}
 
 	/**
-	 * The continuation payload, or null when there is no approved order.
+	 * The continuation payload, or null when there is nothing to continue.
 	 *
-	 * The cancel link is load-bearing: while an approved order sits in the
-	 * session the express buttons are suppressed everywhere, so it is the
-	 * buyer's only way out.
+	 * The cancel link is load-bearing: during a continuation the express
+	 * buttons are suppressed everywhere, so it is the buyer's only way out.
 	 */
 	private function continuation_data(): ?array {
 		if ( ! $this->is_continuation() ) {
-			return null;
-		}
-
-		$order = $this->session_handler->order();
-		if ( ! $order ) {
 			return null;
 		}
 
@@ -1599,6 +1609,26 @@ class SdkV6Manager {
 			array( CancelController::NONCE => wp_create_nonce( CancelController::NONCE ) ),
 			wc_get_checkout_url()
 		);
+
+		// No order exists yet, so there is nothing to prefill; the gateway
+		// places the $0 order from the vaulted account.
+		if ( $this->context->is_free_trial_continuation() ) {
+			return array(
+				'free_trial'     => true,
+				'funding_source' => $this->session_handler->funding_source(),
+				'cancel'         => array(
+					'html' => $this->cancel_view->render_session_cancellation(
+						$cancel_url,
+						$this->session_handler->funding_source()
+					),
+				),
+			);
+		}
+
+		$order = $this->session_handler->order();
+		if ( ! $order ) {
+			return null;
+		}
 
 		return array(
 			'order_id'       => $order->id(),
@@ -1751,6 +1781,28 @@ class SdkV6Manager {
 		}
 
 		return '';
+	}
+
+	/**
+	 * Browser requests do not carry the page's request context (such as the
+	 * language), so integrations can add it through the filter below.
+	 */
+	private function frontend_rest_url( string $route ): string {
+		$url = rest_url( $route );
+
+		/**
+		 * Filters a REST URL that the browser calls from a front-end page.
+		 *
+		 * @param string $url   The full REST URL.
+		 * @param string $route The REST route, for example 'wc/store/v1/cart'.
+		 */
+		$filtered_url = apply_filters( 'woocommerce_paypal_payments_frontend_rest_url', $url, $route );
+
+		if ( ! is_string( $filtered_url ) || '' === $filtered_url ) {
+			return $url;
+		}
+
+		return $filtered_url;
 	}
 
 	/**

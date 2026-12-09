@@ -1,3 +1,5 @@
+import '@ppcp-test/helpers/silenceConsole';
+
 const mockHostedFieldTextStyles = jest.fn( () => ( {
 	color: 'rgb(0, 0, 0)',
 } ) );
@@ -91,6 +93,24 @@ function buildCheckoutDom( selectedGateway = 'ppcp-credit-card-gateway' ) {
 			<button id="place_order" type="button">Place order</button>
 		</form>
 	`;
+}
+
+/**
+ * Simulates WC's checkout refresh on a page where #place_order sits outside
+ * #payment: the card inputs are new nodes, the button is the same node.
+ */
+function replaceCardInputsKeepingPlaceOrder() {
+	document
+		.querySelectorAll( '.input-wrapper' )
+		.forEach( ( wrapper ) => wrapper.remove() );
+	document.querySelector( '#place_order' ).insertAdjacentHTML(
+		'beforebegin',
+		`
+			<div class="input-wrapper"><input id="ppcp-credit-card-gateway-card-number" /></div>
+			<div class="input-wrapper"><input id="ppcp-credit-card-gateway-card-expiry" /></div>
+			<div class="input-wrapper"><input id="ppcp-credit-card-gateway-card-cvc" /></div>
+		`
+	);
 }
 
 const labels = {
@@ -484,6 +504,67 @@ describe( 'initCardFields', () => {
 		expect( nativeSubmits ).toBe( 1 );
 	} );
 
+	test( 'mounts the fields into the new inputs when updated_checkout replaces them but keeps #place_order', async () => {
+		buildCheckoutDom( 'ppcp-credit-card-gateway' );
+		const firstSession = makeCardSession( { id: 'first' } );
+		const secondSession = makeCardSession( { id: 'second' } );
+		mockLoadSdkV6
+			.mockResolvedValueOnce( {
+				createCardFieldsOneTimePaymentSession: () => firstSession,
+			} )
+			.mockResolvedValueOnce( {
+				createCardFieldsOneTimePaymentSession: () => secondSession,
+			} );
+
+		await initCardFields( baseConfig() );
+		await flushPromises();
+
+		replaceCardInputsKeepingPlaceOrder();
+		triggerBodyEvent( 'updated_checkout' );
+		await flushPromises();
+
+		const newNumberInput = document.querySelector(
+			'#ppcp-credit-card-gateway-card-number'
+		);
+		expect( secondSession.createCardFieldsComponent ).toHaveBeenCalledTimes(
+			3
+		);
+		expect( newNumberInput.nextSibling.dataset.session ).toBe( 'second' );
+	} );
+
+	test( 'runs the card flow once on the new session when #place_order is clicked after a refresh that kept it', async () => {
+		buildCheckoutDom( 'ppcp-credit-card-gateway' );
+		const firstSession = makeCardSession( { id: 'first' } );
+		const secondSession = makeCardSession( { id: 'second' } );
+		mockLoadSdkV6
+			.mockResolvedValueOnce( {
+				createCardFieldsOneTimePaymentSession: () => firstSession,
+			} )
+			.mockResolvedValueOnce( {
+				createCardFieldsOneTimePaymentSession: () => secondSession,
+			} );
+		mockCreateCardOrder.mockResolvedValue( { orderId: 'CARDORDER1' } );
+		mockApproveCardOrder.mockResolvedValue( undefined );
+
+		await initCardFields( baseConfig() );
+		await flushPromises();
+
+		replaceCardInputsKeepingPlaceOrder();
+		triggerBodyEvent( 'updated_checkout' );
+		await flushPromises();
+
+		const placeOrder = document.querySelector( '#place_order' );
+		let nativeSubmits = 0;
+		placeOrder.addEventListener( 'click', () => nativeSubmits++ );
+		placeOrder.click();
+		await flushPromises();
+
+		expect( mockCreateCardOrder ).toHaveBeenCalledTimes( 1 );
+		expect( secondSession.submit ).toHaveBeenCalledTimes( 1 );
+		expect( firstSession.submit ).not.toHaveBeenCalled();
+		expect( nativeSubmits ).toBe( 1 );
+	} );
+
 	test( 'does not re-bind when updated_checkout fires without actually replacing the DOM', async () => {
 		buildCheckoutDom( 'ppcp-credit-card-gateway' );
 		const cardSession = makeCardSession();
@@ -624,75 +705,35 @@ describe( 'initCardFields', () => {
 		expect( mockHandleError ).not.toHaveBeenCalled();
 	} );
 
-	test( 'submits the card session with the billing address when the checkout form has a postcode', async () => {
-		buildCheckoutDom( 'ppcp-credit-card-gateway' );
-		document.body.insertAdjacentHTML(
-			'beforeend',
-			'<input id="billing_postcode" value="90001" /><input id="billing_country" value="US" />'
-		);
-		const cardSession = makeCardSession( { state: 'succeeded' } );
-		mockLoadSdkV6.mockResolvedValue( {
-			createCardFieldsOneTimePaymentSession: () => cardSession,
-		} );
-		mockCreateCardOrder.mockResolvedValue( { orderId: 'CARDORDER1' } );
-		mockApproveCardOrder.mockResolvedValue( undefined );
+	test.each( [
+		[ 'a country and a postcode', '<input id="billing_postcode" value="90001" /><input id="billing_country" value="US" />' ],
+		[ 'only a country', '<input id="billing_country" value="US" />' ],
+		[ 'only a postcode', '<input id="billing_postcode" value="90001" />' ],
+		[ 'no address fields', '' ],
+	] )(
+		'submits the card session with the order ID only when the checkout form has %s',
+		async ( _label, addressHtml ) => {
+			buildCheckoutDom( 'ppcp-credit-card-gateway' );
+			document.body.insertAdjacentHTML( 'beforeend', addressHtml );
+			const cardSession = makeCardSession( { state: 'succeeded' } );
+			mockLoadSdkV6.mockResolvedValue( {
+				createCardFieldsOneTimePaymentSession: () => cardSession,
+			} );
+			mockCreateCardOrder.mockResolvedValue( { orderId: 'CARDORDER1' } );
+			mockApproveCardOrder.mockResolvedValue( undefined );
 
-		await initCardFields( baseConfig() );
-		await flushPromises();
+			await initCardFields( baseConfig() );
+			await flushPromises();
 
-		document.querySelector( '#place_order' ).click();
-		await flushPromises();
+			document.querySelector( '#place_order' ).click();
+			await flushPromises();
 
-		expect( cardSession.submit ).toHaveBeenCalledWith( 'CARDORDER1', {
-			billingAddress: { postalCode: '90001', countryCode: 'US' },
-		} );
-	} );
-
-	test( 'submits the card session with only the country when the checkout form has no postcode', async () => {
-		buildCheckoutDom( 'ppcp-credit-card-gateway' );
-		document.body.insertAdjacentHTML(
-			'beforeend',
-			'<input id="billing_country" value="US" />'
-		);
-		const cardSession = makeCardSession( { state: 'succeeded' } );
-		mockLoadSdkV6.mockResolvedValue( {
-			createCardFieldsOneTimePaymentSession: () => cardSession,
-		} );
-		mockCreateCardOrder.mockResolvedValue( { orderId: 'CARDORDER1' } );
-		mockApproveCardOrder.mockResolvedValue( undefined );
-
-		await initCardFields( baseConfig() );
-		await flushPromises();
-
-		document.querySelector( '#place_order' ).click();
-		await flushPromises();
-
-		expect( cardSession.submit ).toHaveBeenCalledWith( 'CARDORDER1', {
-			billingAddress: { countryCode: 'US' },
-		} );
-	} );
-
-	test( 'submits the card session with no options when the checkout form has no country', async () => {
-		buildCheckoutDom( 'ppcp-credit-card-gateway' );
-		document.body.insertAdjacentHTML(
-			'beforeend',
-			'<input id="billing_postcode" value="90001" />'
-		);
-		const cardSession = makeCardSession( { state: 'succeeded' } );
-		mockLoadSdkV6.mockResolvedValue( {
-			createCardFieldsOneTimePaymentSession: () => cardSession,
-		} );
-		mockCreateCardOrder.mockResolvedValue( { orderId: 'CARDORDER1' } );
-		mockApproveCardOrder.mockResolvedValue( undefined );
-
-		await initCardFields( baseConfig() );
-		await flushPromises();
-
-		document.querySelector( '#place_order' ).click();
-		await flushPromises();
-
-		expect( cardSession.submit ).toHaveBeenCalledWith( 'CARDORDER1' );
-	} );
+			expect( cardSession.submit ).toHaveBeenCalledTimes( 1 );
+			expect( cardSession.submit.mock.calls[ 0 ] ).toEqual( [
+				'CARDORDER1',
+			] );
+		}
+	);
 
 	test( 'passes save_payment_method true to createCardOrder when the buyer checks the save-card box', async () => {
 		buildCheckoutDom( 'ppcp-credit-card-gateway' );
@@ -857,9 +898,103 @@ describe( 'initCardFields', () => {
 		placeOrder.click();
 		await flushPromises();
 
-		expect( mockHandleError ).toHaveBeenCalled();
+		expect( mockHandleError ).toHaveBeenCalledWith(
+			expect.objectContaining( {
+				message:
+					'This card could not be authorized. Please try a different payment method.',
+			} )
+		);
 		expect( mockApproveCardOrder ).not.toHaveBeenCalled();
 		expect( nativeSubmits ).toBe( 0 );
+	} );
+
+	describe( 'card submit failure log', () => {
+		const loggingConfig = () =>
+			baseConfig( {
+				ajax: {
+					frontend_log: { endpoint: '/log', nonce: 'n-log' },
+				},
+			} );
+
+		let originalFetch;
+
+		beforeEach( () => {
+			originalFetch = global.fetch;
+			global.fetch = jest.fn().mockResolvedValue( {} );
+		} );
+
+		afterEach( () => {
+			global.fetch = originalFetch;
+		} );
+
+		async function submitWithResult( result ) {
+			buildCheckoutDom( 'ppcp-credit-card-gateway' );
+			document.body.insertAdjacentHTML(
+				'beforeend',
+				'<input id="billing_postcode" value="90001" /><input id="billing_country" value="US" />'
+			);
+			const cardSession = makeCardSession();
+			cardSession.submit.mockResolvedValue( result );
+			mockLoadSdkV6.mockResolvedValue( {
+				createCardFieldsOneTimePaymentSession: () => cardSession,
+			} );
+			mockCreateCardOrder.mockResolvedValue( { orderId: 'CARDORDER1' } );
+			mockApproveCardOrder.mockResolvedValue( undefined );
+
+			await initCardFields( loggingConfig() );
+			await flushPromises();
+
+			document.querySelector( '#place_order' ).click();
+			await flushPromises();
+		}
+
+		test.each( [ 'failed', 'declined' ] )(
+			'writes one error entry with the checkout type and order ID when the state is %s',
+			async ( state ) => {
+				await submitWithResult( { state, data: {} } );
+
+				expect( global.fetch ).toHaveBeenCalledTimes( 1 );
+				const body = JSON.parse( global.fetch.mock.calls[ 0 ][ 1 ].body );
+				expect( body.level ).toBe( 'error' );
+				expect( body.message ).toContain( 'classic' );
+				expect( body.message ).toContain( 'CARDORDER1' );
+			}
+		);
+
+		test( 'includes the error code when the result carries one', async () => {
+			await submitWithResult( {
+				state: 'failed',
+				data: { errorCode: 'PAYER_CANNOT_PAY' },
+			} );
+
+			const body = JSON.parse( global.fetch.mock.calls[ 0 ][ 1 ].body );
+			expect( body.message ).toContain( 'PAYER_CANNOT_PAY' );
+		} );
+
+		test( 'contains no address or card data', async () => {
+			await submitWithResult( {
+				state: 'failed',
+				data: {
+					errorCode: 'X',
+					billingAddress: { postalCode: '90001', countryCode: 'US' },
+					cardNumber: '4111111111111111',
+				},
+			} );
+
+			const sent = global.fetch.mock.calls[ 0 ][ 1 ].body;
+			expect( sent ).not.toContain( '90001' );
+			expect( sent ).not.toContain( '4111' );
+			expect( sent ).not.toContain( 'US' );
+		} );
+
+		test.each( [ 'canceled', 'succeeded' ] )(
+			'writes no entry when the state is %s',
+			async ( state ) => {
+				await submitWithResult( { state, data: {} } );
+
+				expect( global.fetch ).not.toHaveBeenCalled();
+			}
+		);
 	} );
 
 	test( 'a canceled 3DS challenge is silent (no error) and does not click place_order again', async () => {

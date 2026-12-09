@@ -1,6 +1,6 @@
 {
   "name": "woocommerce-paypal-payments",
-  "version": "4.2.2",
+  "version": "4.2.3",
   "description": "WooCommerce PayPal Payments",
   "repository": "https://github.com/woocommerce/woocommerce-paypal-payments",
   "license": "GPL-2.0",
@@ -15,10 +15,10 @@
     "composer-update": "composer update && composer update --lock",
     "unit-tests": "vendor/bin/phpunit",
     "ddev:unit-tests:coverage": "ddev xdebug on && ddev exec XDEBUG_MODE=coverage phpunit --coverage-html coverage/ --coverage-clover coverage/report.xml",
-    "integration-tests": "(cp -n .env.integration.example .env.integration || true) && php tests/integration/PHPUnit/setup.php && vendor/bin/phpunit -c tests/integration/phpunit.xml.dist",
+    "integration-tests": "npm run integration-tests:reset-db && PPCP_INTEGRATION_DB_NAME=wp_integration_tests vendor/bin/phpunit -c tests/integration/phpunit.xml.dist",
+    "integration-tests:reset-db": "(cp -n .env.integration.example .env.integration || true) && export PPCP_INTEGRATION_DB_NAME=wp_integration_tests && bash tests/integration/bin/create-database.sh && php tests/integration/PHPUnit/setup.php",
     "test": "npm run unit-tests && npm run integration-tests",
     "tdd": "sh -c 'vendor/bin/phpunit --stop-on-failure -v ${1:+--filter $@}' --",
-    "tdd:integration": "sh -c 'vendor/bin/phpunit -c tests/integration/phpunit.xml.dist --stop-on-failure -v ${1:+--filter $@}' --",
     "lint": "npm run phpcs && npm run phpstan",
     "phpcs": "vendor/bin/phpcs --parallel=8 -s --runtime-set ignore_warnings_on_exit 1",
     "phpstan": "vendor/bin/phpstan analyze --memory-limit=2G",
@@ -127,7 +127,7 @@
     "@wordpress/data": "^10.37.0",
     "@wordpress/data-controls": "^4.37.0",
     "@wordpress/element": "^6.1.0",
-    "@wordpress/env": "^10.30.0",
+    "@wordpress/env": "^12.0.0",
     "@wordpress/i18n": "^6.10.0",
     "@wordpress/icons": "^11.4.0",
     "@wordpress/jest-preset-default": "^12.37.0",
@@ -145,6 +145,9 @@
       "adm-zip": "^0.6.0",
       "markdownlint-cli": "^0.49.1",
       "serialize-javascript": "^7.0.7"
+    },
+    "@wp-playground/storage": {
+      "isomorphic-git": "~1.38.6"
     }
   }
 }

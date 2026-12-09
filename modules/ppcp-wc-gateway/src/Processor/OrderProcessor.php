@@ -26,6 +26,7 @@ use WooCommerce\PayPalCommerce\ApiClient\Factory\PayerFactory;
 use WooCommerce\PayPalCommerce\ApiClient\Factory\PurchaseUnitFactory;
 use WooCommerce\PayPalCommerce\ApiClient\Factory\ShippingPreferenceFactory;
 use WooCommerce\PayPalCommerce\ApiClient\Helper\OrderHelper;
+use WooCommerce\PayPalCommerce\ApiClient\Helper\PayPalOrderLock;
 use WooCommerce\PayPalCommerce\Button\Helper\ThreeDSecure;
 use WooCommerce\PayPalCommerce\WcGateway\Helper\Environment;
 use WooCommerce\PayPalCommerce\Session\SessionHandler;
@@ -63,6 +64,7 @@ class OrderProcessor {
 	 */
 	private array $restore_order_data = array();
 	private ExperienceContextBuilder $experience_context_builder;
+	private PayPalOrderLock $paypal_order_lock;
 
 	public function __construct(
 		SessionHandler $session_handler,
@@ -78,7 +80,8 @@ class OrderProcessor {
 		PurchaseUnitFactory $purchase_unit_factory,
 		PayerFactory $payer_factory,
 		ShippingPreferenceFactory $shipping_preference_factory,
-		ExperienceContextBuilder $experience_context_builder
+		ExperienceContextBuilder $experience_context_builder,
+		PayPalOrderLock $paypal_order_lock
 	) {
 
 		$this->session_handler               = $session_handler;
@@ -95,6 +98,7 @@ class OrderProcessor {
 		$this->payer_factory                 = $payer_factory;
 		$this->shipping_preference_factory   = $shipping_preference_factory;
 		$this->experience_context_builder    = $experience_context_builder;
+		$this->paypal_order_lock             = $paypal_order_lock;
 	}
 
 	/**
@@ -103,6 +107,7 @@ class OrderProcessor {
 	 * @param WC_Order $wc_order The WooCommerce order.
 	 *
 	 * @throws PayPalOrderMissingException If no PayPal order.
+	 * @throws RuntimeException If another request is processing the PayPal order.
 	 * @throws Exception If processing fails.
 	 */
 	public function process( WC_Order $wc_order ): void {
@@ -113,6 +118,8 @@ class OrderProcessor {
 		if ( ! $this->acquire_processing_lock( $wc_order ) ) {
 			return;
 		}
+
+		$locked_paypal_order_id = '';
 
 		try {
 			$order = $this->session_handler->order();
@@ -147,6 +154,13 @@ class OrderProcessor {
 					);
 				}
 			}
+
+			if ( ! $this->paypal_order_lock->acquire( $order->id() ) ) {
+				throw new RuntimeException(
+					__( 'This payment is already being processed. Check your orders before you try again.', 'woocommerce-paypal-payments' )
+				);
+			}
+			$locked_paypal_order_id = $order->id();
 
 			// Do not continue if PayPal order status is completed.
 			$order = $this->order_endpoint->order( $order->id() );
@@ -196,6 +210,9 @@ class OrderProcessor {
 
 			do_action( 'woocommerce_paypal_payments_after_order_processor', $wc_order, $order );
 		} finally {
+			if ( $locked_paypal_order_id ) {
+				$this->paypal_order_lock->release( $locked_paypal_order_id );
+			}
 			$this->release_processing_lock( $wc_order );
 		}
 	}
@@ -206,9 +223,12 @@ class OrderProcessor {
 	 * @param WC_Order $wc_order The WooCommerce order.
 	 * @param Order    $order The PayPal order.
 	 *
+	 * @throws RuntimeException If the PayPal order is not for the amount of the WooCommerce order.
 	 * @throws Exception If processing fails.
 	 */
 	public function process_captured_and_authorized( WC_Order $wc_order, Order $order ): void {
+		$this->verify_paid_amount( $wc_order, $order );
+
 		$this->add_paypal_meta( $wc_order, $order, $this->environment );
 
 		if ( $order->intent() === 'AUTHORIZE' ) {
@@ -260,7 +280,10 @@ class OrderProcessor {
 			$shipping_preference,
 			$this->payer_factory->from_wc_order( $wc_order ),
 			$wc_order->get_payment_method(),
-			array( 'funding_source' => $funding_source ),
+			array(
+				'funding_source' => $funding_source,
+				'order_id'       => $wc_order->get_id(),
+			),
 			new PaymentSource(
 				$funding_source,
 				(object) array(
@@ -337,6 +360,35 @@ class OrderProcessor {
 		}
 
 		return $order;
+	}
+
+	/**
+	 * Makes sure the PayPal order is for the amount of the WooCommerce order.
+	 *
+	 * The expected amount is rebuilt with the same factory that built the PayPal order,
+	 * so an unchanged order always matches.
+	 *
+	 * @throws RuntimeException When the amounts differ.
+	 */
+	public function verify_paid_amount( WC_Order $wc_order, Order $order ): void {
+		$expected_order = $this->order_factory->from_wc_order( $wc_order, $order );
+		if ( $this->order_amount_unchanged( $order, $expected_order ) ) {
+			return;
+		}
+
+		$this->logger->warning(
+			sprintf(
+				'PayPal order %1$s is for %2$s, but WC order #%3$d is for %4$s; refusing to complete the payment.',
+				$order->id(),
+				$this->purchase_unit_amount( $order ),
+				$wc_order->get_id(),
+				$this->purchase_unit_amount( $expected_order )
+			)
+		);
+
+		throw new RuntimeException(
+			__( 'The paid amount does not match the order total.', 'woocommerce-paypal-payments' )
+		);
 	}
 
 	/**

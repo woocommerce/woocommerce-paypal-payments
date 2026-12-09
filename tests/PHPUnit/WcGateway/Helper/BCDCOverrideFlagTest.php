@@ -33,8 +33,6 @@ class BCDCOverrideFlagTest extends TestCase {
 		$this->api_failure_registry = Mockery::mock( FailureRegistry::class );
 		$this->result_cache         = Mockery::mock( ProductStatusResultCache::class );
 		$this->dcc_applies          = Mockery::mock( DccApplies::class );
-
-		defined( 'MONTH_IN_SECONDS' ) || define( 'MONTH_IN_SECONDS', 30 * 24 * 60 * 60 );
 	}
 
 	private function create_testee( bool $is_connected = true ): DCCProductStatus {

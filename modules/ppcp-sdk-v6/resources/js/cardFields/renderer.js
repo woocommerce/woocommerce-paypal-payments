@@ -22,38 +22,13 @@ import {
 } from '../sessions/freeTrialSave';
 import { hasJQuery } from '../utils/api';
 import { handleError } from '../utils/errorHandler';
+import { cardSubmitFailureDetail, logEvent } from '../utils/diagnostics';
 import { isFreeTrialCart } from '../utils/freeTrial';
 import {
 	CARD_DECLINE_MESSAGE,
 	CARD_SAVE_DECLINE_MESSAGE,
 	userFacingError,
 } from '../utils/cardDeclineMessages';
-
-/**
- * Reads the billing address from the classic checkout form for the card
- * session submit: countryCode is required, postalCode is included when present.
- *
- * @return {Object|undefined} A { billingAddress } options object, or undefined
- *                            when no country is present.
- */
-function billingAddressForSubmit() {
-	const countryCode = document
-		.querySelector( '#billing_country' )
-		?.value?.trim();
-	if ( ! countryCode ) {
-		return undefined;
-	}
-
-	const billingAddress = { countryCode };
-	const postalCode = document
-		.querySelector( '#billing_postcode' )
-		?.value?.trim();
-	if ( postalCode ) {
-		billingAddress.postalCode = postalCode;
-	}
-
-	return { billingAddress };
-}
 
 /**
  * Whether the buyer selected an existing saved payment token rather than
@@ -120,9 +95,10 @@ function isCardGatewaySelected( paymentMethod ) {
 /**
  * Bootstraps the ACDC card fields for the classic checkout page.
  *
- * WC's checkout AJAX replaces the whole `#payment` box, inputs and
- * `#place_order` included, detaching whatever was mounted before. So `attach()`
- * re-queries the DOM and re-runs itself on `updated_checkout`.
+ * WC's checkout AJAX replaces the whole `#payment` box, detaching whatever was
+ * mounted before. So `attach()` re-queries the DOM and re-runs itself on
+ * `updated_checkout`. `#place_order` is replaced too, unless a plugin such as
+ * Germanized moved it out of `#payment`.
  *
  * @param {Object}   config     - The wc_ppcp_sdk_v6 config object.
  * @param {Function} [getTotal] - Returns the live cart total as a decimal
@@ -151,6 +127,7 @@ export async function initCardFields( config, getTotal = () => undefined ) {
 	let getFieldState = null;
 	let submitting = false;
 	let boundPlaceOrderButton = null;
+	let mountedNumberInput = null;
 
 	/**
 	 * Re-queries the current card-form inputs, since a DOM swap invalidates
@@ -170,6 +147,7 @@ export async function initCardFields( config, getTotal = () => undefined ) {
 		if ( ! cardSessionPromise ) {
 			cardSessionPromise = ( async () => {
 				const inputs = getInputs();
+				mountedNumberInput = inputs.number;
 				const sdk = await loadSdkV6( config, 'checkout' );
 				const cardSession = isFreeTrial()
 					? sdk.createCardFieldsSavePaymentSession()
@@ -218,7 +196,6 @@ export async function initCardFields( config, getTotal = () => undefined ) {
 
 		try {
 			const cardSession = await ensureCardSession();
-			const submitOptions = billingAddressForSubmit();
 
 			const fieldError = fieldStateError(
 				getFieldState(),
@@ -253,11 +230,11 @@ export async function initCardFields( config, getTotal = () => undefined ) {
 			const { orderId } = await createCardOrder(
 				config,
 				config.page_context || 'checkout',
-                shouldSavePaymentMethod(),
+				shouldSavePaymentMethod()
 			);
-			const result = submitOptions
-				? await cardSession.submit( orderId, submitOptions )
-				: await cardSession.submit( orderId );
+			// No billingAddress option: with it, some issuers decline before 3D
+			// Secure (PAYER_CANNOT_PAY).
+			const result = await cardSession.submit( orderId );
 
 			// Buyer closed the 3DS challenge or the popup; let them retry.
 			if ( result.state === 'canceled' ) {
@@ -265,6 +242,11 @@ export async function initCardFields( config, getTotal = () => undefined ) {
 			}
 
 			if ( result.state !== 'succeeded' ) {
+				logEvent(
+					config,
+					'card-submit-failed',
+					cardSubmitFailureDetail( 'classic', orderId, result )
+				);
 				throw userFacingError( CARD_DECLINE_MESSAGE );
 			}
 
@@ -296,18 +278,18 @@ export async function initCardFields( config, getTotal = () => undefined ) {
 		forceSaveForSubscription( config );
 
 		const placeOrderButton = document.querySelector( '#place_order' );
-		if (
-			! placeOrderButton ||
-			placeOrderButton === boundPlaceOrderButton
-		) {
-			return;
+		if ( placeOrderButton && placeOrderButton !== boundPlaceOrderButton ) {
+			boundPlaceOrderButton = placeOrderButton;
+			placeOrderButton.addEventListener( 'click', handleSubmit, true );
 		}
 
-		// Only once the DOM really was replaced: mountField() skips inputs a
-		// previous mount hid, so an earlier drop leaves a session with no fields.
+		// Rebuild only for new inputs: mountField() skips inputs a previous mount
+		// hid, so a session rebuilt over the same inputs would have no fields.
+		if ( inputs.number === mountedNumberInput ) {
+			return;
+		}
 		cardSessionPromise = null;
-		boundPlaceOrderButton = placeOrderButton;
-		placeOrderButton.addEventListener( 'click', handleSubmit, true );
+		mountedNumberInput = null;
 
 		// Mount fields as soon as the card gateway is selected, so styling
 		// and the session are ready before the buyer tries to submit.

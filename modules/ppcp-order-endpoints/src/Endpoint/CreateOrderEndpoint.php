@@ -13,6 +13,7 @@ use Exception;
 use Psr\Log\LoggerInterface;
 use stdClass;
 use Throwable;
+use WC_Cart;
 use WC_Order;
 use WooCommerce\PayPalCommerce\ApiClient\Endpoint\OrderEndpoint;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\Amount;
@@ -328,6 +329,12 @@ class CreateOrderEndpoint implements EndpointInterface {
 
 				$this->purchase_unit = $this->purchase_unit_factory->from_wc_order( $wc_order, $payment_method );
 			} else {
+				// A cart restored from the session keeps the totals of its last calculation; they would
+				// become the amount the buyer approves and the cart saved for cross-browser AppSwitch.
+				if ( WC()->cart instanceof WC_Cart ) {
+					WC()->cart->calculate_totals();
+				}
+
 				$this->purchase_unit = $this->purchase_unit_factory->from_wc_cart( null, $this->should_handle_shipping_in_paypal( $funding_source ), $payment_method );
 
 				// Do not allow completion by webhooks when started via non-checkout buttons,
