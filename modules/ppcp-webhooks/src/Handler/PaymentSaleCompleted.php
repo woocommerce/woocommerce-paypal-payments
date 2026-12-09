@@ -10,6 +10,7 @@ namespace WooCommerce\PayPalCommerce\Webhooks\Handler;
 
 use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
 use WC_Data_Exception;
+use WooCommerce\PayPalCommerce\ApiClient\Entity\Money;
 use WooCommerce\PayPalCommerce\PayPalSubscriptions\RenewalHandler;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -85,6 +86,11 @@ class PaymentSaleCompleted implements \WooCommerce\PayPalCommerce\Webhooks\Handl
         if (!$transaction_id || !is_string($transaction_id)) {
             return $this->failure_response('Could not retrieve transaction id for subscription.');
         }
+        $amount = wc_clean(wp_unslash($request['resource']['amount']['total'] ?? ''));
+        $currency = wc_clean(wp_unslash($request['resource']['amount']['currency'] ?? ''));
+        if (!is_numeric($amount) || !$currency || !is_string($currency)) {
+            return $this->failure_response('Could not retrieve amount for subscription.');
+        }
         $args = array(
             // phpcs:ignore WordPress.DB.SlowDBQuery
             'meta_query' => array(array('key' => 'ppcp_subscription', 'value' => $billing_agreement_id, 'compare' => '=')),
@@ -92,7 +98,7 @@ class PaymentSaleCompleted implements \WooCommerce\PayPalCommerce\Webhooks\Handl
         $subscriptions = wcs_get_subscriptions($args);
         if ($subscriptions) {
             try {
-                $this->renewal_handler->process($subscriptions, $transaction_id);
+                $this->renewal_handler->process($subscriptions, $transaction_id, new Money((float) $amount, $currency));
             } catch (WC_Data_Exception $exception) {
                 return $this->failure_response('Could not update payment method.');
             }

@@ -23,6 +23,7 @@ use WooCommerce\PayPalCommerce\SavePaymentMethods\Endpoint\CreatePaymentToken;
 use WooCommerce\PayPalCommerce\SavePaymentMethods\Endpoint\CreatePaymentTokenForGuest;
 use WooCommerce\PayPalCommerce\SavePaymentMethods\Endpoint\CreateSetupToken;
 use WooCommerce\PayPalCommerce\SavePaymentMethods\Endpoint\FreeTrialVaultReturnEndpoint;
+use WooCommerce\PayPalCommerce\WcPaymentTokens\VaultCustomerOwnership;
 use WooCommerce\PayPalCommerce\WcPaymentTokens\WooCommercePaymentTokens;
 use WooCommerce\PayPalCommerce\Vendor\Inpsyde\Modularity\Module\ExecutableModule;
 use WooCommerce\PayPalCommerce\Vendor\Inpsyde\Modularity\Module\ModuleClassNameIdTrait;
@@ -85,6 +86,15 @@ class SavePaymentMethodsModule implements ServiceModule, ExecutableModule
             });
             // Adds attributes needed to save payment method.
             add_filter('ppcp_create_order_request_body_data', function (array $data, string $payment_method, array $request_data) use ($c): array {
+                // Only the order's customer can vault a payment method for an existing order.
+                $wc_order = $this->order_being_paid($request_data);
+                if ($wc_order) {
+                    $ownership = $c->get('wc-payment-tokens.vault-customer-ownership');
+                    assert($ownership instanceof VaultCustomerOwnership);
+                    if (!$ownership->is_paid_by_order_customer($wc_order)) {
+                        return $data;
+                    }
+                }
                 $settings_provider = $c->get('settings.settings-provider');
                 assert($settings_provider instanceof SettingsProvider);
                 $new_attributes = array('vault' => array('store_in_vault' => 'ON_SUCCESS'));
@@ -160,9 +170,16 @@ class SavePaymentMethodsModule implements ServiceModule, ExecutableModule
                     if (!$customer_id || !$token_id) {
                         return;
                     }
-                    update_user_meta($wc_order->get_customer_id(), '_ppcp_target_customer_id', $customer_id);
                     $wc_payment_tokens = $c->get('wc-payment-tokens.wc-payment-tokens');
                     assert($wc_payment_tokens instanceof WooCommercePaymentTokens);
+                    $ownership = $c->get('wc-payment-tokens.vault-customer-ownership');
+                    assert($ownership instanceof VaultCustomerOwnership);
+                    try {
+                        $ownership->assign_for_order($wc_order, (string) $customer_id);
+                    } catch (\RuntimeException $exception) {
+                        $wc_order->add_order_note(__('The payment method was not saved for the customer.', 'woocommerce-paypal-payments'));
+                        return;
+                    }
                     try {
                         if ($wc_order->get_payment_method() === CreditCardGateway::ID) {
                             $wc_payment_tokens->create_payment_token_card($wc_order->get_customer_id(), (object) array('id' => $token_id, 'payment_source' => (object) array('card' => $payment_source->properties())));
@@ -350,6 +367,18 @@ class SavePaymentMethodsModule implements ServiceModule, ExecutableModule
             $logger->error($error);
         }
         return $localized_script_data;
+    }
+    /**
+     * @param array $request_data The create-order request data.
+     */
+    private function order_being_paid(array $request_data): ?WC_Order
+    {
+        $order_id = (int) ($request_data['order_id'] ?? 0);
+        if (!$order_id) {
+            return null;
+        }
+        $wc_order = wc_get_order($order_id);
+        return $wc_order instanceof WC_Order ? $wc_order : null;
     }
     /**
      * Whether the order being created pays for a subscription.

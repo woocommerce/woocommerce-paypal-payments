@@ -19,14 +19,17 @@ use WC_Order_Item_Fee;
 use WC_Order_Item_Product;
 use WC_Order_Item_Shipping;
 use WC_Product;
+use WC_Shipping_Rate;
 use WC_Subscription;
 use WC_Subscriptions_Product;
 use WC_Tax;
+use WooCommerce\PayPalCommerce\ApiClient\Entity\Money;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\Order;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\Payer;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\Phone;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\PhoneWithType;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\Shipping;
+use WooCommerce\PayPalCommerce\ApiClient\Entity\ShippingOption;
 use WooCommerce\PayPalCommerce\ApiClient\Factory\PayerFactory;
 use WooCommerce\PayPalCommerce\ApiClient\Factory\ShippingFactory;
 use WooCommerce\PayPalCommerce\Button\Session\CartData;
@@ -85,20 +88,34 @@ class WooCommerceOrderCreator
     {
         $cart_data = $cart;
         if ($cart_data instanceof WC_Cart) {
+            // A session-restored cart keeps stale totals; recalculate as WC_Checkout::update_session() does.
+            $cart_data->calculate_totals();
             $cart_data = $this->cart_data_factory->from_current_cart($cart_data);
         }
         $wc_order = wc_create_order();
         if (!$wc_order instanceof WC_Order) {
             throw new RuntimeException('Problem creating WC order.');
         }
+        $tax_location_filter = null;
         try {
             $payer = $this->get_payer($order, $paypal_data);
             $shipping = $this->get_shipping($order, $paypal_data);
+            // The WC order takes its items from the live cart, so the shipping option must be offered for that cart.
+            if ($cart instanceof WC_Cart && $shipping) {
+                $this->validate_shipping_option($shipping, $cart);
+            }
+            // Only a live cart was taxed in this session; a CartData snapshot comes from another request.
+            if ($cart instanceof WC_Cart && $shipping) {
+                $tax_location_filter = $this->cart_pickup_tax_location($shipping);
+            }
+            if ($tax_location_filter) {
+                add_filter('woocommerce_order_get_tax_location', $tax_location_filter);
+            }
             $this->configure_payment_source($wc_order);
             $this->configure_customer($wc_order, $cart_data);
             $this->configure_line_items($wc_order, $cart_data, $payer, $shipping);
             $this->configure_fees($wc_order, $cart_data);
-            $this->configure_addresses($wc_order, $payer, $shipping, $cart_data->needs_shipping());
+            $this->configure_addresses($wc_order, $payer, $shipping, $cart_data);
             $this->configure_coupons($wc_order, $cart_data->coupons());
             // Mirror WC_Checkout::create_order() so the order carries the cart hash. Downstream
             // gates (e.g. the PayPal subscription replay guard) compare this against the hash
@@ -113,6 +130,10 @@ class WooCommerceOrderCreator
             // Keep PHP errors fatal so their internal message never reaches the buyer.
             $wc_order->delete(\true);
             throw $error;
+        } finally {
+            if ($tax_location_filter) {
+                remove_filter('woocommerce_order_get_tax_location', $tax_location_filter);
+            }
         }
         do_action('woocommerce_paypal_payments_woocommerce_order_created_from_cart', $wc_order, $cart_data);
         return $wc_order;
@@ -179,7 +200,7 @@ class WooCommerceOrderCreator
                 $item->set_subtotal((string) $subscription_total);
                 $item->set_total((string) $subscription_total);
                 $subscription->add_product($product);
-                $this->configure_addresses($subscription, $payer, $shipping, $cart_data->needs_shipping());
+                $this->configure_addresses($subscription, $payer, $shipping, $cart_data);
                 $this->configure_payment_source($subscription);
                 $this->configure_coupons($subscription, $cart_data->coupons());
                 $dates = array('trial_end' => WC_Subscriptions_Product::get_trial_expiration_date($product_id), 'next_payment' => WC_Subscriptions_Product::get_first_renewal_payment_date($product_id), 'end' => WC_Subscriptions_Product::get_expiration_date($product_id));
@@ -241,11 +262,12 @@ class WooCommerceOrderCreator
      * @throws WC_Data_Exception|RuntimeException When failing to configure shipping.
      * @psalm-suppress RedundantConditionGivenDocblockType
      */
-    protected function configure_addresses(WC_Order $wc_order, ?Payer $payer, ?Shipping $shipping, bool $needs_shipping): void
+    protected function configure_addresses(WC_Order $wc_order, ?Payer $payer, ?Shipping $shipping, CartData $cart_data): void
     {
+        $needs_shipping = $cart_data->needs_shipping();
         $shipping_address = null;
         $billing_address = null;
-        $shipping_options = null;
+        $shipping_option = null;
         $wc_customer = WC()->customer;
         if (!$shipping && $needs_shipping) {
             if ($wc_customer instanceof WC_Customer) {
@@ -278,10 +300,14 @@ class WooCommerceOrderCreator
                 $shipping_phone = $shipping->phone_number();
                 $shipping_address = array('first_name' => $shipping->name(), 'last_name' => '', 'address_1' => $address->address_line_1(), 'address_2' => $address->address_line_2(), 'city' => $address->admin_area_2(), 'state' => $address->admin_area_1(), 'postcode' => $address->postal_code(), 'country' => $address->country_code(), 'phone' => $shipping_phone ? $shipping_phone->national_number() : '');
             }
-            $shipping_options = $shipping->options()[0] ?? '';
+            $shipping_option = $this->selected_or_first_shipping_option($shipping);
         }
-        if ($needs_shipping && empty($shipping_options)) {
+        if ($needs_shipping && empty($shipping_option)) {
             throw new RuntimeException('No shipping method has been selected.');
+        }
+        // A shippable order needs the destination that the shipping option is calculated for.
+        if ($needs_shipping && empty($shipping_address['country'])) {
+            throw new RuntimeException('No shipping address has been provided.');
         }
         if ($shipping_address) {
             $wc_order->set_shipping_address($shipping_address);
@@ -289,20 +315,180 @@ class WooCommerceOrderCreator
         if ($billing_address || $shipping_address) {
             $wc_order->set_billing_address($billing_address ?: $shipping_address);
         }
-        if ($shipping_options) {
-            $shipping = new WC_Order_Item_Shipping();
-            $shipping->set_method_title($shipping_options->label());
-            $shipping->set_method_id($shipping_options->id());
-            $shipping->set_total($shipping_options->amount()->value_str());
-            $items = $wc_order->get_items();
-            $items_in_package = array();
-            foreach ($items as $item) {
-                $items_in_package[] = $item->get_name() . ' &times; ' . (string) $item->get_quantity();
+        if ($shipping_option) {
+            $shipping_item = new WC_Order_Item_Shipping();
+            $shipping_item->set_method_title($shipping_option->label());
+            $rate = $this->session_shipping_rate($shipping_option->id(), $cart_data);
+            if ($rate) {
+                // Mirror WC_Checkout::create_order_shipping_lines(), which also copies the rate meta:
+                // the package items, and e.g. the Blocks pickup location.
+                $shipping_item->set_method_id($rate->get_method_id());
+                $shipping_item->set_instance_id((string) $rate->get_instance_id());
+                foreach ($rate->get_meta_data() as $key => $value) {
+                    $shipping_item->add_meta_data($key, $value, \true);
+                }
+            } else {
+                $this->set_method_and_instance_from_rate_id($shipping_item, $shipping_option->id());
+                $items = $wc_order->get_items();
+                $items_in_package = array();
+                foreach ($items as $item) {
+                    $items_in_package[] = $item->get_name() . ' &times; ' . (string) $item->get_quantity();
+                }
+                $shipping_item->add_meta_data(__('Items', 'woocommerce-paypal-payments'), implode(', ', $items_in_package));
             }
-            $shipping->add_meta_data(__('Items', 'woocommerce-paypal-payments'), implode(', ', $items_in_package));
-            $wc_order->add_item($shipping);
+            $shipping_item->set_total($shipping_option->amount()->value_str());
+            $wc_order->add_item($shipping_item);
         }
         $wc_order->calculate_totals();
+    }
+    /**
+     * Ensures that WooCommerce offers the shipping option of the PayPal order, at the same price,
+     * for the cart and destination of the WC order.
+     *
+     * @param Shipping $shipping The shipping data that the WC order is built from.
+     * @param WC_Cart  $cart     The cart that the WC order is built from.
+     *
+     * @throws RuntimeException When the shipping option is not offered for this cart and destination.
+     */
+    protected function validate_shipping_option(Shipping $shipping, WC_Cart $cart): void
+    {
+        $shipping_option = $this->selected_or_first_shipping_option($shipping);
+        if (!$shipping_option) {
+            return;
+        }
+        $packages = $cart->get_shipping_packages();
+        $address = $shipping->address();
+        if ($address) {
+            $country = $address->country_code();
+            // Only the fields the rates depend on; the street is not known when they are offered.
+            foreach ($packages as $key => $package) {
+                $packages[$key]['destination'] = array_merge($package['destination'] ?? array(), array('country' => $country, 'state' => $this->state_code($address->admin_area_1(), $country), 'postcode' => $address->postal_code(), 'city' => $address->admin_area_2()));
+            }
+        }
+        $amount = $shipping_option->amount();
+        // Also stores the rates in the session, where session_shipping_rate() reads the meta of the order's rate.
+        $calculated_packages = WC()->shipping()->calculate_shipping($packages);
+        foreach ($calculated_packages as $package) {
+            $rate = $package['rates'][$shipping_option->id()] ?? null;
+            if (!$rate instanceof WC_Shipping_Rate) {
+                continue;
+            }
+            // Compared the way ShippingOptionFactory::from_wc_cart() prices the option.
+            $cost = new Money((float) $rate->get_cost(), $amount->currency_code());
+            if ($cost->value_str() === $amount->value_str()) {
+                return;
+            }
+        }
+        throw new RuntimeException('The selected shipping method is no longer available.');
+    }
+    /**
+     * Converts a PayPal state, a code or a name, into the code the shipping zones are matched by.
+     *
+     * Mirrors ShippingCallbackEndpoint::convert_state_to_wc(), but keeps a state it does not
+     * know, so that the rates are not calculated for a broader region than the order ships to.
+     *
+     * @param string $state   The admin_area_1 of the PayPal address.
+     * @param string $country The 2-letter country code.
+     */
+    private function state_code(string $state, string $country): string
+    {
+        $states = array_filter((array) WC()->countries->get_states($country));
+        if ('' === $state || !$states) {
+            return $state;
+        }
+        $state = wc_strtoupper($state);
+        if (in_array($state, array_map('wc_strtoupper', array_keys($states)), \true)) {
+            return $state;
+        }
+        $code = array_search($state, array_map('wc_strtoupper', $states), \true);
+        return \false !== $code ? (string) $code : $state;
+    }
+    /**
+     * The approved amount includes the option the buyer selected in PayPal, which need not be the first.
+     */
+    private function selected_or_first_shipping_option(Shipping $shipping): ?ShippingOption
+    {
+        $options = $shipping->options();
+        foreach ($options as $option) {
+            if ($option->selected()) {
+                return $option;
+            }
+        }
+        return $options[0] ?? null;
+    }
+    /**
+     * An order with local pickup is taxed at the shop address, but the cart is taxed at the
+     * customer's taxable address, which WooCommerce Blocks sets to the chosen pickup location.
+     * Like the Blocks checkout, tax the order where the cart was taxed, but only when the
+     * cart was taxed for the pickup rate the buyer approved.
+     *
+     * @return (callable(): array<string, string>)|null A woocommerce_order_get_tax_location callback.
+     */
+    private function cart_pickup_tax_location(Shipping $shipping): ?callable
+    {
+        $customer = WC()->customer;
+        $session = WC()->session;
+        $shipping_option = $this->selected_or_first_shipping_option($shipping);
+        if (!$customer instanceof WC_Customer || !$session || !$shipping_option) {
+            return null;
+        }
+        /**
+         * Whether local pickup is taxed at the shop or pickup location address.
+         *
+         * @param bool $apply_base_tax True to tax local pickup at the shop or pickup location address.
+         */
+        if (\true !== apply_filters('woocommerce_apply_base_tax_for_local_pickup', \true)) {
+            // The taxable address is then the buyer's own, which they can change after approving.
+            return null;
+        }
+        $chosen_methods = $session->get('chosen_shipping_methods');
+        $chosen_rate_id = is_array($chosen_methods) ? $chosen_methods[0] ?? null : null;
+        if ($chosen_rate_id !== $shipping_option->id()) {
+            return null;
+        }
+        /**
+         * The shipping method IDs that WooCommerce treats as local pickup.
+         *
+         * @param string[] $local_pickup_methods Local pickup shipping method IDs.
+         */
+        $pickup_methods = apply_filters('woocommerce_local_pickup_methods', array('legacy_local_pickup', 'local_pickup'));
+        $method_id = explode(':', $chosen_rate_id)[0];
+        if (!is_array($pickup_methods) || !in_array($method_id, $pickup_methods, \true)) {
+            return null;
+        }
+        $address = $customer->get_taxable_address();
+        $location = array('country' => (string) ($address[0] ?? ''), 'state' => (string) ($address[1] ?? ''), 'postcode' => (string) ($address[2] ?? ''), 'city' => (string) ($address[3] ?? ''));
+        return static function () use ($location): array {
+            return $location;
+        };
+    }
+    /**
+     * The approve-order request does not recalculate the cart, so its shipping packages are
+     * empty; WooCommerce keeps the rates it offered in the session between requests. A cart
+     * snapshot from another session, as in a cross-browser App Switch return, has other rates.
+     */
+    private function session_shipping_rate(string $rate_id, CartData $cart_data): ?WC_Shipping_Rate
+    {
+        $session = WC()->session;
+        if (!$session || $cart_data->session_customer_id() !== (string) $session->get_customer_id()) {
+            return null;
+        }
+        $package = $session->get('shipping_for_package_0');
+        $rate = is_array($package) ? $package['rates'][$rate_id] ?? null : null;
+        return $rate instanceof WC_Shipping_Rate ? $rate : null;
+    }
+    /**
+     * WooCommerce recognizes local pickup, which is taxed at the shop address, only by the
+     * bare method ID. The PayPal shipping option carries the rate ID instead:
+     * method_id[:instance_id[:suffix]].
+     */
+    private function set_method_and_instance_from_rate_id(WC_Order_Item_Shipping $shipping_item, string $rate_id): void
+    {
+        $parts = explode(':', $rate_id);
+        $second_part = $parts[1] ?? '';
+        $shipping_item->set_method_id($parts[0]);
+        // A rate ID can carry a suffix without an instance ID (method_id:suffix); only a numeric second part is an instance ID.
+        $shipping_item->set_instance_id(ctype_digit($second_part) ? $second_part : '');
     }
     /**
      * Configures the payment source.

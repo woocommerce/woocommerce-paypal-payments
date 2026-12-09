@@ -20,6 +20,7 @@ use WooCommerce\PayPalCommerce\ApiClient\Exception\PayPalApiException;
 use WooCommerce\PayPalCommerce\ApiClient\Exception\RuntimeException;
 use WooCommerce\PayPalCommerce\WcGateway\Helper\Environment;
 use WooCommerce\PayPalCommerce\Session\SessionHandler;
+use WooCommerce\PayPalCommerce\WcPaymentTokens\VaultCustomerOwnership;
 use WooCommerce\PayPalCommerce\WcPaymentTokens\WooCommercePaymentTokens;
 use WooCommerce\PayPalCommerce\Vendor\Psr\Container\ContainerInterface;
 use WooCommerce\PayPalCommerce\WcGateway\Endpoint\CaptureCardPayment;
@@ -54,6 +55,13 @@ class CreditCardGateway extends \WC_Payment_Gateway_CC
      * @var string
      */
     const THREE_DS_RESUME_META = '_ppcp_card_3ds_resume';
+    /**
+     * Order meta key holding the ID of the PayPal order the 3D Secure challenge
+     * was started for.
+     *
+     * @var string
+     */
+    const THREE_DS_RESUME_ORDER_META = '_ppcp_card_3ds_resume_order';
     /**
      * The processor for orders.
      *
@@ -132,6 +140,7 @@ class CreditCardGateway extends \WC_Payment_Gateway_CC
      * @var WooCommercePaymentTokens
      */
     private $wc_payment_tokens;
+    private VaultCustomerOwnership $vault_customer_ownership;
     /**
      * The logger.
      *
@@ -201,8 +210,9 @@ class CreditCardGateway extends \WC_Payment_Gateway_CC
      * @param CaptureCardPayment        $capture_card_payment        Capture card payment.
      * @param WooCommercePaymentTokens  $wc_payment_tokens           WooCommerce payment tokens factory.
      * @param LoggerInterface           $logger                      The logger.
+     * @param VaultCustomerOwnership    $vault_customer_ownership    The vault customer ownership.
      */
-    public function __construct(OrderProcessor $order_processor, ContainerInterface $config, CardPaymentsConfiguration $dcc_configuration, array $card_icons, SessionHandler $session_handler, RefundProcessor $refund_processor, \WooCommerce\PayPalCommerce\WcGateway\Gateway\TransactionUrlProvider $transaction_url_provider, SubscriptionHelper $subscription_helper, PaymentsEndpoint $payments_endpoint, Environment $environment, OrderEndpoint $order_endpoint, CaptureCardPayment $capture_card_payment, WooCommercePaymentTokens $wc_payment_tokens, LoggerInterface $logger)
+    public function __construct(OrderProcessor $order_processor, ContainerInterface $config, CardPaymentsConfiguration $dcc_configuration, array $card_icons, SessionHandler $session_handler, RefundProcessor $refund_processor, \WooCommerce\PayPalCommerce\WcGateway\Gateway\TransactionUrlProvider $transaction_url_provider, SubscriptionHelper $subscription_helper, PaymentsEndpoint $payments_endpoint, Environment $environment, OrderEndpoint $order_endpoint, CaptureCardPayment $capture_card_payment, WooCommercePaymentTokens $wc_payment_tokens, LoggerInterface $logger, VaultCustomerOwnership $vault_customer_ownership)
     {
         $this->id = self::ID;
         $this->order_processor = $order_processor;
@@ -218,6 +228,7 @@ class CreditCardGateway extends \WC_Payment_Gateway_CC
         $this->capture_card_payment = $capture_card_payment;
         $this->wc_payment_tokens = $wc_payment_tokens;
         $this->logger = $logger;
+        $this->vault_customer_ownership = $vault_customer_ownership;
         $default_support = array('products', 'refunds');
         $this->supports = array_merge($default_support, apply_filters('woocommerce_paypal_payments_credit_card_gateway_supports', array()));
         $this->method_title = __('Debit & Credit Cards', 'woocommerce-paypal-payments');
@@ -337,9 +348,11 @@ class CreditCardGateway extends \WC_Payment_Gateway_CC
         WC()->session->set('ppcp_card_payment_token_for_free_trial', null);
         if ($this->is_free_trial_order($wc_order)) {
             if (is_object($guest_card_payment_for_free_trial)) {
-                $customer_id = $guest_card_payment_for_free_trial->customer->id ?? '';
-                if ($customer_id) {
-                    update_user_meta($wc_order->get_customer_id(), '_ppcp_target_customer_id', $customer_id);
+                $customer_id = (string) ($guest_card_payment_for_free_trial->customer->id ?? '');
+                try {
+                    $this->vault_customer_ownership->assign_for_order($wc_order, $customer_id);
+                } catch (\RuntimeException $exception) {
+                    return $this->handle_payment_failure($wc_order, new Exception(__('Could not save your card for this order.', 'woocommerce-paypal-payments')));
                 }
                 if (isset($guest_card_payment_for_free_trial->payment_source->card)) {
                     $this->wc_payment_tokens->create_payment_token_card($wc_order->get_customer_id(), $guest_card_payment_for_free_trial);
@@ -391,10 +404,25 @@ class CreditCardGateway extends \WC_Payment_Gateway_CC
         $provided_resume_nonce = is_string($provided_resume_nonce) ? sanitize_text_field($provided_resume_nonce) : '';
         $stored_resume_nonce = (string) $wc_order->get_meta(self::THREE_DS_RESUME_META);
         if ($stored_resume_nonce && $provided_resume_nonce && hash_equals($stored_resume_nonce, $provided_resume_nonce)) {
+            $challenged_order_id = (string) $wc_order->get_meta(self::THREE_DS_RESUME_ORDER_META);
+            $current_order_id = (string) $wc_order->get_meta(\WooCommerce\PayPalCommerce\WcGateway\Gateway\PayPalGateway::ORDER_ID_META_KEY);
             $wc_order->delete_meta_data(self::THREE_DS_RESUME_META);
+            $wc_order->delete_meta_data(self::THREE_DS_RESUME_ORDER_META);
             $wc_order->save();
             try {
-                $order = $this->order_endpoint->order((string) $wc_order->get_meta(\WooCommerce\PayPalCommerce\WcGateway\Gateway\PayPalGateway::ORDER_ID_META_KEY));
+                // The nonce proves only that the return URL was issued for this WC order. Another payment
+                // attempt can replace its PayPal order, and a PayPal order can be patched to pay another WC order.
+                $order = null;
+                $custom_id = '';
+                if ($challenged_order_id && $challenged_order_id === $current_order_id) {
+                    $order = $this->order_endpoint->order($current_order_id);
+                    $custom_id = $this->first_purchase_unit_custom_id($order);
+                }
+                if (!$order || $custom_id !== (string) $wc_order->get_id()) {
+                    $this->logger->warning(sprintf('Refusing the 3D Secure resume of WC order %1$d: challenged PayPal order %2$s, current PayPal order %3$s, custom_id %4$s.', $wc_order->get_id(), $challenged_order_id, $current_order_id, $custom_id));
+                    // Another payment attempt may have paid the WC order, so the refusal leaves its status alone.
+                    return $this->handle_payment_failure(null, new RuntimeException(__('We could not confirm this card payment. Please try again.', 'woocommerce-paypal-payments')));
+                }
                 return $this->finalize_vaulted_card_order($wc_order, $order);
             } catch (RuntimeException $exception) {
                 $this->logger->error($exception->getMessage());
@@ -410,6 +438,7 @@ class CreditCardGateway extends \WC_Payment_Gateway_CC
             foreach ($tokens as $token) {
                 if ($token->get_id() === (int) $card_payment_token_id) {
                     try {
+                        $this->freeze_draft_order($wc_order);
                         $resume_nonce = wp_generate_password(20, \false);
                         $created_order = $this->capture_card_payment->create_order($token->get_token(), $wc_order, $resume_nonce);
                         $this->add_paypal_meta($wc_order, $created_order, $this->environment);
@@ -420,13 +449,15 @@ class CreditCardGateway extends \WC_Payment_Gateway_CC
                          * charged. PayPal returns the order in CREATED (or
                          * PAYER_ACTION_REQUIRED) status with that link; a frictionless
                          * charge has no such link. Store this attempt's one-time nonce and
-                         * redirect to the payer-action URL; the capture resumes when the
-                         * buyer returns with the matching nonce. A later attempt overwrites
-                         * the nonce, so only the most recent challenge can be confirmed.
+                         * PayPal order ID and redirect to the payer-action URL; the capture
+                         * resumes when the buyer returns with the matching nonce. A later
+                         * saved-card attempt overwrites both, so only the most recent
+                         * challenge can be confirmed.
                          */
                         $payer_action = $this->payer_action_url($created_order);
                         if ($payer_action) {
                             $wc_order->update_meta_data(self::THREE_DS_RESUME_META, $resume_nonce);
+                            $wc_order->update_meta_data(self::THREE_DS_RESUME_ORDER_META, $created_order->id());
                             $wc_order->save();
                             return array('result' => 'success', 'redirect' => $payer_action);
                         }
@@ -478,10 +509,11 @@ class CreditCardGateway extends \WC_Payment_Gateway_CC
      * @param WC_Order $wc_order The WC order.
      * @param Order    $order    The PayPal order to finalize.
      * @return array The WC payment result.
-     * @throws RuntimeException When an API request fails.
+     * @throws RuntimeException When an API request fails or the PayPal order is not for the amount of the WC order.
      */
     private function finalize_vaulted_card_order(WC_Order $wc_order, Order $order): array
     {
+        $this->order_processor->verify_paid_amount($wc_order, $order);
         if ($order->intent() === 'AUTHORIZE') {
             $order = $this->order_endpoint->authorize($order);
             $wc_order->update_meta_data(AuthorizedPaymentsProcessor::CAPTURED_META_KEY, 'false');
@@ -509,6 +541,11 @@ class CreditCardGateway extends \WC_Payment_Gateway_CC
             return $this->handle_payment_failure($wc_order, new RuntimeException(__('This saved card could not be charged. Please try another payment method.', 'woocommerce-paypal-payments')));
         }
         return $this->handle_payment_success($wc_order);
+    }
+    private function first_purchase_unit_custom_id(Order $order): string
+    {
+        $purchase_units = $order->purchase_units();
+        return $purchase_units ? $purchase_units[0]->custom_id() : '';
     }
     /**
      * Returns the payer-action URL from a PayPal order's HATEOAS links, or an

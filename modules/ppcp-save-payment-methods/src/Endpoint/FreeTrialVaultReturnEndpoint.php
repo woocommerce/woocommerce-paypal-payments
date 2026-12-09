@@ -111,10 +111,13 @@ class FreeTrialVaultReturnEndpoint
         try {
             $success = $gateway->process_payment($wc_order_id);
         } catch (Exception $exception) {
+            WC()->session->set('ppcp_guest_payment_for_free_trial', null);
             $this->logger->error("Free-trial vault return: process_payment failed for WC order {$wc_order_id}: " . $exception->getMessage());
             $this->fail(__('Payment processing failed. Please try again or contact support.', 'woocommerce-paypal-payments'));
             return;
         }
+        // Only a free-trial order consumes the token; never leave it for a later order.
+        WC()->session->set('ppcp_guest_payment_for_free_trial', null);
         if (isset($success['result']) && 'success' === $success['result'] && isset($success['redirect'])) {
             wp_safe_redirect($success['redirect']);
             exit;

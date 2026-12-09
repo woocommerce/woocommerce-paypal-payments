@@ -13,7 +13,6 @@ namespace WooCommerce\PayPalCommerce\WcSubscriptions\Helper;
 use WC_Order;
 use WC_Product;
 use WC_Product_Subscription_Variation;
-use WC_Product_Variable;
 use WC_Subscription;
 use WC_Subscriptions;
 use WC_Subscriptions_Product;
@@ -29,6 +28,7 @@ class SubscriptionHelper
     public const SUBSCRIPTION_MODE_VALUE_VAULTING = 'vaulting_api';
     public const SUBSCRIPTION_MODE_VALUE_SUBSCRIPTIONS = 'subscriptions_api';
     public const SUBSCRIPTION_MODE_VALUE_DISABLED = 'disable_paypal_subscriptions';
+    private const PAYING_SUBSCRIPTION_STATUSES = array('ACTIVE');
     /**
      * Whether the current product is a subscription.
      *
@@ -290,6 +290,14 @@ class SubscriptionHelper
                 return $product->get_meta('ppcp_subscription_plan')['id'];
             }
         }
+        return $this->paypal_plan_id_from_cart();
+    }
+    /**
+     * Reads only the cart and ignores the product on the current page. wc-ajax requests run on
+     * any URL, so use this when handling a payment.
+     */
+    public function paypal_plan_id_from_cart(): string
+    {
         $cart = WC()->cart ?? null;
         if (!$cart || $cart->is_empty()) {
             return '';
@@ -302,14 +310,14 @@ class SubscriptionHelper
                 return $product->get_meta('ppcp_subscription_plan')['id'];
             }
             if ($product->get_type() === 'variable-subscription') {
-                assert($product instanceof WC_Product_Variable);
-                $product_variations = $product->get_available_variations();
-                foreach ($product_variations as $variation) {
-                    /** @psalm-suppress UndefinedMethod */
-                    $variation_product = wc_get_product($variation['variation_id']) ?? '';
-                    if ($variation_product && $variation_product->meta_exists('ppcp_subscription_plan')) {
-                        return $variation_product->get_meta('ppcp_subscription_plan')['id'];
-                    }
+                // Each variation has its own price and plan: only the plan of the variation in the cart counts.
+                $variation_id = (int) ($item['variation_id'] ?? 0);
+                if (!$variation_id) {
+                    continue;
+                }
+                $variation_product = wc_get_product($variation_id);
+                if ($variation_product instanceof WC_Product && $variation_product->meta_exists('ppcp_subscription_plan')) {
+                    return $variation_product->get_meta('ppcp_subscription_plan')['id'];
                 }
             }
         }
@@ -343,9 +351,34 @@ class SubscriptionHelper
         return $variations;
     }
     /**
-     * Checks if cart contains only one item.
-     *
-     * @return bool
+     * The plan of the cart's only line, read from that line's own product or variation.
+     * Empty unless the cart holds exactly one unit, because a PayPal subscription pays for
+     * one unit of its plan's product and nothing else.
+     */
+    public function paypal_plan_id_of_only_cart_item(): string
+    {
+        $cart = WC()->cart ?? null;
+        if (!$cart) {
+            return '';
+        }
+        $items = $cart->get_cart();
+        $item = reset($items);
+        if (count($items) !== 1 || (float) ($item['quantity'] ?? 0) !== 1.0) {
+            return '';
+        }
+        $product_or_variation_id = (int) ($item['variation_id'] ?? 0);
+        if (!$product_or_variation_id) {
+            $product_or_variation_id = (int) ($item['product_id'] ?? 0);
+        }
+        $product = wc_get_product($product_or_variation_id);
+        $plan_meta = $product instanceof WC_Product ? $product->get_meta('ppcp_subscription_plan') : null;
+        if (!is_array($plan_meta)) {
+            return '';
+        }
+        return (string) ($plan_meta['id'] ?? '');
+    }
+    /**
+     * Whether the cart holds a single unit of a single product, which is all a PayPal plan bills.
      */
     public function cart_contains_only_one_item(): bool
     {
@@ -356,10 +389,9 @@ class SubscriptionHelper
         if (!$cart || $cart->is_empty()) {
             return \false;
         }
-        if (count($cart->get_cart()) > 1) {
-            return \false;
-        }
-        return \true;
+        // get_cart_contents_count() is filterable, so a plugin could report fewer units than the cart holds.
+        $units = array_sum(array_column($cart->get_cart(), 'quantity'));
+        return $units <= 1;
     }
     /**
      * Returns the locations on the page which have subscription products.
@@ -406,6 +438,24 @@ class SubscriptionHelper
         return '';
     }
     /**
+     * Whether a WC subscription is already linked to the given PayPal subscription.
+     *
+     * @param string $paypal_subscription_id The PayPal subscription ID.
+     * @return bool
+     */
+    public function paypal_subscription_is_linked(string $paypal_subscription_id): bool
+    {
+        if (!function_exists('wcs_get_subscriptions')) {
+            return \false;
+        }
+        $subscriptions = wcs_get_subscriptions(array(
+            'subscriptions_per_page' => 1,
+            // phpcs:ignore WordPress.DB.SlowDBQuery
+            'meta_query' => array(array('key' => 'ppcp_subscription', 'value' => $paypal_subscription_id, 'compare' => '=')),
+        ));
+        return !empty($subscriptions);
+    }
+    /**
      * Returns the variation subscription plan id from the cart.
      *
      * @return string
@@ -427,6 +477,23 @@ class SubscriptionHelper
             }
         }
         return '';
+    }
+    /**
+     * Whether the PayPal subscription is active and billed as its plan defines, starting at activation.
+     * The caller still checks that the plan ID matches what is paid for.
+     */
+    public function paypal_subscription_pays_for_plan(\stdClass $subscription): bool
+    {
+        if (!in_array($subscription->status ?? '', self::PAYING_SUBSCRIPTION_STATUSES, \true)) {
+            return \false;
+        }
+        if (!empty($subscription->plan_overridden)) {
+            return \false;
+        }
+        // Billing must start at activation; compare with the activation time, not the current time.
+        $start_time = (int) strtotime((string) ($subscription->start_time ?? ''));
+        $status_time = (int) strtotime((string) ($subscription->status_update_time ?? ''));
+        return $start_time > 0 && $status_time > 0 && $start_time <= $status_time;
     }
     /**
      * Whether the cart contains a PayPal-subscription product (subscriptions_api mode).
