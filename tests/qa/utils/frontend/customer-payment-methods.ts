@@ -103,7 +103,31 @@ export class CustomerPaymentMethods extends CustomerPaymentMethodsBase {
 		await this.assertIsSavedPaymentMethod( payment );
 	};
 
+	// Precondition: saves the method for a "saved method" test, otherwise asserts none is saved
+	prepareSavedMethods = async ( payment: Pcp.Payment ) => {
+		await this.visit();
+		if ( payment.isVaulted ) {
+			await this.savePaymentMethod( payment );
+			return;
+		}
+		await expect(
+			this.noSavedMethodsMessage(),
+			'Assert no saved payment methods message is visible'
+		).toBeVisible();
+	};
+
 	// Assertions
+
+	// Asserts the method is listed exactly once (not saved again)
+	assertSavedOnce = async ( payment: Pcp.Payment ) => {
+		await this.assertIsSavedPaymentMethod( payment );
+		await expect(
+			this.savedPaymentMethodRow(
+				await this.getSavedPaymentMethodText( payment )
+			),
+			'Assert payment method is saved only once'
+		).toHaveCount( 1 );
+	};
 
 	/**
 	 * Asserts payment method row is visible

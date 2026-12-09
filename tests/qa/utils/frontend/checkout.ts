@@ -8,6 +8,7 @@ import {
 /**
  * Internal dependencies
  */
+import { ShopOrder } from '../../resources';
 import { PayPalUi } from './paypal-ui';
 
 export class Checkout extends CheckoutBase {
@@ -109,6 +110,30 @@ export class Checkout extends CheckoutBase {
 
 		// Make payment with tested method
 		await this.placeOrder();
+	};
+
+	// Pays on the filled checkout: saved PayPal account via express button, or a new method
+	payWithGateway = async ( data: ShopOrder ) => {
+		const { payment, merchant, isPayNowEnabled = true } = data;
+
+		if ( payment.isVaulted ) {
+			// Express button; the gateway list is covered by PCP-2051
+			await this.payPalUi.completePayPalVaultedPopupPayment();
+			if ( ! isPayNowEnabled ) {
+				await this.payPalUi.assertReturnedToReview(
+					payment.gateway.title
+				);
+			}
+		} else {
+			await this.payPalUi.makePayment( {
+				merchant,
+				payment,
+				isPayNowEnabled,
+			} );
+		}
+		if ( ! isPayNowEnabled ) {
+			await this.placeOrder();
+		}
 	};
 
 	// Assertions

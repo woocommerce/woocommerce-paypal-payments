@@ -71,6 +71,16 @@ export class PayPalUiClassic extends PayPalUi {
 
 	googlePayButton = () => this.page.locator( '#gpay-button-online-api-id' );
 
+	// Express button of the given gateway and its container (Google Pay has its own)
+	gatewayButtonsContainer = ( gatewayShortcut: string ) =>
+		gatewayShortcut === 'googlepay'
+			? this.googlePayGatewayContainer()
+			: this.payPalButtonsContainer();
+	gatewayButton = ( gatewayShortcut: string ) =>
+		gatewayShortcut === 'googlepay'
+			? this.googlePayButton()
+			: this.fundingSourceButton( gatewayShortcut );
+
 	fundingSourceGateway = ( name: Pcp.GatewayId ) =>
 		this.page.locator( `li.payment_method_${ name }` );
 	payPalGateway = () => this.fundingSourceGateway( 'ppcp-gateway' );
