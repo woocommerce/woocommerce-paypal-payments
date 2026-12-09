@@ -3,11 +3,16 @@
  */
 import { test } from '../../utils';
 import { products } from '../../resources';
-import { subscriptionClassicCheckout } from './_test-data';
-import { testSubscriptionClassicCheckout } from './_test-scenarios';
+import { subscriptionClassicCheckout, subscriptionExpress } from './_test-data';
+import {
+	testSubscriptionClassicCheckout,
+	testSubscriptionExpress,
+} from './_test-scenarios';
 
 const { vaultingGuest, vaultingCustomer, payPalGuest, payPalCustomer } =
 	subscriptionClassicCheckout;
+const { classicCartPayNowOnData, classicCartPayNowOffData } =
+	subscriptionExpress;
 
 const { testSubscriptionOrderGuest, testSubscriptionOrderCustomer } =
 	testSubscriptionClassicCheckout;
@@ -31,6 +36,24 @@ for ( const testOrder of vaultingGuest ) {
 for ( const testOrder of vaultingCustomer ) {
 	testSubscriptionOrderCustomer( testOrder );
 }
+
+for ( const testOrder of classicCartPayNowOnData ) {
+	testSubscriptionExpress( testOrder, 'classicCart' );
+}
+
+test.describe( 'Pay Now off', () => {
+	test.beforeAll( async ( { pcpApi } ) => {
+		await pcpApi.updatePcpSettings( { enablePayNow: false } );
+	} );
+
+	for ( const testOrder of classicCartPayNowOffData ) {
+		testSubscriptionExpress( testOrder, 'classicCart' );
+	}
+
+	test.afterAll( async ( { pcpApi } ) => {
+		await pcpApi.updatePcpSettings( { enablePayNow: true } );
+	} );
+} );
 
 test.describe( 'PayPal Subscription', () => {
 	test.beforeAll( async ( { utils, pcpApi } ) => {
