@@ -39,9 +39,10 @@ tests/inc/inpsyde/
 # QA and tests
 playwright-utils
 playwright-report*
+.playwright-mcp
 snapshots
 storage-states
-test-results
+test-results*
 /tests/qa/resources/files/woocommerce-paypal-payments*.zip
 /tests/qa/resources/files/woocommerce-subscriptions*.zip
 .google-session.json
