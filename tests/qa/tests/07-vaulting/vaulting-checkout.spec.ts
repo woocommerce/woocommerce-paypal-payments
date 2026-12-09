@@ -33,9 +33,9 @@ for ( const testOrder of vaultedPaymentMethodData ) {
 	testVaultedPaymentMethod( testOrder );
 }
 
-const { checkoutData, checkoutPayNowOffData } = vaultingExpress;
+const { checkoutPayNowOnData, checkoutPayNowOffData } = vaultingExpress;
 
-for ( const testOrder of checkoutData ) {
+for ( const testOrder of checkoutPayNowOnData ) {
 	testVaultingExpress( testOrder, 'checkout' );
 }
 

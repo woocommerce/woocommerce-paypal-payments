@@ -7,9 +7,9 @@ import { vaultingExpress } from './_test-data';
 import { testVaultingExpress } from './_test-scenarios';
 
 const {
-	productData,
-	cartData,
-	miniCartData,
+	productPayNowOnData,
+	cartPayNowOnData,
+	miniCartPayNowOnData,
 	productPayNowOffData,
 	cartPayNowOffData,
 	miniCartPayNowOffData,
@@ -23,11 +23,11 @@ test.beforeAll( async ( { utils } ) => {
  * Pay Now on
  */
 
-for ( const testOrder of productData ) {
+for ( const testOrder of productPayNowOnData ) {
 	testVaultingExpress( testOrder, 'product' );
 }
 
-for ( const testOrder of cartData ) {
+for ( const testOrder of cartPayNowOnData ) {
 	testVaultingExpress( testOrder, 'cart' );
 }
 
@@ -39,7 +39,7 @@ test.describe( () => {
 		} );
 	} );
 
-	for ( const testOrder of miniCartData ) {
+	for ( const testOrder of miniCartPayNowOnData ) {
 		testVaultingExpress( testOrder, 'miniCart' );
 	}
 

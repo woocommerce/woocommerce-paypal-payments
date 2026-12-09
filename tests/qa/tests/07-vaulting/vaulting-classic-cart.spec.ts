@@ -9,7 +9,7 @@ import {
 } from './_test-scenarios';
 
 const { savePaymentMethodData, vaultedPaymentMethodData } = vaultingClassicCart;
-const { classicCartData, classicCartPayNowOffData } = vaultingExpress;
+const { classicCartPayNowOnData, classicCartPayNowOffData } = vaultingExpress;
 
 const { testSavePaymentMethod, testVaultedPaymentMethod } =
 	testVaultingClassicCart;
@@ -26,7 +26,7 @@ for ( const testOrder of vaultedPaymentMethodData ) {
 	testVaultedPaymentMethod( testOrder );
 }
 
-for ( const testOrder of classicCartData ) {
+for ( const testOrder of classicCartPayNowOnData ) {
 	testVaultingExpress( testOrder, 'classicCart' );
 }
 
