@@ -335,6 +335,50 @@ class SubscriptionHelperTest extends TestCase
 	}
 
 	/**
+	 * GIVEN WooCommerce Subscriptions is active and a cart with a given number of lines and units
+	 * AND a filtered cart count that always reports one unit
+	 * WHEN cart_contains_only_one_item() is called
+	 * THEN it is true only for a single line holding a single unit
+	 * AND a single line with several units counts as more than one item
+	 * AND the filtered count does not change the result
+	 *
+	 * @dataProvider cart_contents_provider
+	 */
+	public function test_cart_contains_only_one_item_counts_units_not_lines(
+		array $quantities,
+		bool $expected
+	): void {
+		$lines = array_map(
+			static fn( int $quantity ): array => array( 'quantity' => $quantity ),
+			$quantities
+		);
+
+		$cart = Mockery::mock( \WC_Cart::class );
+		$cart->allows( 'is_empty' )->andReturn( empty( $quantities ) );
+		$cart->allows( 'get_cart' )->andReturn( $lines );
+		// A filter can report fewer units than the cart holds. Verify it does not change the result.
+		$cart->allows( 'get_cart_contents_count' )->andReturn( 1 );
+
+		$wc       = new \stdClass();
+		$wc->cart = $cart;
+		when( 'WC' )->justReturn( $wc );
+
+		$helper = Mockery::mock( SubscriptionHelper::class )->makePartial();
+		$helper->shouldReceive( 'plugin_is_active' )->andReturn( true );
+
+		$this->assertSame( $expected, $helper->cart_contains_only_one_item() );
+	}
+
+	public function cart_contents_provider(): array {
+		return array(
+			'empty cart'                       => array( array(), false ),
+			'one line with one unit'           => array( array( 1 ), true ),
+			'one line with ten units'          => array( array( 10 ), false ),
+			'two lines with one unit each'     => array( array( 1, 1 ), false ),
+		);
+	}
+
+	/**
 	 * Builds a partial mock of SubscriptionHelper so `locations_with_subscription_product()`
 	 * runs for real while its individual signal methods return fixed, arranged values.
 	 */
@@ -482,4 +526,364 @@ class SubscriptionHelperTest extends TestCase
 
 		$this->assertFalse( $helper->subscription_cart_processable( $settings_provider ) );
 	}
+
+	/**
+	 * GIVEN a PayPal subscription
+	 * WHEN paypal_subscription_pays_for_plan() inspects its status and billing terms
+	 * THEN it returns true only if the subscription is ACTIVE, billing started with the activation
+	 *      and the plan is not overridden
+	 *
+	 * @dataProvider paypal_subscription_terms_provider
+	 */
+	public function test_paypal_subscription_pays_for_plan( array $terms, bool $expected ): void {
+		$this->assertSame( $expected, ( new SubscriptionHelper() )->paypal_subscription_pays_for_plan( (object) $terms ) );
+	}
+
+	public function paypal_subscription_terms_provider(): array {
+		return array(
+			'recorded sandbox response: regular plan, first payment taken at checkout' => array(
+				array(
+					'status'             => 'ACTIVE',
+					'start_time'         => '2026-11-16T15:03:41Z',
+					'status_update_time' => '2026-11-16T15:03:55Z',
+					'plan_overridden'    => false,
+				),
+				true,
+			),
+			'started and activated at once'         => array(
+				array(
+					'status'             => 'ACTIVE',
+					'start_time'         => '2026-01-10T10:00:40Z',
+					'status_update_time' => '2026-01-10T10:00:40Z',
+				),
+				true,
+			),
+			'starts a month after the activation'   => array(
+				array(
+					'status'             => 'ACTIVE',
+					'start_time'         => '2026-02-10T10:00:00Z',
+					'status_update_time' => '2026-01-10T10:00:40Z',
+					'plan_overridden'    => false,
+				),
+				false,
+			),
+			'starts a minute after the activation'  => array(
+				array(
+					'status'             => 'ACTIVE',
+					'start_time'         => '2026-01-10T10:01:40Z',
+					'status_update_time' => '2026-01-10T10:00:40Z',
+				),
+				false,
+			),
+			'activation time missing'               => array(
+				array(
+					'status'     => 'ACTIVE',
+					'start_time' => '2026-01-10T10:00:00Z',
+				),
+				false,
+			),
+			'start time missing'                    => array(
+				array(
+					'status'             => 'ACTIVE',
+					'status_update_time' => '2026-01-10T10:00:40Z',
+				),
+				false,
+			),
+			'plan overridden'                       => array(
+				array(
+					'status'             => 'ACTIVE',
+					'start_time'         => '2026-01-10T10:00:00Z',
+					'status_update_time' => '2026-01-10T10:00:40Z',
+					'plan_overridden'    => true,
+				),
+				false,
+			),
+			'approved but not yet active'           => array(
+				array(
+					'status'             => 'APPROVED',
+					'start_time'         => '2026-01-10T10:00:00Z',
+					'status_update_time' => '2026-01-10T10:00:40Z',
+					'plan_overridden'    => false,
+				),
+				false,
+			),
+			'status missing'                        => array(
+				array(
+					'start_time'         => '2026-01-10T10:00:00Z',
+					'status_update_time' => '2026-01-10T10:00:40Z',
+					'plan_overridden'    => false,
+				),
+				false,
+			),
+		);
+	}
+
+	/**
+	 * GIVEN the current page is a subscription product connected to a PayPal plan
+	 * AND the cart holds a product without a plan
+	 * WHEN the plan id is looked up
+	 * THEN paypal_subscription_id() returns the plan of the page
+	 * AND paypal_plan_id_from_cart() ignores the page and returns no plan
+	 */
+	public function test_paypal_plan_id_from_cart_ignores_current_page_product(): void {
+		$page_product = Mockery::mock( \WC_Product::class );
+		$page_product->shouldReceive( 'get_type' )->andReturn( 'subscription' );
+		$page_product->shouldReceive( 'meta_exists' )->with( 'ppcp_subscription_plan' )->andReturn( true );
+		$page_product->shouldReceive( 'get_meta' )->with( 'ppcp_subscription_plan' )->andReturn( array( 'id' => 'PLAN-PAGE' ) );
+
+		$cart_product = Mockery::mock( \WC_Product::class );
+		$cart_product->shouldReceive( 'get_type' )->andReturn( 'simple' );
+
+		when( 'wc_get_product' )->alias(
+			static function ( $product_id = false ) use ( $page_product, $cart_product ) {
+				return $product_id ? $cart_product : $page_product;
+			}
+		);
+
+		$cart = Mockery::mock( \WC_Cart::class );
+		$cart->shouldReceive( 'is_empty' )->andReturn( false );
+		$cart->shouldReceive( 'get_cart_contents' )->andReturn( array( array( 'product_id' => 12 ) ) );
+
+		$wc       = Mockery::mock();
+		$wc->cart = $cart;
+		when( 'WC' )->justReturn( $wc );
+
+		$helper = Mockery::mock( SubscriptionHelper::class )->makePartial();
+		$helper->shouldReceive( 'current_product_is_subscription' )->andReturn( true );
+
+		$this->assertSame( 'PLAN-PAGE', $helper->paypal_subscription_id() );
+		$this->assertSame( '', $helper->paypal_plan_id_from_cart() );
+	}
+
+	/**
+	 * GIVEN a variable subscription whose first variation is connected to a PayPal plan
+	 * AND whose second variation is not
+	 * WHEN the plan of the cart is looked up with one of the variations in the cart
+	 * THEN the plan of that variation is returned, never the plan of a sibling variation
+	 *
+	 * @dataProvider variation_in_cart_provider
+	 */
+	public function test_paypal_plan_id_from_cart_uses_the_variation_in_the_cart( int $variation_id, string $expected ): void {
+		$parent = Mockery::mock( \WC_Product_Variable::class );
+		$parent->allows( 'get_type' )->andReturn( 'variable-subscription' );
+		// Walking the siblings would find the connected variation first for both cases.
+		$parent->allows( 'get_available_variations' )->andReturn(
+			array(
+				array( 'variation_id' => 21 ),
+				array( 'variation_id' => 22 ),
+			)
+		);
+
+		$connected = Mockery::mock( \WC_Product::class );
+		$connected->allows( 'meta_exists' )->with( 'ppcp_subscription_plan' )->andReturn( true );
+		$connected->allows( 'get_meta' )->with( 'ppcp_subscription_plan' )->andReturn( array( 'id' => 'PLAN-BASIC' ) );
+
+		$not_connected = Mockery::mock( \WC_Product::class );
+		$not_connected->allows( 'meta_exists' )->with( 'ppcp_subscription_plan' )->andReturn( false );
+
+		$this->stub_products(
+			array(
+				20 => $parent,
+				21 => $connected,
+				22 => $not_connected,
+			)
+		);
+
+		$cart = Mockery::mock( \WC_Cart::class );
+		$cart->allows( 'is_empty' )->andReturn( false );
+		$cart->allows( 'get_cart_contents' )->andReturn(
+			array(
+				array(
+					'product_id'   => 20,
+					'variation_id' => $variation_id,
+				),
+			)
+		);
+
+		$wc       = new \stdClass();
+		$wc->cart = $cart;
+		when( 'WC' )->justReturn( $wc );
+
+		$helper = Mockery::mock( SubscriptionHelper::class )->makePartial();
+		$helper->allows( 'current_product_is_subscription' )->andReturn( false );
+
+		$this->assertSame( $expected, $helper->paypal_plan_id_from_cart() );
+		$this->assertSame( $expected, $helper->paypal_subscription_id() );
+	}
+
+	public function variation_in_cart_provider(): array {
+		return array(
+			'variation connected to a plan' => array( 21, 'PLAN-BASIC' ),
+			'variation without a plan'      => array( 22, '' ),
+		);
+	}
+
+	/**
+	 * GIVEN a cart that is missing, holds several lines, or holds a line of more than one unit
+	 * WHEN the plan of the only cart item is looked up
+	 * THEN no plan is returned, so no approval can match it
+	 *
+	 * @dataProvider carts_without_a_single_unit_line_provider
+	 */
+	public function test_paypal_plan_id_of_only_cart_item_is_empty_unless_cart_holds_one_unit( ?array $cart_lines ): void {
+		$this->stub_cart_lines( $cart_lines );
+		$this->stub_products(
+			array(
+				12 => $this->product_with_plan( 'PLAN-12' ),
+				13 => $this->product_with_plan( 'PLAN-13' ),
+			)
+		);
+
+		$this->assertSame( '', ( new SubscriptionHelper() )->paypal_plan_id_of_only_cart_item() );
+	}
+
+	public function carts_without_a_single_unit_line_provider(): array {
+		return array(
+			'no cart available'                         => array( null ),
+			'empty cart'                                => array( array() ),
+			'two lines that both hold a plan product'   => array(
+				array(
+					'a' => array( 'product_id' => 12, 'variation_id' => 0, 'quantity' => 1 ),
+					'b' => array( 'product_id' => 13, 'variation_id' => 0, 'quantity' => 1 ),
+				),
+			),
+			'one line with a quantity of two'           => array(
+				array( 'a' => array( 'product_id' => 12, 'variation_id' => 0, 'quantity' => 2 ) ),
+			),
+			'one line with a fractional quantity'       => array(
+				array( 'a' => array( 'product_id' => 12, 'variation_id' => 0, 'quantity' => 1.5 ) ),
+			),
+		);
+	}
+
+	/**
+	 * GIVEN a cart with one unit of a subscription product connected to a PayPal plan
+	 * WHEN the plan of the only cart item is looked up
+	 * THEN the plan id of that product is returned
+	 * AND a quantity given as the float 1.0 counts as one unit
+	 *
+	 * @dataProvider single_unit_quantity_provider
+	 *
+	 * @param int|float $quantity
+	 */
+	public function test_paypal_plan_id_of_only_cart_item_returns_plan_of_single_unit_product( $quantity ): void {
+		$this->stub_cart_lines( array( 'a' => array( 'product_id' => 12, 'variation_id' => 0, 'quantity' => $quantity ) ) );
+		$this->stub_products( array( 12 => $this->product_with_plan( 'PLAN-12' ) ) );
+
+		$this->assertSame( 'PLAN-12', ( new SubscriptionHelper() )->paypal_plan_id_of_only_cart_item() );
+	}
+
+	public function single_unit_quantity_provider(): array {
+		return array(
+			'integer quantity of one' => array( 1 ),
+			'float quantity of one'   => array( 1.0 ),
+		);
+	}
+
+	/**
+	 * GIVEN a cart with one unit of a variation that has its own PayPal plan
+	 * AND the parent product is connected to a different plan
+	 * WHEN the plan of the only cart item is looked up
+	 * THEN the plan of the variation is returned, not the plan of the parent
+	 */
+	public function test_paypal_plan_id_of_only_cart_item_prefers_plan_of_the_variation(): void {
+		$this->stub_cart_lines( array( 'a' => array( 'product_id' => 20, 'variation_id' => 21, 'quantity' => 1 ) ) );
+		$this->stub_products(
+			array(
+				20 => $this->product_with_plan( 'PLAN-PARENT' ),
+				21 => $this->product_with_plan( 'PLAN-VARIATION' ),
+			)
+		);
+
+		$this->assertSame( 'PLAN-VARIATION', ( new SubscriptionHelper() )->paypal_plan_id_of_only_cart_item() );
+	}
+
+	/**
+	 * GIVEN a cart with one unit of a variation that has no PayPal plan
+	 * AND a sibling variation and the parent product are connected to plans
+	 * WHEN the plan of the only cart item is looked up
+	 * THEN no plan is returned, since only the variation in the cart is consulted
+	 */
+	public function test_paypal_plan_id_of_only_cart_item_ignores_plans_of_siblings_and_parent(): void {
+		$this->stub_cart_lines( array( 'a' => array( 'product_id' => 20, 'variation_id' => 22, 'quantity' => 1 ) ) );
+		$this->stub_products(
+			array(
+				20 => $this->product_with_plan( 'PLAN-PARENT' ),
+				21 => $this->product_with_plan( 'PLAN-SIBLING' ),
+				22 => $this->product_with_plan( null ),
+			)
+		);
+
+		$this->assertSame( '', ( new SubscriptionHelper() )->paypal_plan_id_of_only_cart_item() );
+	}
+
+	/**
+	 * GIVEN a cart with one unit of a product that is not connected to a PayPal plan
+	 * WHEN the plan of the only cart item is looked up
+	 * THEN no plan is returned
+	 */
+	public function test_paypal_plan_id_of_only_cart_item_is_empty_for_product_without_plan(): void {
+		$this->stub_cart_lines( array( 'a' => array( 'product_id' => 12, 'variation_id' => 0, 'quantity' => 1 ) ) );
+		$this->stub_products( array( 12 => $this->product_with_plan( null ) ) );
+
+		$this->assertSame( '', ( new SubscriptionHelper() )->paypal_plan_id_of_only_cart_item() );
+	}
+
+	/**
+	 * @param array<string, array<string, mixed>>|null $lines Cart lines, or null when WC()->cart is not available.
+	 */
+	private function stub_cart_lines( ?array $lines ): void {
+		$cart = null;
+		if ( null !== $lines ) {
+			$cart = Mockery::mock( \WC_Cart::class );
+			$cart->allows( 'get_cart' )->andReturn( $lines );
+		}
+
+		$wc       = new \stdClass();
+		$wc->cart = $cart;
+		when( 'WC' )->justReturn( $wc );
+	}
+
+	/**
+	 * @param array<int, \WC_Product> $products Products by id.
+	 */
+	private function stub_products( array $products ): void {
+		when( 'wc_get_product' )->alias(
+			static function ( $product_id = false ) use ( $products ) {
+				return $products[ $product_id ] ?? false;
+			}
+		);
+	}
+
+	private function product_with_plan( ?string $plan_id ): \WC_Product {
+		$product = Mockery::mock( \WC_Product::class );
+		$product->allows( 'get_meta' )
+			->with( 'ppcp_subscription_plan' )
+			->andReturn( null === $plan_id ? '' : array( 'id' => $plan_id ) );
+
+		return $product;
+	}
+
+	/**
+	 * GIVEN a PayPal subscription ID
+	 * WHEN paypal_subscription_is_linked() looks up WC subscriptions by their ppcp_subscription meta
+	 * THEN it returns true only if a WC subscription carries that ID
+	 */
+	public function test_paypal_subscription_is_linked_looks_up_wc_subscriptions_by_meta(): void {
+		when( 'wcs_get_subscriptions' )->alias(
+			static function ( array $args ): array {
+				$query = $args['meta_query'][0];
+
+				return 'ppcp_subscription' === $query['key'] && 'I-USED' === $query['value']
+					? array( 1 => Mockery::mock( WC_Subscription::class ) )
+					: array();
+			}
+		);
+
+		$helper = new SubscriptionHelper();
+
+		$this->assertTrue( $helper->paypal_subscription_is_linked( 'I-USED' ) );
+		$this->assertFalse( $helper->paypal_subscription_is_linked( 'I-NEW' ) );
+	}
+
 }

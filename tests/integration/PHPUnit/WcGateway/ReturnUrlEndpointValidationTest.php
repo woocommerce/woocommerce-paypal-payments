@@ -17,12 +17,14 @@ use WooCommerce\PayPalCommerce\ApiClient\Entity\PaymentSource;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\Payments;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\PurchaseUnit;
 use WooCommerce\PayPalCommerce\Session\SessionHandler;
+use WooCommerce\PayPalCommerce\Tests\Integration\Fixtures\PayPalOrderPresets;
 use WooCommerce\PayPalCommerce\Tests\Integration\IntegrationMockedTestCase;
 use WooCommerce\PayPalCommerce\Tests\Integration\Traits\HandlesWcAjaxEndpoints;
 use WooCommerce\PayPalCommerce\WcGateway\Endpoint\CompletedReturnSession;
 use WooCommerce\PayPalCommerce\WcGateway\Endpoint\ReturnUrlEndpoint;
 use WooCommerce\PayPalCommerce\WcGateway\Gateway\CreditCardGateway;
 use WooCommerce\PayPalCommerce\WcGateway\Gateway\PayPalGateway;
+use WooCommerce\PayPalCommerce\WcGateway\Processor\OrderProcessor;
 
 /**
  * Marker exception used to halt ReturnUrlEndpoint::handle_request() before it
@@ -90,6 +92,10 @@ class ReturnUrlEndpointValidationTest extends IntegrationMockedTestCase {
 	 */
 	private $redirect_filter = null;
 
+	private ?SessionHandler $session_handler_to_reset = null;
+
+	private ?string $secret_token_to_delete = null;
+
 	/**
 	 * @var array<string, mixed> Stored gateway settings by gateway ID (false when absent), restored in tearDown.
 	 */
@@ -152,6 +158,15 @@ class ReturnUrlEndpointValidationTest extends IntegrationMockedTestCase {
 
 		unset( WC()->payment_gateways()->payment_gateways[ ReturnUrlEndpointTestGateway::ID ] );
 
+		if ( null !== $this->session_handler_to_reset ) {
+			$this->session_handler_to_reset->destroy_session_data();
+			$this->session_handler_to_reset = null;
+		}
+		if ( null !== $this->secret_token_to_delete ) {
+			delete_transient( 'ppcp_ru_' . $this->secret_token_to_delete );
+			$this->secret_token_to_delete = null;
+		}
+
 		// Reset so this class does not leak an authenticated current user into
 		// classes that run after it in the same PHPUnit process.
 		wp_set_current_user( 0 );
@@ -209,7 +224,7 @@ class ReturnUrlEndpointValidationTest extends IntegrationMockedTestCase {
 			$_GET['ppcp_return_nonce'] = $provided_nonce;
 		}
 
-		$paypal_order          = $this->create_paypal_order_double( OrderStatus::CREATED, (string) $order->get_id() );
+		$paypal_order          = $this->create_paypal_order_double( OrderStatus::CREATED, (string) $order->get_id(), $token );
 		$captured_if_leaked    = $this->create_captured_paypal_order_double( (string) $order->get_id() );
 
 		$order_endpoint = Mockery::mock( OrderEndpoint::class )->shouldIgnoreMissing();
@@ -231,6 +246,7 @@ class ReturnUrlEndpointValidationTest extends IntegrationMockedTestCase {
 			$order_endpoint,
 			$session_handler,
 			Mockery::mock( LoggerInterface::class )->shouldIgnoreMissing(),
+			Mockery::mock( OrderProcessor::class ),
 			new CompletedReturnSession()
 		);
 
@@ -298,7 +314,7 @@ class ReturnUrlEndpointValidationTest extends IntegrationMockedTestCase {
 			$_GET['ppcp_return_nonce'] = $provided_nonce;
 		}
 
-		$paypal_order = $this->create_paypal_order_double( OrderStatus::APPROVED, (string) $order->get_id() );
+		$paypal_order = $this->create_paypal_order_double( OrderStatus::APPROVED, (string) $order->get_id(), $token );
 
 		$order_endpoint = Mockery::mock( OrderEndpoint::class )->shouldIgnoreMissing();
 		$order_endpoint->shouldReceive( 'order' )->with( $token )->andReturn( $paypal_order );
@@ -316,6 +332,7 @@ class ReturnUrlEndpointValidationTest extends IntegrationMockedTestCase {
 			$order_endpoint,
 			$session_handler,
 			Mockery::mock( LoggerInterface::class )->shouldIgnoreMissing(),
+			Mockery::mock( OrderProcessor::class ),
 			new CompletedReturnSession()
 		);
 
@@ -357,7 +374,7 @@ class ReturnUrlEndpointValidationTest extends IntegrationMockedTestCase {
 		$_GET['token']             = $token;
 		$_GET['ppcp_return_nonce'] = $real_secret;
 
-		$approved_order = $this->create_paypal_order_double( OrderStatus::APPROVED, (string) $order->get_id() );
+		$approved_order = $this->create_paypal_order_double( OrderStatus::APPROVED, (string) $order->get_id(), $token );
 		$captured_order = $this->create_captured_paypal_order_double( (string) $order->get_id() );
 
 		$order_endpoint = Mockery::mock( OrderEndpoint::class )->shouldIgnoreMissing();
@@ -383,6 +400,7 @@ class ReturnUrlEndpointValidationTest extends IntegrationMockedTestCase {
 			$order_endpoint,
 			$session_handler,
 			Mockery::mock( LoggerInterface::class )->shouldIgnoreMissing(),
+			$c->get( 'wcgateway.order-processor' ),
 			new CompletedReturnSession()
 		);
 
@@ -395,6 +413,87 @@ class ReturnUrlEndpointValidationTest extends IntegrationMockedTestCase {
 		$refreshed = wc_get_order( $order->get_id() );
 		$this->assertSame( 'processing', $refreshed->get_status() );
 		$this->assertNotEmpty( $refreshed->get_transaction_id() );
+	}
+
+	/**
+	 * GIVEN a guest's pending WC order that uses the PayPal gateway
+	 * AND a PayPal order for it that the buyer has not approved yet, with a valid return secret
+	 * AND the current session holds a different, approved and uncaptured PayPal order
+	 * WHEN the return URL is opened, through the real PayPalGateway and OrderProcessor
+	 * THEN the PayPal order of the session is neither patched nor captured
+	 * AND the guest's WC order stays pending
+	 * AND the session still holds its PayPal order
+	 */
+	public function test_return_for_unapproved_order_does_not_pay_it_with_the_approved_order_of_the_session(): void {
+		$guest_order = $this->getConfiguredOrder( 0, PayPalGateway::ID, array( 'simple' ), array(), false );
+		$other_order = $this->getConfiguredOrder( 0, PayPalGateway::ID, array( 'simple' ), array(), false );
+
+		$token = 'PP-RETURN-UNAPPROVED-' . uniqid();
+		$secret = 'the-real-bound-secret-' . uniqid();
+		set_transient( 'ppcp_ru_' . $token, $secret, DAY_IN_SECONDS );
+
+		$_GET['token']             = $token;
+		$_GET['ppcp_return_nonce'] = $secret;
+
+		$returned_paypal_order = $this->create_paypal_order_double( OrderStatus::PAYER_ACTION_REQUIRED, (string) $guest_order->get_id(), $token );
+		$session_paypal_id     = 'PP-SESSION-APPROVED-' . uniqid();
+		$captured_paypal_order = $this->create_captured_paypal_order_double( (string) $guest_order->get_id() );
+
+		$patched_ids  = array();
+		$captured_ids = array();
+
+		$order_endpoint = Mockery::mock( OrderEndpoint::class )->shouldIgnoreMissing();
+		$order_endpoint->shouldReceive( 'order' )->with( $token )->andReturn( $returned_paypal_order );
+		$order_endpoint->shouldReceive( 'patch_order_with' )->andReturnUsing(
+			static function ( Order $order ) use ( &$patched_ids ): Order {
+				$patched_ids[] = $order->id();
+				return $order;
+			}
+		);
+		$order_endpoint->shouldReceive( 'capture' )->andReturnUsing(
+			static function ( Order $order ) use ( &$captured_ids, $captured_paypal_order ): Order {
+				$captured_ids[] = $order->id();
+				return $captured_paypal_order;
+			}
+		);
+
+		$c               = $this->bootstrapModule( array( 'api.endpoint.order' => fn() => $order_endpoint ) );
+		$session_paypal_order = $c->get( 'api.factory.order' )->from_paypal_response(
+			json_decode(
+				(string) wp_json_encode(
+					PayPalOrderPresets::order(
+						$session_paypal_id,
+						OrderStatus::APPROVED,
+						(string) $other_order->get_id(),
+						(string) $other_order->get_total()
+					)
+				)
+			)
+		);
+		$order_endpoint->shouldReceive( 'order' )->with( $session_paypal_id )->andReturn( $session_paypal_order );
+
+		$session_handler = $c->get( 'session.handler' );
+		$session_handler->replace_order( $session_paypal_order );
+		$this->session_handler_to_reset = $session_handler;
+		$this->secret_token_to_delete   = $token;
+
+		$endpoint = new ReturnUrlEndpoint(
+			$c->get( 'wcgateway.paypal-gateway' ),
+			$order_endpoint,
+			$session_handler,
+			Mockery::mock( LoggerInterface::class )->shouldIgnoreMissing(),
+			$c->get( 'wcgateway.order-processor' ),
+			new CompletedReturnSession()
+		);
+
+		$this->invoke_and_halt_before_exit( $endpoint );
+
+		$session_order_id_after = $session_handler->order() ? $session_handler->order()->id() : null;
+
+		$this->assertSame( array(), $patched_ids );
+		$this->assertSame( array(), $captured_ids );
+		$this->assertSame( 'pending', wc_get_order( $guest_order->get_id() )->get_status() );
+		$this->assertSame( $session_paypal_id, $session_order_id_after );
 	}
 
 	/**
@@ -420,7 +519,7 @@ class ReturnUrlEndpointValidationTest extends IntegrationMockedTestCase {
 		$_GET['token']             = $token;
 		$_GET['ppcp_return_nonce'] = $secret;
 
-		$approved_order = $this->create_paypal_order_double( OrderStatus::APPROVED, (string) $order->get_id() );
+		$approved_order = $this->create_paypal_order_double( OrderStatus::APPROVED, (string) $order->get_id(), $token );
 
 		$order_endpoint = Mockery::mock( OrderEndpoint::class )->shouldIgnoreMissing();
 		$order_endpoint->shouldReceive( 'order' )->andReturn( $approved_order );
@@ -641,6 +740,7 @@ class ReturnUrlEndpointValidationTest extends IntegrationMockedTestCase {
 			$order_endpoint,
 			Mockery::mock( SessionHandler::class )->shouldIgnoreMissing(),
 			Mockery::mock( LoggerInterface::class )->shouldIgnoreMissing(),
+			Mockery::mock( OrderProcessor::class ),
 			new CompletedReturnSession()
 		);
 	}
@@ -680,6 +780,7 @@ class ReturnUrlEndpointValidationTest extends IntegrationMockedTestCase {
 			$order_endpoint,
 			$session_handler,
 			Mockery::mock( LoggerInterface::class )->shouldIgnoreMissing(),
+			Mockery::mock( OrderProcessor::class ),
 			new CompletedReturnSession()
 		);
 	}
@@ -731,7 +832,7 @@ class ReturnUrlEndpointValidationTest extends IntegrationMockedTestCase {
 	 * before any capture happens. Its amount mirrors the WC order, so
 	 * OrderProcessor::patch_order() sees an unchanged amount.
 	 */
-	private function create_paypal_order_double( string $status, string $custom_id ): Order {
+	private function create_paypal_order_double( string $status, string $custom_id, string $paypal_id ): Order {
 		$order_status = Mockery::mock( OrderStatus::class );
 		$order_status->shouldReceive( 'is' )->with( $status )->andReturn( true );
 		$order_status->shouldReceive( 'is' )->andReturn( false )->byDefault();
@@ -746,7 +847,7 @@ class ReturnUrlEndpointValidationTest extends IntegrationMockedTestCase {
 		);
 
 		$paypal_order = Mockery::mock( Order::class )->shouldIgnoreMissing();
-		$paypal_order->shouldReceive( 'id' )->andReturn( 'PP-ORDER-' . uniqid() );
+		$paypal_order->shouldReceive( 'id' )->andReturn( $paypal_id );
 		$paypal_order->shouldReceive( 'intent' )->andReturn( 'CAPTURE' );
 		$paypal_order->shouldReceive( 'status' )->andReturn( $order_status );
 		$paypal_order->shouldReceive( 'purchase_units' )->andReturn( array( $purchase_unit ) );

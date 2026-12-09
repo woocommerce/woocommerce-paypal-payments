@@ -18,4 +18,9 @@ return array(
 			$container->get( 'woocommerce.logger.woocommerce' )
 		);
 	},
+	'wc-payment-tokens.vault-customer-ownership' => static function ( ContainerInterface $container ): VaultCustomerOwnership {
+		return new VaultCustomerOwnership(
+			$container->get( 'woocommerce.logger.woocommerce' )
+		);
+	},
 );

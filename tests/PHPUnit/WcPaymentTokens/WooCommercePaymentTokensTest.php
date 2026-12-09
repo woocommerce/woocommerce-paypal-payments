@@ -35,7 +35,7 @@ class WooCommercePaymentTokensTest extends TestCase
 
 		$this->sut = new WooCommercePaymentTokens(
 			$this->payment_tokens_endpoint,
-			Mockery::mock(LoggerInterface::class)
+			Mockery::mock(LoggerInterface::class)->shouldIgnoreMissing()
 		);
 	}
 

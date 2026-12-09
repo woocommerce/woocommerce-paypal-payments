@@ -12,6 +12,7 @@ use WooCommerce\PayPalCommerce\StoreSync\Schema\Money;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\Order as PayPalOrder;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\Shipping;
 use WooCommerce\PayPalCommerce\ApiClient\Factory\ShippingFactory;
+use WooCommerce\PayPalCommerce\ApiClient\Helper\PayPalOrderLock;
 use WooCommerce\PayPalCommerce\OrderEndpoints\Helper\WooCommerceOrderCreator;
 use WooCommerce\PayPalCommerce\Button\Session\CartData;
 use WooCommerce\PayPalCommerce\StoreSync\CartValidation\CouponValidator\AppliedCouponsBuilder;
@@ -42,8 +43,17 @@ class AgenticCheckoutProcessorTest extends TestCase {
 			Mockery::mock( AgenticCartBuilder::class ),
 			Mockery::mock( AppliedCouponsBuilder::class ),
 			$shipping_factory,
-			$logger
+			$logger,
+			$this->free_lock()
 		);
+	}
+
+	private function free_lock(): PayPalOrderLock {
+		$lock = Mockery::mock( PayPalOrderLock::class );
+		$lock->allows( 'acquire' )->andReturn( true );
+		$lock->allows( 'release' );
+
+		return $lock;
 	}
 
 	/**
@@ -273,7 +283,8 @@ class AgenticCheckoutProcessorTest extends TestCase {
 			Mockery::mock( AgenticCartBuilder::class ),
 			Mockery::mock( AppliedCouponsBuilder::class ),
 			Mockery::mock( ShippingFactory::class ),
-			$logger
+			$logger,
+			$this->free_lock()
 		);
 
 		$payment_method = Mockery::mock( PaymentMethod::class );

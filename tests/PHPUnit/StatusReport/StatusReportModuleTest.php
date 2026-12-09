@@ -28,10 +28,6 @@ class StatusReportModuleTest extends TestCase
 		when('wp_parse_url')->alias('parse_url');
 		when('get_option')->justReturn([]);
 
-		if (!defined('MINUTE_IN_SECONDS')) {
-			define('MINUTE_IN_SECONDS', 60);
-		}
-
 		$this->sut = new StatusReportModule();
 	}
 
