@@ -1024,6 +1024,22 @@ class SdkV6Manager
         return array('product' => $product, 'order_total' => (float) $product->get_price('raw'));
     }
     /**
+     * PayPal locates the buyer by IP and rejects a Venmo session outside the US,
+     * so sandbox testers elsewhere simulate the billing country instead.
+     */
+    private function test_buyer_country(): string
+    {
+        // constant(): the WordPress stubs declare WP_DEBUG as false.
+        if (!$this->environment->is_sandbox() || !defined('WP_DEBUG') || !constant('WP_DEBUG')) {
+            return '';
+        }
+        if (!WC()->customer instanceof \WC_Customer) {
+            return '';
+        }
+        $billing_country = WC()->customer->get_billing_country();
+        return strlen($billing_country) === 2 ? $billing_country : '';
+    }
+    /**
      * The configuration data for the SDK v6 bootstrap script.
      *
      * Also consumed by the block payment method (V6PaymentMethod), which
@@ -1070,6 +1086,7 @@ class SdkV6Manager
             'currency' => get_woocommerce_currency(),
             'amount' => $this->transaction_amount(),
             'buyer_country' => $buyer_country,
+            'test_buyer_country' => $this->test_buyer_country(),
             'merchant_country' => $this->iso_merchant_country(),
             'locale' => SdkLocale::from_wp_locale(get_locale()),
             'bn_code' => $this->partner_attribution->get_bn_code(),

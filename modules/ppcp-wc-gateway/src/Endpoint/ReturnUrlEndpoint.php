@@ -20,6 +20,7 @@ use WooCommerce\PayPalCommerce\ApiClient\Exception\RuntimeException;
 use WooCommerce\PayPalCommerce\Webhooks\CustomIds;
 use WooCommerce\PayPalCommerce\WcGateway\Gateway\CreditCardGateway;
 use WooCommerce\PayPalCommerce\WcGateway\Gateway\PayPalGateway;
+use WooCommerce\PayPalCommerce\WcGateway\Processor\OrderProcessor;
 /**
  * Class ReturnUrlEndpoint
  */
@@ -50,6 +51,7 @@ class ReturnUrlEndpoint
      * @var LoggerInterface
      */
     protected $logger;
+    private OrderProcessor $order_processor;
     /**
      * Verifies the single-use secret that the return URL carries.
      */
@@ -72,18 +74,20 @@ class ReturnUrlEndpoint
      * @param OrderEndpoint          $order_endpoint           The Order Endpoint.
      * @param SessionHandler         $session_handler          The session handler.
      * @param LoggerInterface        $logger                   The logger.
+     * @param OrderProcessor         $order_processor          The order processor.
      * @param CompletedReturnSession $completed_return_session Remembers a successful return.
      * @param ReturnUrlSecret|null   $return_url_secret        Verifies the return URL secret.
      *                                                         Defaults to a real instance, so
      *                                                         that a caller can never turn the
      *                                                         authorization test off by accident.
      */
-    public function __construct(PayPalGateway $gateway, OrderEndpoint $order_endpoint, SessionHandler $session_handler, LoggerInterface $logger, \WooCommerce\PayPalCommerce\WcGateway\Endpoint\CompletedReturnSession $completed_return_session, ?ReturnUrlSecret $return_url_secret = null)
+    public function __construct(PayPalGateway $gateway, OrderEndpoint $order_endpoint, SessionHandler $session_handler, LoggerInterface $logger, OrderProcessor $order_processor, \WooCommerce\PayPalCommerce\WcGateway\Endpoint\CompletedReturnSession $completed_return_session, ?ReturnUrlSecret $return_url_secret = null)
     {
         $this->gateway = $gateway;
         $this->order_endpoint = $order_endpoint;
         $this->session_handler = $session_handler;
         $this->logger = $logger;
+        $this->order_processor = $order_processor;
         $this->completed_return_session = $completed_return_session;
         $this->return_url_secret = $return_url_secret ?? new ReturnUrlSecret();
     }
@@ -146,6 +150,10 @@ class ReturnUrlEndpoint
         // Handle 3DS completion if needed.
         if ($this->needs_3ds_completion($order)) {
             try {
+                // Capture only when the WC order is still for the amount of the PayPal order.
+                if ($wc_order instanceof \WC_Order) {
+                    $this->order_processor->verify_paid_amount($wc_order, $order);
+                }
                 $order = $this->complete_3ds_verification($order);
             } catch (Exception $e) {
                 $this->logger->warning("3DS completion failed for order {$token}: " . $e->getMessage());
@@ -154,9 +162,21 @@ class ReturnUrlEndpoint
                 exit;
             }
         }
-        // Replace session order for approved/completed orders.
+        if ($wc_order instanceof \WC_Order && $this->is_zero_total_order_with_staged_free_trial_method($wc_order)) {
+            $this->logger->warning("Return URL endpoint {$token}: WC order {$wc_order->get_id()} has a zero total, and the session holds a payment method for a free trial.");
+            wc_add_notice(__('We could not confirm this payment session. Please try again.', 'woocommerce-paypal-payments'), 'error');
+            wp_safe_redirect($this->get_checkout_url_with_error());
+            exit;
+        }
         if ($order->status()->is(OrderStatus::APPROVED) || $order->status()->is(OrderStatus::COMPLETED)) {
             $this->session_handler->replace_order($order);
+        } elseif ($this->session_holds_other_order($token)) {
+            // Passing the origin check does not tie this request to the shopper who started the PayPal
+            // order. The gateways pay with the session's PayPal order, not $token.
+            $this->logger->warning("Return URL endpoint {$token}: not approved, and the session holds another PayPal order.");
+            wc_add_notice(__('We could not confirm this payment session. Please try again.', 'woocommerce-paypal-payments'), 'error');
+            wp_safe_redirect($this->get_checkout_url_with_error());
+            exit;
         }
         if (!$wc_order instanceof \WC_Order) {
             // We cannot finish processing here without WC order, but at least go into the continuation mode.
@@ -254,6 +274,26 @@ class ReturnUrlEndpoint
         return \false;
     }
     /**
+     * The gateways complete a free-trial order with the payment method staged in the session,
+     * and a return URL can be opened in another shopper's session.
+     */
+    private function is_zero_total_order_with_staged_free_trial_method(\WC_Order $wc_order): bool
+    {
+        if ((float) $wc_order->get_total('edit') > 0) {
+            return \false;
+        }
+        $wc_session = WC()->session ?? null;
+        if (!$wc_session) {
+            return \false;
+        }
+        return is_object($wc_session->get('ppcp_guest_payment_for_free_trial')) || (bool) $wc_session->get('ppcp_card_payment_token_for_free_trial');
+    }
+    private function session_holds_other_order(string $token): bool
+    {
+        $session_order = $this->session_handler->order();
+        return $session_order instanceof Order && $session_order->id() !== $token;
+    }
+    /**
      * Resumes a vaulted-card payment after a 3D Secure challenge.
      *
      * PayPal returns from a vaulted-card 3DS challenge without the order token, so
@@ -283,6 +323,11 @@ class ReturnUrlEndpoint
         // so a hand-crafted return URL cannot trigger a resume.
         $stored_nonce = (string) $wc_order->get_meta(CreditCardGateway::THREE_DS_RESUME_META);
         if (!$stored_nonce || !hash_equals($stored_nonce, $provided_nonce)) {
+            return;
+        }
+        // Only the card gateway issues this nonce. Another gateway, after the shopper changed the
+        // payment method, would pay with the PayPal order in the session of whoever opens the URL.
+        if ($wc_order->get_payment_method() !== CreditCardGateway::ID) {
             return;
         }
         $gateway = $this->get_payment_gateway($wc_order->get_payment_method());

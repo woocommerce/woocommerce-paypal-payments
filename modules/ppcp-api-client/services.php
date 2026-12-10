@@ -78,6 +78,8 @@ use WooCommerce\PayPalCommerce\ApiClient\Helper\PaymentLevelHelper;
 use WooCommerce\PayPalCommerce\ApiClient\Helper\PurchaseUnitSanitizer;
 use WooCommerce\PayPalCommerce\ApiClient\Helper\ReturnUrlSecret;
 use WooCommerce\PayPalCommerce\ApiClient\Helper\ReferenceTransactionStatus;
+use WooCommerce\PayPalCommerce\ApiClient\Helper\LockHelper;
+use WooCommerce\PayPalCommerce\ApiClient\Helper\PayPalOrderLock;
 use WooCommerce\PayPalCommerce\ApiClient\Helper\ProductStatusResultCache;
 use WooCommerce\PayPalCommerce\ApiClient\Repository\CustomerRepository;
 use WooCommerce\PayPalCommerce\ApiClient\Repository\OrderRepository;
@@ -489,6 +491,12 @@ return array(
     },
     'api.helper.return-url-secret' => static function (ContainerInterface $container): ReturnUrlSecret {
         return new ReturnUrlSecret();
+    },
+    'api.helper.lock' => static function (ContainerInterface $container): LockHelper {
+        return new LockHelper();
+    },
+    'api.helper.paypal-order-lock' => static function (ContainerInterface $container): PayPalOrderLock {
+        return new PayPalOrderLock($container->get('api.helper.lock'));
     },
     'api.helper.failure-registry' => static function (ContainerInterface $container): FailureRegistry {
         $cache = new Cache('ppcp-paypal-api-status-cache');
