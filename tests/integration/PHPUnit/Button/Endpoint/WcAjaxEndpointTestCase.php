@@ -10,7 +10,6 @@ use WooCommerce\PayPalCommerce\ApiClient\Endpoint\OrderEndpoint;
 use WooCommerce\PayPalCommerce\Tests\Integration\IntegrationMockedTestCase;
 use WooCommerce\PayPalCommerce\Tests\Integration\Traits\HandlesWcAjaxEndpoints;
 use WooCommerce\PayPalCommerce\Vendor\Psr\Container\ContainerInterface;
-use WooCommerce\PayPalCommerce\Webhooks\CustomIds;
 
 /**
  * Base class for the contract tests of the shared order WC-AJAX endpoints
@@ -124,18 +123,6 @@ abstract class WcAjaxEndpointTestCase extends IntegrationMockedTestCase {
 		};
 
 		return $this->bootstrapModule( $overrides );
-	}
-
-	/**
-	 * The custom id bound to the current WC session, as PurchaseUnitFactory computes it.
-	 *
-	 * Must be read at assertion time: the session may be (re)initialized by
-	 * resetWcFrontendState().
-	 *
-	 * @return string
-	 */
-	protected function sessionCustomId(): string {
-		return CustomIds::CUSTOMER_ID_PREFIX . WC()->session->get_customer_unique_id();
 	}
 
 	/**
