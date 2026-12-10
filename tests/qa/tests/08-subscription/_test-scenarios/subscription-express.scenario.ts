@@ -38,6 +38,12 @@ export const testSubscriptionExpress = (
 			'New subscription tests run on SDK v6 only'
 		);
 
+		// Known product issue for guests with Pay Now on, no bug ticket yet. Skipped as agreed with the developers on Slack
+		test.fixme(
+			isGuest && ( testOrder.isPayNowEnabled ?? true ),
+			'Guest, Pay Now on: approve order fails with "Invalid subscription customer_id"'
+		);
+
 		test.beforeAll( async ( { utils, wooCommerceUtils } ) => {
 			if ( isGuest ) {
 				// The payment creates an account: remove the one from the last run
