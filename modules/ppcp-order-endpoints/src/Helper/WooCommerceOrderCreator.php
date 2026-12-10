@@ -73,13 +73,16 @@ class WooCommerceOrderCreator {
 
 	protected PayerFactory $payer_factory;
 
+	protected ShippingNameSplitter $shipping_name_splitter;
+
 	public function __construct(
 		FundingSourceRenderer $funding_source_renderer,
 		SessionHandler $session_handler,
 		SubscriptionHelper $subscription_helper,
 		CartDataFactory $cart_data_factory,
 		ShippingFactory $shipping_factory,
-		PayerFactory $payer_factory
+		PayerFactory $payer_factory,
+		ShippingNameSplitter $shipping_name_splitter
 	) {
 		$this->funding_source_renderer = $funding_source_renderer;
 		$this->session_handler         = $session_handler;
@@ -87,6 +90,7 @@ class WooCommerceOrderCreator {
 		$this->cart_data_factory       = $cart_data_factory;
 		$this->shipping_factory        = $shipping_factory;
 		$this->payer_factory           = $payer_factory;
+		$this->shipping_name_splitter  = $shipping_name_splitter;
 	}
 
 	/**
@@ -313,21 +317,63 @@ class WooCommerceOrderCreator {
 	}
 
 	/**
+	 * @return array{first_name: string, last_name: string}
+	 */
+	private function split_shipping_name( string $full_name, ?Payer $payer ): array {
+		list( $first_name, $last_name ) = $this->shipping_name_splitter->split_for_payer(
+			$full_name,
+			$payer ? $payer->name() : null
+		);
+
+		$default_name_parts = array(
+			'first_name' => $first_name,
+			'last_name'  => $last_name,
+		);
+
+		/**
+		 * Filters the first and last name split from the shipping name PayPal returned, for server-created orders only.
+		 *
+		 * @param array{first_name: string, last_name: string} $name_parts The split name; callbacks may change either key.
+		 * @param string                                       $full_name  The shipping name as PayPal returned it.
+		 */
+		$filtered_name_parts = apply_filters(
+			'woocommerce_paypal_payments_shipping_name',
+			$default_name_parts,
+			$full_name
+		);
+
+		if ( ! is_array( $filtered_name_parts ) || ! is_string( $filtered_name_parts['first_name'] ?? null ) || ! is_string( $filtered_name_parts['last_name'] ?? null ) ) {
+			return $default_name_parts;
+		}
+
+		return array(
+			'first_name' => $filtered_name_parts['first_name'],
+			'last_name'  => $filtered_name_parts['last_name'],
+		);
+	}
+
+	/**
 	 * Configures the shipping & billing addresses for WC order from given payer.
 	 *
 	 * @throws WC_Data_Exception|RuntimeException When failing to configure shipping.
 	 * @psalm-suppress RedundantConditionGivenDocblockType
 	 */
 	protected function configure_addresses( WC_Order $wc_order, ?Payer $payer, ?Shipping $shipping, CartData $cart_data ): void {
-		$needs_shipping   = $cart_data->needs_shipping();
-		$shipping_address = null;
-		$billing_address  = null;
-		$shipping_option  = null;
-		$wc_customer      = WC()->customer;
+		$needs_shipping      = $cart_data->needs_shipping();
+		$shipping_address    = null;
+		$billing_address     = null;
+		$shipping_option     = null;
+		$shipping_name_parts = null;
+		$wc_customer         = WC()->customer;
 
 		if ( ! $shipping && $needs_shipping ) {
 			if ( $wc_customer instanceof WC_Customer ) {
 				$shipping = $this->shipping_factory->from_wc_customer( $wc_customer, true );
+				// WC_Customer already stores first and last name; re-splitting the joined shipping name could move words between them.
+				$shipping_name_parts = array(
+					'first_name' => $wc_customer->get_shipping_first_name(),
+					'last_name'  => $wc_customer->get_shipping_last_name(),
+				);
 			}
 		}
 
@@ -385,10 +431,14 @@ class WooCommerceOrderCreator {
 		if ( $shipping ) {
 			$address = $shipping->address();
 			if ( $address ) {
+				if ( null === $shipping_name_parts ) {
+					$shipping_name_parts = $this->split_shipping_name( (string) $shipping->name(), $payer );
+				}
+
 				$shipping_phone   = $shipping->phone_number();
 				$shipping_address = array(
-					'first_name' => $shipping->name(),
-					'last_name'  => '',
+					'first_name' => $shipping_name_parts['first_name'],
+					'last_name'  => $shipping_name_parts['last_name'],
 					'address_1'  => $address->address_line_1(),
 					'address_2'  => $address->address_line_2(),
 					'city'       => $address->admin_area_2(),
