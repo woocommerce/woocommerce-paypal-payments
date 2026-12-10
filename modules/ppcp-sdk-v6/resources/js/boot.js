@@ -31,7 +31,11 @@ import {
 	createVaultSetupToken,
 } from './sessions/freeTrialSave';
 import { initCardFields } from './cardFields/renderer';
-import { initCardButton } from './cardButton/renderCardButton';
+import {
+	closeCardForm,
+	initCardButton,
+	markCardFormClosed,
+} from './cardButton/renderCardButton';
 import { hasJQuery } from './utils/api';
 import { watchViewedTotal } from './utils/viewedTotal';
 import { watchProductAmount } from './messages/productAmount';
@@ -233,7 +237,10 @@ const ELIGIBILITY_REFRESH_DEBOUNCE_MS = 300;
 				sdk,
 				method,
 				config,
-				context
+				context,
+				method === FundingSources.CARD
+					? { onCardFormClosed: markCardFormClosed }
+					: {}
 			);
 		}
 
@@ -375,7 +382,16 @@ const ELIGIBILITY_REFRESH_DEBOUNCE_MS = 300;
 		// Read before the new total lands, to compare against it below.
 		const wasFreeTrial = isFreeTrialCart( config, amount );
 
+		// An open card form would keep showing the old total. Compared with
+		// the previous Store API total, not config.amount, which PHP may format
+		// differently.
+		const previousCartTotal = cartTotal;
 		cartTotal = ( await fetchCartTotal( config ) ) || cartTotal;
+		if ( previousCartTotal && cartTotal !== previousCartTotal ) {
+			closeCardForm( config );
+			initCardButtonSafely();
+		}
+
 		amount = cartTotal || amount;
 		if ( messagesFollowCartTotal ) {
 			updateMessagesAmount( amount );
@@ -512,8 +528,8 @@ const ELIGIBILITY_REFRESH_DEBOUNCE_MS = 300;
 			}
 		);
 
-		// The same DOM replacement rebuilds the card button's row and restores
-		// the hide-style PHP printed, so it needs rendering and revealing again.
+		// The update keeps the card button (its wrapper is outside #payment);
+		// this only renders one where an earlier pass could not.
 		jQuery( document.body ).on( 'updated_checkout', initCardButtonSafely );
 
 		// Total-changing updates: eligibility must be re-checked too, and the
