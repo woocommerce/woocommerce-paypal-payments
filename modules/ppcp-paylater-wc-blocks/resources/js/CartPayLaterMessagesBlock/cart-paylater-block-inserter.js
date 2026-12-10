@@ -4,7 +4,6 @@
 	const getBlocks = () => select( 'core/block-editor' ).getBlocks() || [];
 
 	const { addFilter } = wp.hooks;
-	const { assign } = lodash;
 
 	// We need to make sure the block is unlocked so that it doesn't get automatically inserted as the last block
 	addFilter(
@@ -14,34 +13,42 @@
 			if (
 				name === 'woocommerce-paypal-payments/cart-paylater-messages'
 			) {
-				const newAttributes = assign( {}, settings.attributes, {
-					lock: assign( {}, settings.attributes.lock, {
-						default: assign( {}, settings.attributes.lock.default, {
+				const newAttributes = {
+					...settings.attributes,
+					lock: {
+						...settings.attributes.lock,
+						default: {
+							...settings.attributes.lock.default,
 							remove: false,
-						} ),
-					} ),
-				} );
+						},
+					},
+				};
 
-				return assign( {}, settings, {
+				return {
+					...settings,
 					attributes: newAttributes,
-				} );
+				};
 			}
 			return settings;
 		}
 	);
 
-	/**
-	 * Subscribes to changes in the block editor, specifically checking for the presence of 'woocommerce/cart'.
-	 */
-	subscribe( () => {
-		const currentBlocks = getBlocks();
+	// The lock filter above applies with the cart placement off too; only the
+	// auto-insertion follows the setting.
+	if ( window.PcpCartPayLaterBlockInserter?.placementEnabled ) {
+		/**
+		 * Subscribes to changes in the block editor, specifically checking for the presence of 'woocommerce/cart'.
+		 */
+		subscribe( () => {
+			const currentBlocks = getBlocks();
 
-		currentBlocks.forEach( ( block ) => {
-			if ( block.name === 'woocommerce/cart' ) {
-				ensurePayLaterBlockExists( block );
-			}
+			currentBlocks.forEach( ( block ) => {
+				if ( block.name === 'woocommerce/cart' ) {
+					ensurePayLaterBlockExists( block );
+				}
+			} );
 		} );
-	} );
+	}
 
 	/**
 	 * Ensures the 'woocommerce-paypal-payments/cart-paylater-messages' block exists inside the 'woocommerce/cart' block.
