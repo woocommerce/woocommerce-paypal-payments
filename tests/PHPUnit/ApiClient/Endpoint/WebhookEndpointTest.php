@@ -10,10 +10,8 @@ use Requests_Utility_CaseInsensitiveDictionary;
 use WooCommerce\PayPalCommerce\ApiClient\Authentication\Bearer;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\Token;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\Webhook;
-use WooCommerce\PayPalCommerce\ApiClient\Entity\WebhookEvent;
 use WooCommerce\PayPalCommerce\ApiClient\Exception\PayPalApiException;
 use WooCommerce\PayPalCommerce\ApiClient\Exception\RuntimeException;
-use WooCommerce\PayPalCommerce\ApiClient\Factory\WebhookEventFactory;
 use WooCommerce\PayPalCommerce\ApiClient\Factory\WebhookFactory;
 use WooCommerce\PayPalCommerce\ApiClient\Helper\ApiHostResolver;
 use WooCommerce\PayPalCommerce\TestCase;
@@ -36,9 +34,6 @@ class WebhookEndpointTest extends TestCase
 	/** @var WebhookFactory&Mockery\MockInterface */
 	private $webhook_factory;
 
-	/** @var WebhookEventFactory&Mockery\MockInterface */
-	private $webhook_event_factory;
-
 	/** @var LoggerInterface&Mockery\MockInterface */
 	private $logger;
 
@@ -55,7 +50,6 @@ class WebhookEndpointTest extends TestCase
 		$this->host_resolver->shouldReceive('host')->andReturn($this->host)->byDefault();
 		$this->bearer                 = Mockery::mock(Bearer::class);
 		$this->webhook_factory        = Mockery::mock(WebhookFactory::class);
-		$this->webhook_event_factory  = Mockery::mock(WebhookEventFactory::class);
 		$this->logger                 = Mockery::mock(LoggerInterface::class)->shouldIgnoreMissing();
 	}
 
@@ -65,7 +59,6 @@ class WebhookEndpointTest extends TestCase
 			$this->host_resolver,
 			$this->bearer,
 			$this->webhook_factory,
-			$this->webhook_event_factory,
 			$this->logger
 		);
 	}
@@ -269,42 +262,6 @@ class WebhookEndpointTest extends TestCase
 
 		$testee = $this->createEndpoint();
 		$testee->delete($hook);
-	}
-
-	/**
-	 * GIVEN a webhook subscription and an event type to simulate
-	 * WHEN a simulated webhook event is requested
-	 * THEN the resulting event returned by the factory is given back to the caller
-	 */
-	public function test_simulate_returns_event_from_factory(): void
-	{
-		$this->stubBearerToken();
-
-		$hook  = new Webhook('https://mysite.com/incoming', [], 'ID-1');
-		$event = Mockery::mock(WebhookEvent::class);
-		$this->webhook_event_factory->shouldReceive('from_paypal_response')->andReturn($event);
-
-		$response = $this->responseWithHeaders(json_encode(['id' => 'EVENT-1']));
-
-		expect('wp_remote_get')->andReturnUsing(
-			function ($url, $args) use ($response) {
-				if ($url !== $this->host . 'v1/notifications/simulate-event') {
-					return false;
-				}
-				if ($args['method'] !== 'POST') {
-					return false;
-				}
-
-				return $response;
-			}
-		);
-		expect('is_wp_error')->with($response)->andReturn(false);
-		expect('wp_remote_retrieve_response_code')->with($response)->andReturn(202);
-
-		$testee = $this->createEndpoint();
-		$result = $testee->simulate($hook, 'CHECKOUT.ORDER.APPROVED', null);
-
-		$this->assertSame($event, $result);
 	}
 
 	/**

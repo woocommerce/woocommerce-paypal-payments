@@ -15,8 +15,6 @@ use WooCommerce\PayPalCommerce\Vendor\Inpsyde\Modularity\Module\ModuleClassNameI
 use WooCommerce\PayPalCommerce\Vendor\Inpsyde\Modularity\Module\ServiceModule;
 use WooCommerce\PayPalCommerce\Vendor\Psr\Container\ContainerInterface;
 use WooCommerce\PayPalCommerce\Webhooks\Endpoint\ResubscribeEndpoint;
-use WooCommerce\PayPalCommerce\Webhooks\Endpoint\SimulateEndpoint;
-use WooCommerce\PayPalCommerce\Webhooks\Endpoint\SimulationStateEndpoint;
 
 /**
  * Class WebhookModule
@@ -135,25 +133,6 @@ class WebhookModule implements ServiceModule, FactoryModule, ExecutableModule {
 			static function () use ( $container ) {
 				$endpoint = $container->get( 'webhook.endpoint.resubscribe' );
 				assert( $endpoint instanceof ResubscribeEndpoint );
-
-				$endpoint->handle_request();
-			}
-		);
-
-		add_action(
-			'wc_ajax_' . SimulateEndpoint::ENDPOINT,
-			static function () use ( $container ) {
-				$endpoint = $container->get( 'webhook.endpoint.simulate' );
-				assert( $endpoint instanceof SimulateEndpoint );
-
-				$endpoint->handle_request();
-			}
-		);
-		add_action(
-			'wc_ajax_' . SimulationStateEndpoint::ENDPOINT,
-			static function () use ( $container ) {
-				$endpoint = $container->get( 'webhook.endpoint.simulation-state' );
-				assert( $endpoint instanceof SimulationStateEndpoint );
 
 				$endpoint->handle_request();
 			}

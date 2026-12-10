@@ -7,12 +7,12 @@ namespace WooCommerce\PayPalCommerce\Webhooks;
 use Mockery;
 use Psr\Log\LoggerInterface;
 use WooCommerce\PayPalCommerce\ApiClient\Endpoint\WebhookEndpoint;
+use WooCommerce\PayPalCommerce\ApiClient\Entity\Webhook;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\WebhookEvent;
 use WooCommerce\PayPalCommerce\ApiClient\Factory\WebhookEventFactory;
 use WooCommerce\PayPalCommerce\TestCase;
 use WooCommerce\PayPalCommerce\WcGateway\Exception\PayPalOrderMissingException;
 use WooCommerce\PayPalCommerce\Webhooks\Handler\RequestHandler;
-use WooCommerce\PayPalCommerce\Webhooks\Status\WebhookSimulation;
 use WP_REST_Request;
 use WP_REST_Response;
 
@@ -24,29 +24,25 @@ class IncomingWebhookEndpointTest extends TestCase
 	/** @var WebhookEventFactory&Mockery\MockInterface */
 	private $webhook_event_factory;
 
-	/** @var WebhookSimulation&Mockery\MockInterface */
-	private $simulation;
-
 	/** @var WebhookEventStorage&Mockery\MockInterface */
 	private $last_webhook_event_storage;
 
 	/** @var LoggerInterface&Mockery\MockInterface */
 	private $logger;
 
+	/** @var WebhookEndpoint&Mockery\MockInterface */
+	private $webhook_endpoint;
+
 	public function setUp(): void
 	{
 		parent::setUp();
 
 		$this->webhook_event_factory      = Mockery::mock(WebhookEventFactory::class);
-		$this->simulation                 = Mockery::mock(WebhookSimulation::class);
-		$this->last_webhook_event_storage  = Mockery::mock(WebhookEventStorage::class);
-		$this->logger                     = Mockery::mock(LoggerInterface::class);
-
-		$this->logger->shouldReceive('debug');
-		$this->logger->shouldReceive('info');
+		$this->last_webhook_event_storage = Mockery::mock(WebhookEventStorage::class);
+		$this->logger                     = Mockery::mock(LoggerInterface::class)->shouldIgnoreMissing();
+		$this->webhook_endpoint           = Mockery::mock(WebhookEndpoint::class);
 
 		$this->last_webhook_event_storage->shouldReceive('save');
-		$this->simulation->shouldReceive('is_simulation_event')->andReturn(false);
 	}
 
 	private function createRequest(): WP_REST_Request
@@ -62,18 +58,71 @@ class IncomingWebhookEndpointTest extends TestCase
 
 	private function createEndpoint(RequestHandler ...$handlers): IncomingWebhookEndpoint
 	{
-		$webhook_endpoint = Mockery::mock(WebhookEndpoint::class);
-
 		return new IncomingWebhookEndpoint(
-			$webhook_endpoint,
+			$this->webhook_endpoint,
 			null,
 			$this->logger,
 			false,
 			$this->webhook_event_factory,
-			$this->simulation,
 			$this->last_webhook_event_storage,
 			...$handlers
 		);
+	}
+
+	private function createVerifyingEndpoint(Webhook $webhook): IncomingWebhookEndpoint
+	{
+		return new IncomingWebhookEndpoint(
+			$this->webhook_endpoint,
+			$webhook,
+			$this->logger,
+			true,
+			$this->webhook_event_factory,
+			$this->last_webhook_event_storage
+		);
+	}
+
+	private function createJsonRequest(): WP_REST_Request
+	{
+		/** @var WP_REST_Request&Mockery\MockInterface $request */
+		$request = Mockery::mock(WP_REST_Request::class);
+		$request->allows('get_content_type')->andReturn(['value' => 'application/json']);
+		$request->allows('set_query_params');
+		$request->allows('set_url_params');
+		$request->allows('get_params')->andReturn(['id' => 'evt-1']);
+
+		return $request;
+	}
+
+	/**
+	 * GIVEN request verification is enabled and a webhook is stored
+	 * WHEN a JSON webhook request is verified
+	 * THEN the request is accepted or rejected exactly as PayPal's signature check decides
+	 * AND the check is made for the stored webhook
+	 *
+	 * @dataProvider signature_verification_results
+	 */
+	public function test_verify_request_returns_paypal_signature_verification_result(bool $paypal_result): void
+	{
+		$event = new WebhookEvent('evt-1', null, 'checkout-order', '1.0', 'CHECKOUT.ORDER.APPROVED', '', '', (object) []);
+		$this->webhook_event_factory->shouldReceive('from_array')->andReturn($event);
+
+		$webhook = new Webhook('https://mysite.com/wp-json/paypal/v1/incoming', [], 'WEBHOOK-ID');
+		$this->webhook_endpoint->shouldReceive('verify_current_request_for_webhook')
+			->once()
+			->with($webhook)
+			->andReturn($paypal_result);
+
+		$result = $this->createVerifyingEndpoint($webhook)->verify_request($this->createJsonRequest());
+
+		$this->assertSame($paypal_result, $result);
+	}
+
+	public function signature_verification_results(): array
+	{
+		return [
+			'valid signature is accepted'    => [true],
+			'invalid signature is rejected'  => [false],
+		];
 	}
 
 	/**

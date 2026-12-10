@@ -88,6 +88,7 @@ class CompatModule implements ServiceModule, ExecutableModule {
 		$this->migrate_sdk_v6_default( $c );
 		$this->migrate_three_d_secure_setting();
 		$this->migrate_capture_on_status_change();
+		$this->delete_webhook_simulation_data();
 
 		$this->fix_page_builders();
 		$this->exclude_cache_plugins_js_minification( $c );
@@ -432,6 +433,13 @@ class CompatModule implements ServiceModule, ExecutableModule {
 
 				update_option( 'woocommerce-ppcp-data-payment', $payment_settings );
 			}
+		);
+	}
+
+	protected function delete_webhook_simulation_data(): void {
+		add_action(
+			'woocommerce_paypal_payments_gateway_migrate_on_update',
+			static fn() => delete_option( 'ppcp-webhook-simulation' )
 		);
 	}
 
