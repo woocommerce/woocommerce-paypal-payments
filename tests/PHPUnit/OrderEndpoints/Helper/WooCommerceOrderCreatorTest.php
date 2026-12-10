@@ -6,15 +6,17 @@ namespace WooCommerce\PayPalCommerce\OrderEndpoints\Helper;
 use Error;
 use Mockery;
 use ReflectionMethod;
+use RuntimeException;
+use WC_Cart;
 use WC_Customer;
 use WC_Order;
 use WC_Order_Item_Fee;
 use WC_Order_Item_Product;
+use WC_Order_Item_Shipping;
 use WC_Product;
 use Brain\Monkey\Filters;
-use WooCommerce\PayPalCommerce\ApiClient\Entity\Money;
-use WooCommerce\PayPalCommerce\ApiClient\Entity\ShippingOption;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\Address;
+use WooCommerce\PayPalCommerce\ApiClient\Entity\Money;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\Order;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\Payer;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\PayerName;
@@ -23,6 +25,7 @@ use WooCommerce\PayPalCommerce\ApiClient\Entity\Phone;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\PhoneWithType;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\PurchaseUnit;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\Shipping;
+use WooCommerce\PayPalCommerce\ApiClient\Entity\ShippingOption;
 use WooCommerce\PayPalCommerce\ApiClient\Factory\AddressFactory;
 use WooCommerce\PayPalCommerce\ApiClient\Factory\PayerFactory;
 use WooCommerce\PayPalCommerce\ApiClient\Factory\ShippingFactory;
@@ -45,6 +48,8 @@ class TestableOrderItemProductWithSetOrder extends WC_Order_Item_Product {
 }
 
 class WooCommerceOrderCreatorTest extends TestCase {
+	private const SESSION_CUSTOMER_ID = 'session-customer';
+
 	/**
 	 * GIVEN a PayPal order with no purchase units (shipping = null)
 	 * AND Brain\Monkey expects apply_filters called once with the filter name, null, $order, $paypal_data
@@ -452,6 +457,33 @@ class WooCommerceOrderCreatorTest extends TestCase {
 	}
 
 	/**
+	 * GIVEN the live cart, restored from the session with the totals of its last calculation
+	 * WHEN create_from_paypal_order() is called
+	 * THEN the cart totals are calculated again before the cart is converted into CartData,
+	 *      so the order is built from the current prices
+	 */
+	public function test_create_from_paypal_order_recalculates_the_live_cart_before_reading_it(): void {
+		$cart = Mockery::mock( WC_Cart::class );
+		$cart->shouldReceive( 'calculate_totals' )->once()->globally()->ordered();
+
+		$cart_data_factory = Mockery::mock( CartDataFactory::class );
+		$cart_data_factory->shouldReceive( 'from_current_cart' )
+			->once()
+			->with( $cart )
+			->globally()
+			->ordered()
+			->andReturn( new CartData( array(), array(), false, 0, 'cart-hash' ) );
+
+		// Stop right after the conversion, the rest is not relevant here.
+		expect( 'wc_create_order' )->once()->andReturn( false );
+
+		$this->expectException( RuntimeException::class );
+		$this->expectExceptionMessage( 'Problem creating WC order.' );
+
+		$this->create_order_creator( null, $cart_data_factory )->create_from_paypal_order( Mockery::mock( Order::class ), $cart );
+	}
+
+	/**
 	 * GIVEN a PayPal order with no payer or shipping information
 	 * AND an empty cart carrying a known cart hash
 	 * WHEN create_from_paypal_order() builds the WC order
@@ -633,7 +665,7 @@ class WooCommerceOrderCreatorTest extends TestCase {
 		$method = new ReflectionMethod( WooCommerceOrderCreator::class, 'configure_addresses' );
 		$method->setAccessible( true );
 
-		$method->invoke( $sut, $wc_order, $payer, null, false );
+		$method->invoke( $sut, $wc_order, $payer, null, new CartData( array(), array(), false, 0, 'cart-hash' ) );
 
 		$this->addToAssertionCount( 1 );
 	}
@@ -702,7 +734,7 @@ class WooCommerceOrderCreatorTest extends TestCase {
 		$method = new ReflectionMethod( WooCommerceOrderCreator::class, 'configure_addresses' );
 		$method->setAccessible( true );
 
-		$method->invoke( $sut, $wc_order, $payer, null, false );
+		$method->invoke( $sut, $wc_order, $payer, null, new CartData( array(), array(), false, 0, 'cart-hash' ) );
 
 		$this->addToAssertionCount( 1 );
 	}
@@ -945,6 +977,371 @@ class WooCommerceOrderCreatorTest extends TestCase {
 	}
 
 	/**
+	 * GIVEN a buyer who chose a PayPal shipping option whose id is a WooCommerce rate id
+	 * WHEN configure_addresses() adds the shipping item to the order
+	 * THEN the item's method id is the bare method id from the rate id
+	 * AND its instance id is the numeric instance part, or empty when there is none
+	 *
+	 * @dataProvider shipping_rate_id_provider
+	 */
+	public function test_shipping_item_splits_method_and_instance_id_from_paypal_option_id(
+		string $rate_id,
+		string $expected_method_id,
+		string $expected_instance_id
+	): void {
+		$shipping = $this->create_shipping_with_options( array( $this->create_shipping_option( $rate_id, 'Rate', true, 5.0 ) ) );
+
+		$item = $this->add_shipping_item_via_configure_addresses( $shipping, null, self::SESSION_CUSTOMER_ID );
+
+		$this->assertSame(
+			array( $expected_method_id, $expected_instance_id ),
+			array( $item->get_method_id(), $item->get_instance_id() )
+		);
+	}
+
+	public function shipping_rate_id_provider(): array {
+		return array(
+			'local pickup keeps bare method and instance'      => array( 'local_pickup:1', 'local_pickup', '1' ),
+			'pickup location keeps its location index as instance' => array( 'pickup_location:0', 'pickup_location', '0' ),
+			'rate id with suffix drops the suffix'             => array( 'table_rate:5:2', 'table_rate', '5' ),
+			'legacy method without instance has empty instance' => array( 'legacy_local_pickup', 'legacy_local_pickup', '' ),
+			'non-numeric suffix is not an instance id'         => array( 'legacy_flat_rate:express', 'legacy_flat_rate', '' ),
+		);
+	}
+
+	/**
+	 * GIVEN PayPal shipping options of which the buyer selected one that is not the first
+	 * WHEN configure_addresses() adds the shipping item to the order
+	 * THEN the item carries the method and total of the selected option
+	 */
+	public function test_shipping_item_uses_the_option_the_buyer_selected(): void {
+		$shipping = $this->create_shipping_with_options(
+			array(
+				$this->create_shipping_option( 'flat_rate:1', 'Flat rate', false, 5.0 ),
+				$this->create_shipping_option( 'local_pickup:2', 'Pickup', true, 0.0 ),
+				$this->create_shipping_option( 'free_shipping:3', 'Free', false, 1.0 ),
+			)
+		);
+
+		$item = $this->add_shipping_item_via_configure_addresses( $shipping, null, self::SESSION_CUSTOMER_ID );
+
+		$this->assertSame(
+			array( 'local_pickup', '0.00' ),
+			array( $item->get_method_id(), $item->get_total() )
+		);
+	}
+
+	/**
+	 * GIVEN PayPal shipping options of which none is marked as selected
+	 * WHEN configure_addresses() adds the shipping item to the order
+	 * THEN the item carries the method and total of the first option
+	 */
+	public function test_shipping_item_uses_the_first_option_when_none_is_selected(): void {
+		$shipping = $this->create_shipping_with_options(
+			array(
+				$this->create_shipping_option( 'flat_rate:1', 'Flat rate', false, 5.0 ),
+				$this->create_shipping_option( 'local_pickup:2', 'Pickup', false, 0.0 ),
+			)
+		);
+
+		$item = $this->add_shipping_item_via_configure_addresses( $shipping, null, self::SESSION_CUSTOMER_ID );
+
+		$this->assertSame(
+			array( 'flat_rate', '5.00' ),
+			array( $item->get_method_id(), $item->get_total() )
+		);
+	}
+
+	/**
+	 * GIVEN the session holds the rate WooCommerce offered for the option the buyer selected,
+	 *       e.g. a Blocks pickup rate whose method id and instance id differ from the rate id
+	 * WHEN configure_addresses() adds the shipping item to the order
+	 * THEN the item takes the rate's method id and instance id
+	 * AND it carries all of the rate's meta data, such as the pickup location
+	 */
+	public function test_shipping_item_copies_method_instance_and_meta_from_the_session_rate(): void {
+		$meta = array(
+			'pickup_location' => 'Warehouse',
+			'pickup_address'  => '1 Dock Rd, Springfield',
+			'pickup_details'  => 'Ring the bell',
+		);
+		$rate = $this->create_shipping_rate( 'pickup_location', 0, $meta );
+
+		$session  = $this->create_session(
+			array( 'shipping_for_package_0' => array( 'rates' => array( 'pickup_location:1' => $rate ) ) ),
+			self::SESSION_CUSTOMER_ID
+		);
+		$shipping = $this->create_shipping_with_options( array( $this->create_shipping_option( 'pickup_location:1', 'Pickup', true, 0.0 ) ) );
+
+		$item = $this->add_shipping_item_via_configure_addresses( $shipping, $session, self::SESSION_CUSTOMER_ID );
+
+		$this->assertSame(
+			array( 'pickup_location', '0', 'Warehouse', '1 Dock Rd, Springfield', 'Ring the bell' ),
+			array(
+				$item->get_method_id(),
+				$item->get_instance_id(),
+				$item->get_meta( 'pickup_location' ),
+				$item->get_meta( 'pickup_address' ),
+				$item->get_meta( 'pickup_details' ),
+			)
+		);
+	}
+
+	/**
+	 * GIVEN the session holds no usable rate for the selected option
+	 * WHEN configure_addresses() adds the shipping item to the order
+	 * THEN the item's method id and instance id come from splitting the option id
+	 *
+	 * @dataProvider unusable_session_rate_provider
+	 *
+	 * @param mixed $package The stored shipping_for_package_0 value, or null when absent.
+	 */
+	public function test_shipping_item_falls_back_to_the_option_id_when_the_session_has_no_usable_rate( $package ): void {
+		$session  = $this->create_session( array( 'shipping_for_package_0' => $package ), self::SESSION_CUSTOMER_ID );
+		$shipping = $this->create_shipping_with_options( array( $this->create_shipping_option( 'local_pickup:1', 'Pickup', true, 0.0 ) ) );
+
+		$item = $this->add_shipping_item_via_configure_addresses( $shipping, $session, self::SESSION_CUSTOMER_ID );
+
+		$this->assertSame(
+			array( 'local_pickup', '1' ),
+			array( $item->get_method_id(), $item->get_instance_id() )
+		);
+	}
+
+	public function unusable_session_rate_provider(): array {
+		return array(
+			'no package stored in the session'       => array( null ),
+			'package is not an array'                => array( 'garbage' ),
+			'package has no rates'                   => array( array() ),
+			'package has no rate with the option id' => array( array( 'rates' => array( 'flat_rate:2' => 'other' ) ) ),
+			'stored value is not a shipping rate'    => array( array( 'rates' => array( 'local_pickup:1' => array( 'method_id' => 'pickup_location' ) ) ) ),
+		);
+	}
+
+	/**
+	 * GIVEN the session holds a rate for the selected option
+	 * AND the cart snapshot belongs to another session than the current one, or to none
+	 * WHEN configure_addresses() adds the shipping item to the order
+	 * THEN the session rate is not used: method id and instance id come from splitting the option id
+	 * AND none of the session rate's meta data is copied
+	 *
+	 * @dataProvider foreign_cart_session_provider
+	 */
+	public function test_shipping_item_ignores_the_session_rate_of_a_cart_from_another_session( ?string $cart_session_customer_id ): void {
+		$rate = $this->create_shipping_rate( 'pickup_location', 0, array( 'pickup_location' => 'Warehouse' ) );
+
+		$session  = $this->create_session(
+			array( 'shipping_for_package_0' => array( 'rates' => array( 'local_pickup:1' => $rate ) ) ),
+			'current-session-customer'
+		);
+		$shipping = $this->create_shipping_with_options( array( $this->create_shipping_option( 'local_pickup:1', 'Pickup', true, 0.0 ) ) );
+
+		$item = $this->add_shipping_item_via_configure_addresses( $shipping, $session, $cart_session_customer_id );
+
+		$this->assertSame(
+			array( 'local_pickup', '1', '' ),
+			array( $item->get_method_id(), $item->get_instance_id(), $item->get_meta( 'pickup_location' ) )
+		);
+	}
+
+	public function foreign_cart_session_provider(): array {
+		return array(
+			'cart snapshot from another session' => array( 'other-session-customer' ),
+			'cart snapshot without a session'    => array( null ),
+		);
+	}
+
+	/**
+	 * GIVEN there is no WooCommerce session, e.g. outside a front-end request
+	 * WHEN configure_addresses() adds the shipping item to the order
+	 * THEN the item's method id and instance id come from splitting the option id
+	 */
+	public function test_shipping_item_falls_back_to_the_option_id_when_there_is_no_session(): void {
+		$shipping = $this->create_shipping_with_options( array( $this->create_shipping_option( 'local_pickup:1', 'Pickup', true, 0.0 ) ) );
+
+		$item = $this->add_shipping_item_via_configure_addresses( $shipping, null, self::SESSION_CUSTOMER_ID );
+
+		$this->assertSame(
+			array( 'local_pickup', '1' ),
+			array( $item->get_method_id(), $item->get_instance_id() )
+		);
+	}
+
+	/**
+	 * GIVEN the cart was taxed for the local pickup rate the buyer approved
+	 * AND the customer's taxable address is the pickup location
+	 * WHEN the order is taxed
+	 * THEN the tax location callback returns the customer's taxable address
+	 *
+	 * @dataProvider pickup_tax_location_provider
+	 *
+	 * @param string   $rate_id        The selected and chosen rate id.
+	 * @param string[] $pickup_methods The result of the woocommerce_local_pickup_methods filter.
+	 */
+	public function test_cart_pickup_tax_location_returns_the_customer_taxable_address_for_the_chosen_pickup_rate(
+		string $rate_id,
+		array $pickup_methods
+	): void {
+		$callback = $this->invoke_cart_pickup_tax_location(
+			$this->create_shipping_with_options( array( $this->create_shipping_option( $rate_id, 'Pickup', true, 0.0 ) ) ),
+			$this->create_customer( array( 'US', 'CA', '90210', 'Beverly Hills' ) ),
+			$this->create_session( array( 'chosen_shipping_methods' => array( $rate_id ) ), self::SESSION_CUSTOMER_ID ),
+			$pickup_methods
+		);
+
+		$this->assertSame(
+			array(
+				'country'  => 'US',
+				'state'    => 'CA',
+				'postcode' => '90210',
+				'city'     => 'Beverly Hills',
+			),
+			$callback()
+		);
+	}
+
+	public function pickup_tax_location_provider(): array {
+		$default = array( 'legacy_local_pickup', 'local_pickup' );
+
+		return array(
+			'local pickup'                      => array( 'local_pickup:1', $default ),
+			'legacy local pickup'               => array( 'legacy_local_pickup', $default ),
+			'pickup method added by the filter' => array( 'pickup_location:1', array_merge( $default, array( 'pickup_location' ) ) ),
+		);
+	}
+
+	/**
+	 * GIVEN the cart was not taxed for a pickup rate the buyer approved
+	 * WHEN the order is taxed
+	 * THEN there is no tax location callback, so the order is taxed as usual
+	 *
+	 * @dataProvider no_pickup_tax_location_provider
+	 *
+	 * @param bool   $has_customer   Whether the WooCommerce customer is available.
+	 * @param bool   $has_session    Whether the WooCommerce session is available.
+	 * @param mixed  $chosen_methods The chosen_shipping_methods session value.
+	 * @param string $rate_id        The rate id of the selected PayPal option.
+	 * @param mixed  $pickup_methods The result of the woocommerce_local_pickup_methods filter.
+	 */
+	public function test_cart_pickup_tax_location_is_null_unless_the_cart_was_taxed_for_the_selected_pickup_rate(
+		bool $has_customer,
+		bool $has_session,
+		$chosen_methods,
+		string $rate_id,
+		$pickup_methods
+	): void {
+		$callback = $this->invoke_cart_pickup_tax_location(
+			$this->create_shipping_with_options( array( $this->create_shipping_option( $rate_id, 'Rate', true, 0.0 ) ) ),
+			$has_customer ? $this->create_customer( array( 'US', 'CA', '90210', 'Beverly Hills' ) ) : null,
+			$has_session ? $this->create_session( array( 'chosen_shipping_methods' => $chosen_methods ), self::SESSION_CUSTOMER_ID ) : null,
+			$pickup_methods
+		);
+
+		$this->assertNull( $callback );
+	}
+
+	public function no_pickup_tax_location_provider(): array {
+		$default = array( 'legacy_local_pickup', 'local_pickup' );
+
+		return array(
+			'no customer'                                  => array( false, true, array( 'local_pickup:1' ), 'local_pickup:1', $default ),
+			'no session'                                   => array( true, false, array( 'local_pickup:1' ), 'local_pickup:1', $default ),
+			'chosen method differs from the selected one'  => array( true, true, array( 'local_pickup:2' ), 'local_pickup:1', $default ),
+			'no chosen method in the session'              => array( true, true, null, 'local_pickup:1', $default ),
+			'selected method is not a pickup method'       => array( true, true, array( 'flat_rate:1' ), 'flat_rate:1', $default ),
+			'pickup methods filter returns a non-array'    => array( true, true, array( 'local_pickup:1' ), 'local_pickup:1', 'local_pickup' ),
+		);
+	}
+
+	private function create_shipping_rate( string $method_id, int $instance_id, array $meta ): \Mockery\MockInterface {
+		$rate = Mockery::mock( 'WC_Shipping_Rate' );
+		$rate->allows( 'get_method_id' )->andReturn( $method_id );
+		$rate->allows( 'get_instance_id' )->andReturn( $instance_id );
+		$rate->allows( 'get_meta_data' )->andReturn( $meta );
+
+		return $rate;
+	}
+
+	private function create_session( array $values, string $customer_id ): \Mockery\MockInterface {
+		$session = Mockery::mock( 'WC_Session_Handler' );
+		$session->allows( 'get' )->andReturnUsing(
+			static fn( $key ) => $values[ $key ] ?? null
+		);
+		$session->allows( 'get_customer_id' )->andReturn( $customer_id );
+
+		return $session;
+	}
+
+	private function create_customer( array $taxable_address ): \Mockery\MockInterface {
+		$customer = Mockery::mock( WC_Customer::class );
+		$customer->allows( 'get_taxable_address' )->andReturn( $taxable_address );
+
+		return $customer;
+	}
+
+	/**
+	 * @param mixed $pickup_methods The result of the woocommerce_local_pickup_methods filter.
+	 */
+	private function invoke_cart_pickup_tax_location( Shipping $shipping, ?object $customer, ?object $session, $pickup_methods ): ?callable {
+		$wc_holder           = new \stdClass();
+		$wc_holder->customer = $customer;
+		$wc_holder->session  = $session;
+		when( 'WC' )->justReturn( $wc_holder );
+
+		expect( 'apply_filters' )->andReturnUsing(
+			static fn( $hook, $value ) => 'woocommerce_local_pickup_methods' === $hook ? $pickup_methods : $value
+		);
+
+		$method = new ReflectionMethod( WooCommerceOrderCreator::class, 'cart_pickup_tax_location' );
+		$method->setAccessible( true );
+
+		return $method->invoke( $this->create_order_creator(), $shipping );
+	}
+
+	private function create_shipping_option( string $id, string $label, bool $selected, float $amount ): ShippingOption {
+		return new ShippingOption( $id, $label, $selected, new Money( $amount, 'USD' ), ShippingOption::TYPE_SHIPPING );
+	}
+
+	/**
+	 * @param ShippingOption[] $options
+	 */
+	private function create_shipping_with_options( array $options ): Shipping {
+		return new Shipping( 'Jane Doe', new Address( 'US', '1 Main St', '', 'NY', 'NYC', '10001' ), null, null, $options );
+	}
+
+	private function add_shipping_item_via_configure_addresses(
+		Shipping $shipping,
+		$session,
+		?string $cart_session_customer_id
+	): WC_Order_Item_Shipping {
+		$cart_data = new CartData( array(), array(), true, 0, 'cart-hash' );
+		$cart_data->set_session_customer_id( $cart_session_customer_id );
+
+		$added_item = null;
+
+		$wc_order = Mockery::mock( WC_Order::class )->shouldIgnoreMissing();
+		$wc_order->shouldReceive( 'get_items' )->andReturn( array() );
+		$wc_order->shouldReceive( 'add_item' )->andReturnUsing(
+			static function ( $item ) use ( &$added_item ): void {
+				$added_item = $item;
+			}
+		);
+
+		$wc_holder           = new \stdClass();
+		$wc_holder->customer = null;
+		$wc_holder->session  = $session;
+		when( 'WC' )->justReturn( $wc_holder );
+
+		$method = new ReflectionMethod( WooCommerceOrderCreator::class, 'configure_addresses' );
+		$method->setAccessible( true );
+		$method->invoke( $this->create_order_creator(), $wc_order, null, $shipping, $cart_data );
+
+		$this->assertInstanceOf( WC_Order_Item_Shipping::class, $added_item );
+
+		return $added_item;
+	}
+
+	/**
 	 * GIVEN PayPal returns the shipping recipient as one name string
 	 * AND a payer who may or may not be that recipient
 	 * WHEN the WC order is created
@@ -958,7 +1355,7 @@ class WooCommerceOrderCreatorTest extends TestCase {
 		array $expected
 	): void {
 		$payer     = $this->create_named_payer( 'Mary Ann', 'van der Berg' );
-		$addresses = $this->create_wc_order_addresses( $payer, $this->create_shipping( $recipient ), null );
+		$addresses = $this->create_wc_order_addresses( $payer, $this->create_named_shipping( $recipient ), null );
 
 		$this->assertSame(
 			$expected,
@@ -990,7 +1387,7 @@ class WooCommerceOrderCreatorTest extends TestCase {
 				'John Fitzgerald Kennedy'
 			);
 
-		$addresses = $this->create_wc_order_addresses( null, $this->create_shipping( 'John Fitzgerald Kennedy' ), null );
+		$addresses = $this->create_wc_order_addresses( null, $this->create_named_shipping( 'John Fitzgerald Kennedy' ), null );
 
 		$this->assertSame( 'Kennedy', $addresses['shipping']['last_name'] );
 	}
@@ -1009,7 +1406,7 @@ class WooCommerceOrderCreatorTest extends TestCase {
 				)
 			);
 
-		$addresses = $this->create_wc_order_addresses( null, $this->create_shipping( 'Jan van der Berg' ), null );
+		$addresses = $this->create_wc_order_addresses( null, $this->create_named_shipping( 'Jan van der Berg' ), null );
 
 		$this->assertSame(
 			array( 'Jan', 'van der Berg' ),
@@ -1030,7 +1427,7 @@ class WooCommerceOrderCreatorTest extends TestCase {
 	public function test_invalid_shipping_name_filter_result_is_ignored( $filtered ): void {
 		Filters\expectApplied( 'woocommerce_paypal_payments_shipping_name' )->andReturn( $filtered );
 
-		$addresses = $this->create_wc_order_addresses( null, $this->create_shipping( 'John Doe' ), null );
+		$addresses = $this->create_wc_order_addresses( null, $this->create_named_shipping( 'John Doe' ), null );
 
 		$this->assertSame(
 			array( 'John', 'Doe' ),
@@ -1055,7 +1452,7 @@ class WooCommerceOrderCreatorTest extends TestCase {
 	 * THEN the billing name is the split shipping name
 	 */
 	public function test_billing_inherits_split_shipping_name_when_there_is_no_payer(): void {
-		$addresses = $this->create_wc_order_addresses( null, $this->create_shipping( 'John Fitzgerald Kennedy' ), null );
+		$addresses = $this->create_wc_order_addresses( null, $this->create_named_shipping( 'John Fitzgerald Kennedy' ), null );
 
 		$this->assertSame(
 			array( 'John Fitzgerald', 'Kennedy' ),
@@ -1078,6 +1475,7 @@ class WooCommerceOrderCreatorTest extends TestCase {
 
 		$wc_holder           = new \stdClass();
 		$wc_holder->customer = $wc_customer;
+		$wc_holder->session  = null;
 		when( 'WC' )->justReturn( $wc_holder );
 
 		$shipping = new Shipping(
@@ -1112,12 +1510,12 @@ class WooCommerceOrderCreatorTest extends TestCase {
 
 		$method = new ReflectionMethod( WooCommerceOrderCreator::class, 'configure_addresses' );
 		$method->setAccessible( true );
-		$method->invoke( $sut, $wc_order, null, null, true );
+		$method->invoke( $sut, $wc_order, null, null, new CartData( array(), array(), true, 0, 'cart-hash' ) );
 
 		$this->assertSame( array( 'Max', 'van der Berg' ), array( $written['first_name'], $written['last_name'] ) );
 	}
 
-	private function create_shipping( string $name ): Shipping {
+	private function create_named_shipping( string $name ): Shipping {
 		return new Shipping( $name, new Address( 'US', '1 Main St', '', 'NY', 'NYC', '10001' ) );
 	}
 
@@ -1159,6 +1557,200 @@ class WooCommerceOrderCreatorTest extends TestCase {
 		$billing = $addresses['billing'];
 
 		return array( $billing['first_name'], $billing['last_name'], $billing['email'], $billing['phone'] );
+	}
+
+	/**
+	 * GIVEN a PayPal order with a shipping option that costs 5.00
+	 * AND the rates that WooCommerce calculates for the cart
+	 * WHEN validate_shipping_option() is invoked via reflection
+	 * THEN the option is accepted only if WooCommerce offers it at the same price
+	 *
+	 * @dataProvider current_rates_provider
+	 */
+	public function test_validate_shipping_option_compares_option_with_current_rates( array $current_costs, bool $is_accepted ): void {
+		$this->stub_wc_shipping( $current_costs );
+
+		if ( ! $is_accepted ) {
+			$this->expectException( RuntimeException::class );
+			$this->expectExceptionMessage( 'The selected shipping method is no longer available.' );
+		}
+
+		$this->invoke_validate_shipping_option( $this->create_shipping( 'flat_rate:1', 5.0 ) );
+
+		$this->addToAssertionCount( 1 );
+	}
+
+	public function current_rates_provider(): array {
+		return array(
+			'offered at the same price'      => array( array( 'free_shipping:2' => '0', 'flat_rate:1' => '5' ), true ),
+			'offered at a different price'   => array( array( 'flat_rate:1' => '25' ), false ),
+			'not offered'                    => array( array( 'flat_rate:3' => '5' ), false ),
+			'nothing offered for this cart'  => array( array(), false ),
+		);
+	}
+
+	/**
+	 * GIVEN a PayPal order with two shipping options, the second one selected by the buyer
+	 * AND WooCommerce rates that match the first option but not the second one
+	 * WHEN validate_shipping_option() is invoked via reflection
+	 * THEN the selected option is checked, so a different price is refused
+	 */
+	public function test_validate_shipping_option_refuses_selected_option_with_different_price(): void {
+		$this->stub_wc_shipping( array( 'flat_rate:1' => '5', 'free_shipping:2' => '3' ) );
+
+		$this->expectException( RuntimeException::class );
+		$this->expectExceptionMessage( 'The selected shipping method is no longer available.' );
+
+		$this->invoke_validate_shipping_option( $this->create_two_option_shipping_with_second_selected() );
+	}
+
+	/**
+	 * GIVEN a PayPal order with two shipping options, the second one selected by the buyer
+	 * AND WooCommerce rates that match the second option but not the first one
+	 * WHEN validate_shipping_option() is invoked via reflection
+	 * THEN the selected option matches its rate, so the order is accepted
+	 */
+	public function test_validate_shipping_option_accepts_selected_option_with_same_price(): void {
+		$this->stub_wc_shipping( array( 'flat_rate:1' => '25', 'free_shipping:2' => '0' ) );
+
+		$this->invoke_validate_shipping_option( $this->create_two_option_shipping_with_second_selected() );
+
+		$this->addToAssertionCount( 1 );
+	}
+
+	private function create_two_option_shipping_with_second_selected(): Shipping {
+		return $this->create_shipping_with_options(
+			array(
+				$this->create_shipping_option( 'flat_rate:1', 'Flat rate', false, 5.0 ),
+				$this->create_shipping_option( 'free_shipping:2', 'Free shipping', true, 0.0 ),
+			)
+		);
+	}
+
+	/**
+	 * GIVEN a session customer located elsewhere than the address of the PayPal order
+	 * AND PayPal sent the name of the state
+	 * WHEN validate_shipping_option() is invoked via reflection
+	 * THEN the rates are calculated for the address of the PayPal order, with the state code
+	 * AND the street of the package is kept, since the rates were shown without knowing it
+	 */
+	public function test_validate_shipping_option_calculates_rates_for_the_order_destination(): void {
+		$calculated = $this->stub_wc_shipping( array( 'flat_rate:1' => '5' ) );
+
+		$address = new Address( 'ES', 'Calle Mayor 1', '', 'Las Palmas', 'Telde', '35200' );
+
+		$this->invoke_validate_shipping_option( $this->create_shipping( 'flat_rate:1', 5.0, $address ) );
+
+		$this->assertSame(
+			array(
+				'country'   => 'ES',
+				'state'     => 'GC',
+				'postcode'  => '35200',
+				'city'      => 'Telde',
+				'address_1' => 'Session street',
+			),
+			$calculated->packages[0]['destination']
+		);
+	}
+
+	/**
+	 * GIVEN PayPal sent a state that WooCommerce does not know for the country
+	 * WHEN validate_shipping_option() is invoked via reflection
+	 * THEN the state is kept as sent, not dropped
+	 */
+	public function test_validate_shipping_option_keeps_an_unknown_state(): void {
+		$calculated = $this->stub_wc_shipping( array( 'flat_rate:1' => '5' ) );
+
+		$address = new Address( 'ES', 'Calle Mayor 1', '', 'Atlantis', 'Telde', '35200' );
+
+		$this->invoke_validate_shipping_option( $this->create_shipping( 'flat_rate:1', 5.0, $address ) );
+
+		$this->assertSame( 'ATLANTIS', $calculated->packages[0]['destination']['state'] );
+	}
+
+	/**
+	 * GIVEN a shipping option that WooCommerce does not offer for the live cart
+	 * WHEN create_from_paypal_order() builds the WC order
+	 * THEN the shipping option is refused
+	 * AND the half-built order is deleted
+	 */
+	public function test_create_from_paypal_order_refuses_unavailable_shipping_option(): void {
+		$this->stub_wc_shipping( array( 'flat_rate:1' => '5' ) );
+
+		$cart = Mockery::mock( WC_Cart::class );
+		$cart->shouldReceive( 'calculate_totals' );
+		$cart->shouldReceive( 'get_shipping_packages' )->andReturn( array( array( 'destination' => array() ) ) );
+
+		$shipping = $this->create_shipping( 'free_shipping:2', 0.0 );
+
+		$purchase_unit = Mockery::mock( PurchaseUnit::class );
+		$purchase_unit->shouldReceive( 'shipping' )->andReturn( $shipping );
+
+		$order = Mockery::mock( Order::class );
+		$order->shouldReceive( 'payer' )->andReturn( null );
+		$order->shouldReceive( 'purchase_units' )->andReturn( array( $purchase_unit ) );
+
+		$wc_order = Mockery::mock( WC_Order::class );
+		$wc_order->shouldReceive( 'delete' )->once()->with( true );
+		$wc_order->shouldReceive( 'save' )->never();
+
+		expect( 'wc_create_order' )->once()->andReturn( $wc_order );
+		expect( 'do_action' )->never();
+		when( 'apply_filters' )->returnArg( 2 );
+
+		$cart_data_factory = Mockery::mock( CartDataFactory::class );
+		$cart_data_factory->shouldReceive( 'from_current_cart' )
+			->with( $cart )
+			->andReturn( new CartData( array(), array(), true, 0, 'cart-hash' ) );
+
+		$sut = new WooCommerceOrderCreator(
+			Mockery::mock( FundingSourceRenderer::class ),
+			Mockery::mock( SessionHandler::class ),
+			Mockery::mock( SubscriptionHelper::class ),
+			$cart_data_factory,
+			Mockery::mock( ShippingFactory::class ),
+			Mockery::mock( PayerFactory::class ),
+			new ShippingNameSplitter()
+		);
+
+		$this->expectException( RuntimeException::class );
+		$this->expectExceptionMessage( 'Failed to create WooCommerce order: The selected shipping method is no longer available.' );
+
+		$sut->create_from_paypal_order( $order, $cart );
+	}
+
+	/**
+	 * GIVEN an order that needs shipping
+	 * AND a shipping option but no shipping address
+	 * WHEN configure_addresses() is invoked via reflection
+	 * THEN the order is refused, since the shipping option needs a destination
+	 */
+	public function test_configure_addresses_refuses_shippable_order_without_shipping_address(): void {
+		$wc_holder           = new \stdClass();
+		$wc_holder->customer = null;
+		when( 'WC' )->justReturn( $wc_holder );
+
+		$wc_order = Mockery::mock( WC_Order::class );
+		$wc_order->shouldReceive( 'set_shipping_address' )->never();
+		$wc_order->shouldReceive( 'add_item' )->never();
+
+		$shipping = new Shipping(
+			null,
+			null,
+			null,
+			null,
+			array( new ShippingOption( 'flat_rate:1', 'Flat rate', true, new Money( 5.0, 'USD' ), ShippingOption::TYPE_SHIPPING ) )
+		);
+
+		$method = new ReflectionMethod( WooCommerceOrderCreator::class, 'configure_addresses' );
+		$method->setAccessible( true );
+
+		$this->expectException( RuntimeException::class );
+		$this->expectExceptionMessage( 'No shipping address has been provided.' );
+
+		$cart_data = new CartData( array(), array(), true, 0, 'cart-hash' );
+
+		$method->invoke( $this->create_order_creator(), $wc_order, null, $shipping, $cart_data );
 	}
 
 	/**
@@ -1236,12 +1828,12 @@ class WooCommerceOrderCreatorTest extends TestCase {
 	 * Builds a WooCommerceOrderCreator with all collaborators stubbed, so tests only
 	 * need to override the one dependency that matters for the case at hand.
 	 */
-	private function create_order_creator( ?SubscriptionHelper $subscription_helper = null ): WooCommerceOrderCreator {
+	private function create_order_creator( ?SubscriptionHelper $subscription_helper = null, ?CartDataFactory $cart_data_factory = null ): WooCommerceOrderCreator {
 		return new WooCommerceOrderCreator(
 			Mockery::mock( FundingSourceRenderer::class ),
 			Mockery::mock( SessionHandler::class ),
 			$subscription_helper ?? Mockery::mock( SubscriptionHelper::class ),
-			Mockery::mock( CartDataFactory::class ),
+			$cart_data_factory ?? Mockery::mock( CartDataFactory::class ),
 			Mockery::mock( ShippingFactory::class ),
 			Mockery::mock( PayerFactory::class ),
 			new ShippingNameSplitter()
@@ -1256,5 +1848,83 @@ class WooCommerceOrderCreatorTest extends TestCase {
 		$method->setAccessible( true );
 
 		$method->invoke( $sut, $wc_order, $cart_data );
+	}
+
+	/**
+	 * Invokes the protected validate_shipping_option() method via reflection,
+	 * with a session cart located in San Francisco.
+	 */
+	private function invoke_validate_shipping_option( Shipping $shipping ): void {
+		$cart = Mockery::mock( WC_Cart::class );
+		$cart->shouldReceive( 'get_shipping_packages' )->andReturn(
+			array(
+				array(
+					'destination' => array(
+						'country'   => 'US',
+						'state'     => 'CA',
+						'postcode'  => '94103',
+						'city'      => 'San Francisco',
+						'address_1' => 'Session street',
+					),
+				),
+			)
+		);
+
+		$method = new ReflectionMethod( WooCommerceOrderCreator::class, 'validate_shipping_option' );
+		$method->setAccessible( true );
+
+		$method->invoke( $this->create_order_creator(), $shipping, $cart );
+	}
+
+	private function create_shipping( string $option_id, float $cost, ?Address $address = null ): Shipping {
+		return new Shipping(
+			'John Doe',
+			$address ?? new Address( 'US', '1 Main St', '', 'CA', 'San Francisco', '94103' ),
+			null,
+			null,
+			array( new ShippingOption( $option_id, 'Label', true, new Money( $cost, 'USD' ), ShippingOption::TYPE_SHIPPING ) )
+		);
+	}
+
+	/**
+	 * Stubs WC()->shipping()->calculate_shipping() to offer the given rates for every package.
+	 *
+	 * @param array<string, string> $costs The rate costs by rate ID.
+	 * @return \stdClass Receives the packages that the rates were calculated for.
+	 */
+	private function stub_wc_shipping( array $costs ): \stdClass {
+		$rates = array();
+		foreach ( $costs as $rate_id => $cost ) {
+			$rates[ $rate_id ] = Mockery::mock( 'WC_Shipping_Rate' );
+			$rates[ $rate_id ]->shouldReceive( 'get_cost' )->andReturn( $cost );
+		}
+
+		$calculated = new \stdClass();
+
+		$wc_shipping = Mockery::mock();
+		$wc_shipping->shouldReceive( 'calculate_shipping' )->andReturnUsing(
+			static function ( array $packages ) use ( $rates, $calculated ): array {
+				$calculated->packages = $packages;
+
+				return array_map(
+					static fn( array $package ): array => $package + array( 'rates' => $rates ),
+					$packages
+				);
+			}
+		);
+
+		$countries = Mockery::mock();
+		$countries->shouldReceive( 'get_states' )->andReturnUsing(
+			static fn( string $country ) => 'ES' === $country ? array( 'GC' => 'Las Palmas', 'M' => 'Madrid' ) : array()
+		);
+
+		$wc            = Mockery::mock();
+		$wc->countries = $countries;
+		$wc->shouldReceive( 'shipping' )->andReturn( $wc_shipping );
+
+		when( 'WC' )->justReturn( $wc );
+		when( 'wc_strtoupper' )->alias( 'strtoupper' );
+
+		return $calculated;
 	}
 }

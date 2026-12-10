@@ -113,6 +113,7 @@ return array(
 			$container->get( 'wc-payment-tokens.wc-payment-tokens' ),
 			$container->get( 'wc-subscriptions.free-trial-subscription-helper' ),
 			$container->get( 'save-payment-methods.service.setup-token-binding' ),
+			$container->get( 'wc-payment-tokens.vault-customer-ownership' ),
 			$container->get( 'session.handler' ),
 			$container->get( 'woocommerce.logger.woocommerce' )
 		);
@@ -136,6 +137,7 @@ return array(
 	'save-payment-methods.free-trial-vault-redirect'     => static function ( ContainerInterface $container ): FreeTrialVaultRedirect {
 		return new FreeTrialVaultRedirect(
 			$container->get( 'api.endpoint.payment-method-tokens' ),
+			$container->get( 'wc-payment-tokens.vault-customer-ownership' ),
 			$container->get( 'woocommerce.logger.woocommerce' )
 		);
 	},

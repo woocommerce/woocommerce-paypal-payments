@@ -10,12 +10,12 @@ use Mockery\Adapter\Phpunit\MockeryPHPUnitIntegration;
 use Psr\Log\LoggerInterface;
 use WooCommerce\PayPalCommerce\SavePaymentMethods\Service\SetupTokenBinding;
 use WooCommerce\PayPalCommerce\ApiClient\Endpoint\PaymentMethodTokensEndpoint;
-use WooCommerce\PayPalCommerce\ApiClient\Entity\PaymentSource;
 use WooCommerce\PayPalCommerce\ApiClient\Exception\PayPalApiException;
 use WooCommerce\PayPalCommerce\OrderEndpoints\Endpoint\RequestData;
 use WooCommerce\PayPalCommerce\Button\Exception\NonceValidationException;
 use WooCommerce\PayPalCommerce\Session\SessionHandler;
 use WooCommerce\PayPalCommerce\TestCase;
+use WooCommerce\PayPalCommerce\WcPaymentTokens\VaultCustomerOwnership;
 use WooCommerce\PayPalCommerce\WcPaymentTokens\WooCommercePaymentTokens;
 use WooCommerce\PayPalCommerce\WcSubscriptions\Helper\FreeTrialSubscriptionHelper;
 use function Brain\Monkey\Functions\expect;
@@ -91,6 +91,7 @@ class CreatePaymentTokenTest extends TestCase {
 		// Common WP stubs. A first-time customer has no stored PayPal customer id.
 		when( 'get_current_user_id' )->justReturn( 42 );
 		when( 'get_user_meta' )->justReturn( '' );
+		when( 'get_users' )->justReturn( array() );
 		when( 'is_user_logged_in' )->justReturn( true );
 	}
 
@@ -101,6 +102,7 @@ class CreatePaymentTokenTest extends TestCase {
 			$this->wc_payment_tokens,
 			$free_trial_helper,
 			$this->setup_token_binding,
+			new VaultCustomerOwnership( $this->logger ),
 			$this->session_handler,
 			$this->logger
 		);
@@ -503,10 +505,46 @@ class CreatePaymentTokenTest extends TestCase {
 	}
 
 	/**
+	 * GIVEN the user has no stored PayPal customer id
+	 * AND PayPal returns a token for a PayPal customer that another user already holds
+	 * WHEN handle_request() is called
+	 * THEN the request is rejected with HTTP 403
+	 * AND no customer id is stored and no WC token is created
+	 *
+	 * @dataProvider payment_result_provider
+	 */
+	public function test_token_for_a_paypal_customer_held_by_another_user_is_rejected( string $result_type ): void {
+		$this->request_data
+			->shouldReceive( 'read_request' )
+			->once()
+			->andReturn( array( 'vault_setup_token' => 'setup-tok-022' ) );
+
+		when( 'get_users' )->justReturn( array( 8 ) );
+
+		$result = $result_type === 'card' ? $this->card_result_fixture() : $this->paypal_result_fixture();
+		$this->tokens_endpoint->shouldReceive( 'create_payment_token' )->once()->andReturn( $result );
+
+		$this->wc_payment_tokens->shouldNotReceive( 'create_payment_token_card' );
+		$this->wc_payment_tokens->shouldNotReceive( 'create_payment_token_paypal' );
+
+		expect( 'update_user_meta' )->never();
+		expect( 'wp_send_json_success' )->never();
+		expect( 'wp_send_json_error' )
+			->once()
+			->with( null, 403 )
+			->andReturnUsing( $this->abort_request() );
+
+		$this->expectExceptionMessage( 'wp_send_json_error' );
+
+		$this->sut->handle_request();
+	}
+
+	/**
 	 * GIVEN the user already has a stored PayPal customer id
 	 * AND PayPal returns a token for that same PayPal customer
 	 * WHEN handle_request() is called
 	 * THEN the WC token is created and its id is sent back as success
+	 * AND the stored PayPal customer id is left as is
 	 */
 	public function test_token_for_the_stored_paypal_customer_is_accepted(): void {
 		$this->request_data
@@ -524,7 +562,7 @@ class CreatePaymentTokenTest extends TestCase {
 			->with( 42, $fixture )
 			->andReturn( 4343 );
 
-		expect( 'update_user_meta' )->once()->with( 42, '_ppcp_target_customer_id', 'LYraJLIEfz' );
+		expect( 'update_user_meta' )->never();
 		expect( 'wp_send_json_error' )->never();
 
 		$sent_value = null;

@@ -12,6 +12,7 @@ namespace WooCommerce\PayPalCommerce\Axo\Gateway;
 use Psr\Log\LoggerInterface;
 use Exception;
 use WC_AJAX;
+use WP_Http;
 use WC_Order;
 use WC_Payment_Gateway;
 use WooCommerce\PayPalCommerce\ApiClient\Endpoint\OrderEndpoint;
@@ -289,6 +290,8 @@ class AxoGateway extends WC_Payment_Gateway {
 				);
 			}
 
+			$this->freeze_draft_order( $wc_order );
+
 			$order = $this->create_paypal_order( $wc_order, $axo_nonce );
 
 			// Check if 3DS verification is required.
@@ -299,7 +302,7 @@ class AxoGateway extends WC_Payment_Gateway {
 				$return_url = add_query_arg(
 					'token',
 					$order->id(),
-					home_url( WC_AJAX::get_endpoint( ReturnUrlEndpoint::ENDPOINT ) )
+					WP_Http::make_absolute_url( WC_AJAX::get_endpoint( ReturnUrlEndpoint::ENDPOINT ), home_url() )
 				);
 
 				// ReturnUrlEndpoint refuses a return with no proof. build_order_data()
@@ -391,11 +394,12 @@ class AxoGateway extends WC_Payment_Gateway {
 
 			/*
 			 * If the custom_id === order_id condition is true, we know that the PayPal order
-			 * and our WC order match, and there's no need for other checks.
+			 * was created for our WC order.
 			 *
-			 * Specifically, we do not compare the WC_Order total amount against the
-			 * purchase unit's value, as the PU value can deviate from the WC order total, which
-			 * might reject legitimate payments.
+			 * We do not compare the WC_Order total amount against the purchase unit's value
+			 * here, as the PU value can deviate from the WC order total, which might reject
+			 * legitimate payments. OrderProcessor compares it against a purchase unit rebuilt
+			 * from the WC order instead.
 			 */
 			if ( $purchase_unit->custom_id() !== (string) $wc_order->get_id() ) {
 				$this->logger->error(

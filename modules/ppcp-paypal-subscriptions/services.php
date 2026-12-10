@@ -37,7 +37,10 @@ return array(
 		return $factory->for_module( 'ppcp-paypal-subscriptions' );
 	},
 	'paypal-subscriptions.renewal-handler'          => static function ( ContainerInterface $container ): RenewalHandler {
-		return new RenewalHandler( $container->get( 'woocommerce.logger.woocommerce' ) );
+		return new RenewalHandler(
+			$container->get( 'woocommerce.logger.woocommerce' ),
+			$container->get( 'api.endpoint.billing-subscriptions' )
+		);
 	},
 	'paypal-subscriptions.status'                   => static function ( ContainerInterface $container ): SubscriptionStatus {
 		return new SubscriptionStatus(

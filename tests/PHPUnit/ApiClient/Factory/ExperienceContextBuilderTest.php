@@ -9,6 +9,7 @@ use WooCommerce\PayPalCommerce\Settings\Data\SettingsProvider;
 use WooCommerce\PayPalCommerce\TestCase;
 use WooCommerce\PayPalCommerce\WcGateway\Shipping\ShippingCallbackUrlFactory;
 use function Brain\Monkey\Functions\expect;
+use function Brain\Monkey\Functions\when;
 use Mockery;
 
 class ExperienceContextBuilderTest extends TestCase
@@ -27,6 +28,12 @@ class ExperienceContextBuilderTest extends TestCase
 		$this->shipping_callback_url_factory = Mockery::mock(ShippingCallbackUrlFactory::class);
 
 		$this->sut = new ExperienceContextBuilder($this->settings, $this->shipping_callback_url_factory);
+	}
+
+	public function tearDown(): void
+	{
+		\WC_Ajax::$home_path = '';
+		parent::tearDown();
 	}
 
 	public function testOrderReturnUrls()
@@ -370,5 +377,33 @@ class ExperienceContextBuilderTest extends TestCase
 
 		// Then
 		self::assertSame( 'https://example.com/cart', $result->to_array()['return_url'] ?? null );
+	}
+
+	/**
+	 * GIVEN a site installed in a subdirectory, where WC's AJAX endpoint already includes "/shop"
+	 * WHEN with_endpoint_return_urls() builds the return URL sent to PayPal
+	 * THEN the subdirectory appears exactly once in the return URL
+	 */
+	public function test_endpoint_return_url_does_not_repeat_the_subdirectory_of_the_site(): void
+	{
+		\WC_Ajax::$home_path = '/shop';
+
+		$return_url_secret = Mockery::mock( \WooCommerce\PayPalCommerce\ApiClient\Helper\ReturnUrlSecret::class );
+		$return_url_secret->allows( 'issue_pending' )->andReturn( 'pending-secret' );
+
+		when( 'home_url' )->justReturn( 'https://example.com/shop' );
+		when( 'wc_get_checkout_url' )->justReturn( 'https://example.com/shop/checkout' );
+		when( 'add_query_arg' )->alias( function ( $key, $value, $url ) {
+			$separator = strpos( $url, '?' ) === false ? '?' : '&';
+			return $url . $separator . $key . '=' . $value;
+		} );
+
+		$result = $this->create_sut_with_return_url_secret( $return_url_secret )
+			->with_endpoint_return_urls()
+			->build();
+
+		$return_url = $result->to_array()['return_url'] ?? '';
+		self::assertStringStartsWith( 'https://example.com/shop/?wc-ajax=ppc-return-url', $return_url );
+		self::assertSame( 1, substr_count( $return_url, '/shop/?wc-ajax=' ) );
 	}
 }

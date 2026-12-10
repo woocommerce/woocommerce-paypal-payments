@@ -176,7 +176,9 @@ return array(
 			$container->get( 'order-endpoints.helper.wc-order-creator' ),
 			$container->get( 'wcgateway.paypal-gateway' ),
 			$container->get( 'settings.settings-provider' ),
-			$container->get( 'button.helper.context' )
+			$container->get( 'button.helper.context' ),
+			$container->get( 'api.factory.amount' ),
+			$container->get( 'woocommerce.logger.woocommerce' )
 		);
 	},
 );

@@ -18,6 +18,7 @@ use WooCommerce\PayPalCommerce\OrderEndpoints\Endpoint\RequestData;
 use WooCommerce\PayPalCommerce\Button\Exception\NonceValidationException;
 use WooCommerce\PayPalCommerce\SavePaymentMethods\Service\SetupTokenBinding;
 use WooCommerce\PayPalCommerce\Session\SessionHandler;
+use WooCommerce\PayPalCommerce\WcPaymentTokens\VaultCustomerOwnership;
 use WooCommerce\PayPalCommerce\WcPaymentTokens\WooCommercePaymentTokens;
 use WooCommerce\PayPalCommerce\WcSubscriptions\Helper\FreeTrialSubscriptionHelper;
 
@@ -53,6 +54,8 @@ class CreatePaymentToken implements EndpointInterface {
 
 	private SetupTokenBinding $setup_token_binding;
 
+	private VaultCustomerOwnership $ownership;
+
 	private SessionHandler $session_handler;
 
 	private LoggerInterface $logger;
@@ -63,6 +66,7 @@ class CreatePaymentToken implements EndpointInterface {
 		WooCommercePaymentTokens $wc_payment_tokens,
 		FreeTrialSubscriptionHelper $free_trial_helper,
 		SetupTokenBinding $setup_token_binding,
+		VaultCustomerOwnership $ownership,
 		SessionHandler $session_handler,
 		LoggerInterface $logger
 	) {
@@ -71,6 +75,7 @@ class CreatePaymentToken implements EndpointInterface {
 		$this->wc_payment_tokens              = $wc_payment_tokens;
 		$this->free_trial_helper              = $free_trial_helper;
 		$this->setup_token_binding            = $setup_token_binding;
+		$this->ownership                      = $ownership;
 		$this->session_handler                = $session_handler;
 		$this->logger                         = $logger;
 	}
@@ -120,12 +125,11 @@ class CreatePaymentToken implements EndpointInterface {
 			if ( is_user_logged_in() && isset( $result->customer->id ) ) {
 				$current_user_id = get_current_user_id();
 
-				if ( $customer_id && (string) $customer_id !== (string) $result->customer->id ) {
-					$this->logger->warning( "Rejected a setup token exchange: PayPal returned a different customer than the one stored for user {$current_user_id}." );
+				try {
+					$this->ownership->assign( $current_user_id, (string) $result->customer->id );
+				} catch ( \RuntimeException $exception ) {
 					wp_send_json_error( null, 403 );
 				}
-
-				update_user_meta( $current_user_id, '_ppcp_target_customer_id', $result->customer->id );
 
 				if ( isset( $result->payment_source->paypal ) ) {
 					$email = '';
