@@ -581,46 +581,62 @@ class CompatModule implements ServiceModule, ExecutableModule {
 		add_action(
 			'woocommerce_paypal_payments_woocommerce_order_created_from_cart',
 			static function ( WC_Order $wc_order, CartData $cart_data ) use ( $container ): void {
-				try {
-					foreach ( $cart_data->items() as $cart_item ) {
-						if ( empty( $cart_item['booking'] ) ) {
-							continue;
-						}
-
-						foreach ( $wc_order->get_items() as $wc_order_item ) {
-							if ( ! ( $wc_order_item instanceof WC_Order_Item_Product ) ) {
-								continue;
-							}
-
-							$product_id = $wc_order_item->get_variation_id() ?: $wc_order_item->get_product_id();
-							$product    = wc_get_product( $product_id );
-
-							if ( ! is_wc_booking_product( $product ) ) {
-								continue;
-							}
-
-							$booking_data = array(
-								'cost'           => $cart_item['booking']['_cost'] ?? 0,
-								'start_date'     => $cart_item['booking']['_start_date'] ?? 0,
-								'end_date'       => $cart_item['booking']['_end_date'] ?? 0,
-								'all_day'        => $cart_item['booking']['_all_day'] ?? 0,
-								'local_timezone' => $cart_item['booking']['_local_timezone'] ?? 0,
-								'order_item_id'  => $wc_order_item->get_id(),
-							);
-
-							if ( isset( $cart_item['booking']['_resource_id'] ) ) {
-								$booking_data['resource_id'] = $cart_item['booking']['_resource_id'];
-							}
-
-							if ( isset( $cart_item['booking']['_persons'] ) ) {
-								$booking_data['persons'] = $cart_item['booking']['_persons'];
-							}
-
-							create_wc_booking( $cart_item['product_id'], $booking_data, 'unpaid' );
-						}
+				$order_items_by_cart_key = array();
+				foreach ( $wc_order->get_items() as $wc_order_item ) {
+					if ( ! $wc_order_item instanceof WC_Order_Item_Product ) {
+						continue;
 					}
-				} catch ( Exception $exception ) {
-					$container->get( 'woocommerce.logger.woocommerce' )->warning( 'Failed to create booking for WooCommerce Bookings plugin: ' . $exception->getMessage() );
+
+					// WooCommerceOrderCreator sets the key, like WooCommerce core checkout.
+					$item_cart_key = $wc_order_item->legacy_cart_item_key; // @phpstan-ignore property.deprecated
+					if ( $item_cart_key ) {
+						$order_items_by_cart_key[ $item_cart_key ] = $wc_order_item;
+					}
+				}
+
+				foreach ( $cart_data->items() as $cart_item_key => $cart_item ) {
+					// WooCommerce Bookings links a booking with a _booking_id to the order item itself.
+					if ( empty( $cart_item['booking'] ) || ! empty( $cart_item['booking']['_booking_id'] ) ) {
+						continue;
+					}
+
+					$order_item = $order_items_by_cart_key[ $cart_item_key ] ?? null;
+					if ( ! $order_item ) {
+						continue;
+					}
+
+					$booking_data = array(
+						'cost'           => $cart_item['booking']['_cost'] ?? 0,
+						'start_date'     => $cart_item['booking']['_start_date'] ?? 0,
+						'end_date'       => $cart_item['booking']['_end_date'] ?? 0,
+						'all_day'        => $cart_item['booking']['_all_day'] ?? 0,
+						'local_timezone' => $cart_item['booking']['_local_timezone'] ?? 0,
+						'order_item_id'  => $order_item->get_id(),
+					);
+
+					if ( isset( $cart_item['booking']['_resource_id'] ) ) {
+						$booking_data['resource_id'] = $cart_item['booking']['_resource_id'];
+					}
+
+					if ( isset( $cart_item['booking']['_persons'] ) ) {
+						$booking_data['persons'] = $cart_item['booking']['_persons'];
+					}
+
+					$error_message = '';
+					try {
+						$booking = create_wc_booking( $cart_item['product_id'], $booking_data, 'unpaid', true );
+						if ( ! $booking ) {
+							$error_message = 'the booked time is not available';
+						}
+					} catch ( Exception $exception ) {
+						$error_message = $exception->getMessage();
+					}
+
+					if ( $error_message ) {
+						$container->get( 'woocommerce.logger.woocommerce' )->warning(
+							sprintf( 'Failed to create booking for order %d, item %d: %s', $wc_order->get_id(), $order_item->get_id(), $error_message )
+						);
+					}
 				}
 			},
 			10,
