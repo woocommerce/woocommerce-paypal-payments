@@ -252,15 +252,9 @@ class RenewalHandler {
 			}
 
 			$linked_token_id = $subscription ? $this->linked_token_id( $subscription ) : 0;
-			$linked_token    = $linked_token_id ? WC_Payment_Tokens::get( $linked_token_id ) : null;
-			if ( $linked_token ) {
-				$linked_vault_id = $linked_token->get_token();
-				if ( isset( $source_names_by_vault_id[ $linked_vault_id ] ) ) {
-					$payment_source = $this->chargeable_payment_source( $linked_token, $source_names_by_vault_id[ $linked_vault_id ] );
-				}
-			}
-
-			if ( ! $payment_source ) {
+			if ( $linked_token_id ) {
+				$payment_source = $this->linked_payment_source( $linked_token_id, $source_names_by_vault_id );
+			} else {
 				$wc_tokens = WC_Payment_Tokens::get_customer_tokens( $user_id, PayPalGateway::ID );
 				foreach ( $wc_tokens as $token ) {
 					$vault_id = $token->get_token();
@@ -422,12 +416,45 @@ class RenewalHandler {
 	private function last_paypal_or_deleted_token_id( array $token_ids ): int {
 		foreach ( array_reverse( $token_ids ) as $token_id ) {
 			$token = WC_Payment_Tokens::get( $token_id );
+
+			// A deleted token still counts as linked, so the renewal fails instead of charging another payment method.
 			if ( ! $token || $token->get_gateway_id() === PayPalGateway::ID ) {
 				return (int) $token_id;
 			}
 		}
 
 		return 0;
+	}
+
+	/**
+	 * @param int                   $token_id                 WC payment token ID.
+	 * @param array<string, string> $source_names_by_vault_id PayPal payment source name by vault ID.
+	 *
+	 * @throws RuntimeException When the linked token cannot be charged.
+	 */
+	private function linked_payment_source( int $token_id, array $source_names_by_vault_id ): PaymentSource {
+		$token    = WC_Payment_Tokens::get( $token_id );
+		$vault_id = $token ? $token->get_token() : '';
+		if ( ! $token || ! isset( $source_names_by_vault_id[ $vault_id ] ) ) {
+			throw new RuntimeException(
+				sprintf(
+					'The saved payment method (token %d) of this subscription is no longer available. The customer must update the payment method.',
+					$token_id
+				)
+			);
+		}
+
+		$payment_source = $this->chargeable_payment_source( $token, $source_names_by_vault_id[ $vault_id ] );
+		if ( ! $payment_source ) {
+			throw new RuntimeException(
+				sprintf(
+					'The saved payment method (token %d) of this subscription cannot be used for renewals. The customer must update the payment method.',
+					$token_id
+				)
+			);
+		}
+
+		return $payment_source;
 	}
 
 	private function chargeable_payment_source( \WC_Payment_Token $token, string $source_name ): ?PaymentSource {
