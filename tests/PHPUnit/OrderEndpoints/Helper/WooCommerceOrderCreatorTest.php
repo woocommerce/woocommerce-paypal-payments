@@ -196,6 +196,157 @@ class WooCommerceOrderCreatorTest extends TestCase {
 		$this->addToAssertionCount( 1 );
 	}
 
+	/**
+	 * GIVEN a cart with two booking items, each carrying its own booking ID
+	 * WHEN configure_line_items() builds the WC order line items via reflection
+	 * THEN each order item exposes its own cart item data in "legacy_values"
+	 *      and its own cart item key in "legacy_cart_item_key", like WooCommerce Core,
+	 *      so plugins such as WooCommerce Bookings can link the booking to the order item
+	 */
+	public function test_configure_line_items_exposes_cart_item_data_and_key_on_each_order_item(): void {
+		$cart_items = array(
+			'key-a' => array(
+				'product_id'    => 10,
+				'variation_id'  => 0,
+				'quantity'      => 1,
+				'variation'     => array(),
+				'line_subtotal' => '20',
+				'line_total'    => '20',
+				'booking'       => array( '_booking_id' => 123 ),
+			),
+			'key-b' => array(
+				'product_id'    => 20,
+				'variation_id'  => 0,
+				'quantity'      => 1,
+				'variation'     => array(),
+				'line_subtotal' => '30',
+				'line_total'    => '30',
+				'booking'       => array( '_booking_id' => 456 ),
+			),
+		);
+
+		$cart_data = new CartData( $cart_items, array(), false, 0, 'cart-hash' );
+
+		$products = array();
+		foreach ( array( 10, 20 ) as $product_id ) {
+			$products[ $product_id ] = Mockery::mock( WC_Product::class );
+			$products[ $product_id ]->shouldReceive( 'get_name' )->andReturn( 'Product ' . $product_id );
+			$products[ $product_id ]->shouldReceive( 'get_id' )->andReturn( $product_id );
+			$products[ $product_id ]->shouldReceive( 'get_tax_class' )->andReturn( '' );
+		}
+
+		expect( 'wc_get_product' )->andReturnUsing(
+			static fn( $id ) => $products[ $id ]
+		);
+
+		$items = array();
+		foreach ( array_keys( $cart_items ) as $cart_item_key ) {
+			$items[ $cart_item_key ] = Mockery::mock( TestableOrderItemProductWithSetOrder::class )->shouldIgnoreMissing();
+			$items[ $cart_item_key ]->shouldReceive( 'get_total' )->andReturn( '20' );
+		}
+
+		expect( 'apply_filters' )->andReturnUsing(
+			static fn( $filter, $value, $cart_item_key = null ) => 'woocommerce_checkout_create_order_line_item_object' === $filter ? $items[ $cart_item_key ] : $value
+		);
+
+		$wc_tax = Mockery::mock( 'alias:WC_Tax' );
+		$wc_tax->shouldReceive( 'get_rates' )->andReturn( array() );
+		$wc_tax->shouldReceive( 'calc_tax' )->andReturn( array() );
+
+		$added_items = array();
+		$wc_order    = Mockery::mock( WC_Order::class );
+		$wc_order->shouldReceive( 'add_item' )->andReturnUsing(
+			static function ( $item ) use ( &$added_items ): void {
+				$added_items[] = $item;
+			}
+		);
+
+		$subscription_helper = Mockery::mock( SubscriptionHelper::class );
+		$subscription_helper->shouldReceive( 'plugin_is_active' )->andReturn( false );
+
+		$method = new ReflectionMethod( WooCommerceOrderCreator::class, 'configure_line_items' );
+		$method->setAccessible( true );
+
+		$method->invoke( $this->create_order_creator( $subscription_helper ), $wc_order, $cart_data, null, null );
+
+		$this->assertSame(
+			array(
+				array( 'key-a', 123 ),
+				array( 'key-b', 456 ),
+			),
+			array_map(
+				static fn( $item ) => array(
+					$item->legacy_cart_item_key ?? null,
+					$item->legacy_values['booking']['_booking_id'] ?? null,
+				),
+				$added_items
+			)
+		);
+	}
+
+	/**
+	 * GIVEN a cart with a booking item
+	 * WHEN configure_line_items() builds the WC order line item via reflection
+	 * THEN the order item already carries the cart item data and key
+	 *      when "woocommerce_checkout_create_order_line_item" fires,
+	 *      so callbacks on that action can read them
+	 */
+	public function test_configure_line_items_exposes_cart_item_data_and_key_before_line_item_action_fires(): void {
+		$cart_item = array(
+			'product_id'    => 10,
+			'variation_id'  => 0,
+			'quantity'      => 1,
+			'variation'     => array(),
+			'line_subtotal' => '20',
+			'line_total'    => '20',
+			'booking'       => array( '_booking_id' => 123 ),
+		);
+
+		$cart_data = new CartData( array( 'key-a' => $cart_item ), array(), false, 0, 'cart-hash' );
+
+		$product = Mockery::mock( WC_Product::class );
+		$product->shouldReceive( 'get_name' )->andReturn( 'Product 10' );
+		$product->shouldReceive( 'get_id' )->andReturn( 10 );
+		$product->shouldReceive( 'get_tax_class' )->andReturn( '' );
+
+		when( 'wc_get_product' )->justReturn( $product );
+
+		$item = Mockery::mock( TestableOrderItemProductWithSetOrder::class )->shouldIgnoreMissing();
+		$item->shouldReceive( 'get_total' )->andReturn( '20' );
+
+		when( 'apply_filters' )->alias(
+			static fn( $filter, $value ) => 'woocommerce_checkout_create_order_line_item_object' === $filter ? $item : $value
+		);
+
+		$seen_on_action = null;
+		when( 'do_action' )->alias(
+			static function ( $hook, $action_item = null ) use ( &$seen_on_action ): void {
+				if ( 'woocommerce_checkout_create_order_line_item' === $hook ) {
+					$seen_on_action = array(
+						$action_item->legacy_cart_item_key ?? null,
+						$action_item->legacy_values['booking']['_booking_id'] ?? null,
+					);
+				}
+			}
+		);
+
+		$wc_tax = Mockery::mock( 'alias:WC_Tax' );
+		$wc_tax->shouldReceive( 'get_rates' )->andReturn( array() );
+		$wc_tax->shouldReceive( 'calc_tax' )->andReturn( array() );
+
+		$wc_order = Mockery::mock( WC_Order::class )->shouldIgnoreMissing();
+
+		$subscription_helper = Mockery::mock( SubscriptionHelper::class );
+		$subscription_helper->shouldReceive( 'plugin_is_active' )->andReturn( false );
+
+		$method = new ReflectionMethod( WooCommerceOrderCreator::class, 'configure_line_items' );
+		$method->setAccessible( true );
+
+		$method->invoke( $this->create_order_creator( $subscription_helper ), $wc_order, $cart_data, null, null );
+
+		$this->assertSame( array( 'key-a', 123 ), $seen_on_action );
+	}
+
 	public function set_order_support_provider(): array {
 		return array(
 			'WC < 10.9 item has no set_order() falls back to set_order_id()' => array( false ),
