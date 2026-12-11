@@ -24,9 +24,6 @@ use WooCommerce\PayPalCommerce\ApiClient\Factory\PayerFactory;
 use WooCommerce\PayPalCommerce\ApiClient\Factory\PurchaseUnitFactory;
 use WooCommerce\PayPalCommerce\ApiClient\Factory\ShippingPreferenceFactory;
 use WooCommerce\PayPalCommerce\WcGateway\Helper\Environment;
-use WooCommerce\PayPalCommerce\WcPaymentTokens\PaymentTokenApplePay;
-use WooCommerce\PayPalCommerce\WcPaymentTokens\PaymentTokenPayPal;
-use WooCommerce\PayPalCommerce\WcPaymentTokens\PaymentTokenVenmo;
 use WooCommerce\PayPalCommerce\WcPaymentTokens\WooCommercePaymentTokens;
 use WooCommerce\PayPalCommerce\WcGateway\Exception\NotFoundException;
 use WooCommerce\PayPalCommerce\WcGateway\FundingSource\FundingSourceRenderer;
@@ -253,46 +250,23 @@ class RenewalHandler {
 				$this->wc_payment_tokens->create_wc_tokens( $customer_tokens, $user_id );
 			}
 
-			$customer_token_ids = array();
+			$source_names_by_vault_id = array();
 			foreach ( $customer_tokens as $customer_token ) {
-				$customer_token_ids[] = $customer_token['id'];
+				$source_names_by_vault_id[ $customer_token['id'] ] = $customer_token['payment_source']->name();
 			}
 
 			$wc_tokens = WC_Payment_Tokens::get_customer_tokens( $user_id, PayPalGateway::ID );
 			foreach ( $wc_tokens as $token ) {
-				if ( ! in_array( $token->get_token(), $customer_token_ids, true ) ) {
+				$vault_id = $token->get_token();
+				if ( ! isset( $source_names_by_vault_id[ $vault_id ] ) ) {
 					$token->delete();
 					continue;
 				}
 
-				$name       = 'paypal';
-				$properties = array(
-					'vault_id' => $token->get_token(),
-				);
-
-				if ( $token instanceof PaymentTokenPayPal ) {
-					$name = 'paypal';
+				$payment_source = $this->chargeable_payment_source( $token, $source_names_by_vault_id[ $vault_id ] );
+				if ( $payment_source ) {
+					break;
 				}
-
-				if ( $token instanceof PaymentTokenVenmo ) {
-					$name = 'venmo';
-				}
-
-				if ( $token instanceof PaymentTokenApplePay ) {
-					$name                            = 'apple_pay';
-					$properties['stored_credential'] = array(
-						'payment_initiator' => 'MERCHANT',
-						'payment_type'      => 'RECURRING',
-						'usage'             => 'SUBSEQUENT',
-					);
-				}
-
-				$payment_source = new PaymentSource(
-					$name,
-					(object) $properties
-				);
-
-				break;
 			}
 		}
 
@@ -419,6 +393,31 @@ class RenewalHandler {
 		throw new RuntimeException(
 			'No saved payment method is available to process this renewal. The PayPal account may need to be reconnected with vaulting enabled.'
 		);
+	}
+
+	private function chargeable_payment_source( \WC_Payment_Token $token, string $source_name ): ?PaymentSource {
+		if ( ! in_array( $source_name, array( 'paypal', 'venmo', 'apple_pay' ), true ) ) {
+			$this->logger->warning(
+				sprintf(
+					'Saved payment method (token %1$d) skipped for renewal: PayPal lists it as "%2$s", which the PayPal gateway cannot charge.',
+					$token->get_id(),
+					$source_name
+				)
+			);
+
+			return null;
+		}
+
+		$properties = array( 'vault_id' => $token->get_token() );
+		if ( 'apple_pay' === $source_name ) {
+			$properties['stored_credential'] = array(
+				'payment_initiator' => 'MERCHANT',
+				'payment_type'      => 'RECURRING',
+				'usage'             => 'SUBSEQUENT',
+			);
+		}
+
+		return new PaymentSource( $source_name, (object) $properties );
 	}
 
 	/**
