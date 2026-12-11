@@ -11,7 +11,7 @@
  *   created from the address the server had before it.
  *
  * Remove this file and its callers once Blocks keeps rendered express buttons
- * during a recalculation.
+ * during a recalculation: https://github.com/woocommerce/woocommerce/issues/72173
  *
  * @package
  */
