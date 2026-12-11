@@ -197,7 +197,7 @@ class RenewalHandler {
 				}
 			}
 
-			$this->process_order( $wc_order );
+			$this->process_order( $wc_order, $subscription instanceof WC_Subscription ? $subscription : null );
 		} catch ( \Exception $exception ) {
 			$error = $exception->getMessage();
 			if ( $exception instanceof PayPalApiException ) {
@@ -221,13 +221,9 @@ class RenewalHandler {
 	}
 
 	/**
-	 * Process a WooCommerce order.
-	 *
-	 * @param \WC_Order $wc_order The WooCommerce order.
-	 *
 	 * @throws RuntimeException When no saved payment method is available to process the renewal.
 	 */
-	private function process_order( \WC_Order $wc_order ): void {
+	private function process_order( \WC_Order $wc_order, ?WC_Subscription $subscription ): void {
 		$user_id  = (int) $wc_order->get_customer_id();
 		$customer = new \WC_Customer( $user_id );
 
@@ -255,17 +251,28 @@ class RenewalHandler {
 				$source_names_by_vault_id[ $customer_token['id'] ] = $customer_token['payment_source']->name();
 			}
 
-			$wc_tokens = WC_Payment_Tokens::get_customer_tokens( $user_id, PayPalGateway::ID );
-			foreach ( $wc_tokens as $token ) {
-				$vault_id = $token->get_token();
-				if ( ! isset( $source_names_by_vault_id[ $vault_id ] ) ) {
-					$token->delete();
-					continue;
+			$linked_token_id = $subscription ? $this->linked_token_id( $subscription ) : 0;
+			$linked_token    = $linked_token_id ? WC_Payment_Tokens::get( $linked_token_id ) : null;
+			if ( $linked_token ) {
+				$linked_vault_id = $linked_token->get_token();
+				if ( isset( $source_names_by_vault_id[ $linked_vault_id ] ) ) {
+					$payment_source = $this->chargeable_payment_source( $linked_token, $source_names_by_vault_id[ $linked_vault_id ] );
 				}
+			}
 
-				$payment_source = $this->chargeable_payment_source( $token, $source_names_by_vault_id[ $vault_id ] );
-				if ( $payment_source ) {
-					break;
+			if ( ! $payment_source ) {
+				$wc_tokens = WC_Payment_Tokens::get_customer_tokens( $user_id, PayPalGateway::ID );
+				foreach ( $wc_tokens as $token ) {
+					$vault_id = $token->get_token();
+					if ( ! isset( $source_names_by_vault_id[ $vault_id ] ) ) {
+						$token->delete();
+						continue;
+					}
+
+					$payment_source = $this->chargeable_payment_source( $token, $source_names_by_vault_id[ $vault_id ] );
+					if ( $payment_source ) {
+						break;
+					}
 				}
 			}
 		}
@@ -393,6 +400,34 @@ class RenewalHandler {
 		throw new RuntimeException(
 			'No saved payment method is available to process this renewal. The PayPal account may need to be reconnected with vaulting enabled.'
 		);
+	}
+
+	private function linked_token_id( WC_Subscription $subscription ): int {
+		$token_id = $this->last_paypal_or_deleted_token_id( $subscription->get_payment_tokens() );
+		if ( $token_id ) {
+			return $token_id;
+		}
+
+		$parent_order = $subscription->get_parent();
+		if ( ! $parent_order instanceof WC_Order ) {
+			return 0;
+		}
+
+		return $this->last_paypal_or_deleted_token_id( $parent_order->get_payment_tokens() );
+	}
+
+	/**
+	 * @param int[] $token_ids
+	 */
+	private function last_paypal_or_deleted_token_id( array $token_ids ): int {
+		foreach ( array_reverse( $token_ids ) as $token_id ) {
+			$token = WC_Payment_Tokens::get( $token_id );
+			if ( ! $token || $token->get_gateway_id() === PayPalGateway::ID ) {
+				return (int) $token_id;
+			}
+		}
+
+		return 0;
 	}
 
 	private function chargeable_payment_source( \WC_Payment_Token $token, string $source_name ): ?PaymentSource {
