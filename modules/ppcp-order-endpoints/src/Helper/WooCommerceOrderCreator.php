@@ -202,6 +202,11 @@ class WooCommerceOrderCreator {
 			$item->set_product_id( $product_id );
 			$item->set_quantity( $quantity );
 
+			// Like WooCommerce core checkout: plugins such as WooCommerce Bookings
+			// read the cart item from these deprecated properties.
+			$item->legacy_values        = $cart_item;
+			$item->legacy_cart_item_key = $cart_item_key;
+
 			// set_order() only exists since WC 10.9.
 			if ( is_object( $item ) && method_exists( $item, 'set_order' ) ) {
 				$item->set_order( $wc_order );
