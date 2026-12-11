@@ -39,6 +39,11 @@ jest.mock( '../../blocks/V6ButtonContainer', () => ( {
 	V6ButtonContainer: ( props ) => mockButtonContainer( props ),
 } ) );
 
+const mockSavePendingAddress = jest.fn();
+jest.mock( '../../blocks/pendingAddress', () => ( {
+	savePendingAddress: ( ...args ) => mockSavePendingAddress( ...args ),
+} ) );
+
 const mockBuildShippingHandlers = jest.fn();
 jest.mock( '../../blocks/blocksShippingHandlers', () => ( {
 	buildBlocksShippingHandlers: ( ...args ) =>
@@ -124,6 +129,7 @@ beforeEach( () => {
 	mockApproveInSession.mockReset().mockResolvedValue( undefined );
 	mockApproveOrder.mockReset().mockResolvedValue( undefined );
 	mockCreateOrder.mockReset();
+	mockSavePendingAddress.mockReset().mockResolvedValue( undefined );
 	mockButtonContainer.mockClear();
 	mockAssign.mockReset();
 	mockBuildShippingHandlers.mockReset().mockReturnValue( {
@@ -262,12 +268,37 @@ describe( 'V6ExpressComponent', () => {
 		expect( props.session ).toEqual( { fake: 'session' } );
 		expect( typeof props.createOrderFn ).toBe( 'function' );
 
-		props.createOrderFn();
+		await props.createOrderFn();
 		expect( mockCreateOrder ).toHaveBeenCalledWith(
 			config,
 			'checkout-block',
 			'paypal'
 		);
+	} );
+
+	test( "the button's createOrderFn waits for the pending address to be saved before creating the order", async () => {
+		let resolveSave;
+		mockSavePendingAddress.mockReturnValue(
+			new Promise( ( resolve ) => {
+				resolveSave = resolve;
+			} )
+		);
+		mockCreateOrder.mockResolvedValue( 'ORDER1' );
+
+		renderComponent();
+		await waitFor( () => expect( mockButtonContainer ).toHaveBeenCalled() );
+		const props = mockButtonContainer.mock.calls.at( -1 )[ 0 ];
+
+		const result = props.createOrderFn();
+		await act( async () => {
+			await Promise.resolve();
+		} );
+		expect( mockCreateOrder ).not.toHaveBeenCalled();
+
+		resolveSave();
+
+		await expect( result ).resolves.toBe( 'ORDER1' );
+		expect( mockCreateOrder ).toHaveBeenCalledTimes( 1 );
 	} );
 
 	test( 'lets the express block sizing attributes override the settings styles', async () => {
@@ -853,9 +884,30 @@ describe( 'V6ExpressComponent', () => {
 
 			expect( mockCreateFreeTrialPayPalSession ).not.toHaveBeenCalled();
 			const props = mockButtonContainer.mock.calls.at( -1 )[ 0 ];
-			props.createOrderFn();
+			await props.createOrderFn();
 			expect( mockCreateOrder ).toHaveBeenCalled();
 			expect( mockCreateVaultSetupToken ).not.toHaveBeenCalled();
+		} );
+
+		test( "the button's createOrderFn does not wait for a pending address save", async () => {
+			renderComponent( {
+				config: {
+					...config,
+					amount: '0.00',
+					cart_needs_vaulting: true,
+					is_free_trial_cart: true,
+				},
+				fundingSource: 'paypal',
+			} );
+			await waitFor( () =>
+				expect( mockButtonContainer ).toHaveBeenCalled()
+			);
+
+			const props = mockButtonContainer.mock.calls.at( -1 )[ 0 ];
+			props.createOrderFn();
+
+			expect( mockSavePendingAddress ).not.toHaveBeenCalled();
+			expect( mockCreateVaultSetupToken ).toHaveBeenCalledTimes( 1 );
 		} );
 	} );
 } );

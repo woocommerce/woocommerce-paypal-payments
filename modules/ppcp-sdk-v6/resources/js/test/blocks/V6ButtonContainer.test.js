@@ -26,6 +26,16 @@ function renderContainer( overrides ) {
 	);
 }
 
+// Returns true when the default action was prevented.
+function pressMouse( target ) {
+	const event = new window.MouseEvent( 'mousedown', {
+		bubbles: true,
+		cancelable: true,
+	} );
+	target.dispatchEvent( event );
+	return event.defaultPrevented;
+}
+
 afterEach( () => {
 	mockCreateMethodButton.mockClear();
 	mockCreatedButtons.length = 0;
@@ -103,5 +113,40 @@ describe( 'V6ButtonContainer', () => {
 		expect( container.querySelectorAll( 'paypal-button' ) ).toHaveLength(
 			1
 		);
+	} );
+
+	describe( 'mousedown on the button', () => {
+		// Keeps focus in the checkout field so Blocks does not swap the
+		// buttons for skeletons on blur before the click lands.
+		test( 'is default-prevented', () => {
+			renderContainer( { session: {} } );
+
+			expect( pressMouse( mockCreatedButtons[ 0 ] ) ).toBe( true );
+		} );
+
+		test( 'is no longer default-prevented after unmount', () => {
+			const { unmount } = renderContainer( { session: {} } );
+			const button = mockCreatedButtons[ 0 ];
+
+			unmount();
+
+			expect( pressMouse( button ) ).toBe( false );
+		} );
+
+		test( 'is default-prevented on the new button and not on the old one after the session changes', () => {
+			const { rerender } = renderContainer( { session: { id: 1 } } );
+			const first = mockCreatedButtons[ 0 ];
+
+			rerender(
+				createElement( V6ButtonContainer, {
+					...baseProps,
+					session: { id: 2 },
+				} )
+			);
+			const second = mockCreatedButtons[ 1 ];
+
+			expect( pressMouse( second ) ).toBe( true );
+			expect( pressMouse( first ) ).toBe( false );
+		} );
 	} );
 } );
