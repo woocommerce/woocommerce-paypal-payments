@@ -321,7 +321,7 @@ class RenewalHandler
         $token = WC_Payment_Tokens::get($token_id);
         $vault_id = $token ? $token->get_token() : '';
         if (!$token || !isset($source_names_by_vault_id[$vault_id])) {
-            throw new RuntimeException(sprintf('The saved payment method (token %d) of this subscription is no longer available. The customer must update the payment method.', $token_id));
+            throw new RuntimeException(sprintf('The saved payment method (token %d) of this subscription was not found in WooCommerce or at PayPal. The renewal was not charged.', $token_id));
         }
         $payment_source = $this->chargeable_payment_source($token, $source_names_by_vault_id[$vault_id]);
         if (!$payment_source) {
