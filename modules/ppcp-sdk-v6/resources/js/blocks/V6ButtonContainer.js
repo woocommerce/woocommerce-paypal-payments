@@ -10,6 +10,7 @@
 
 import { createElement, useEffect, useRef } from '@wordpress/element';
 import { createMethodButton } from '../components/buttonRenderer';
+import { keepAddressFieldFocused } from './pendingAddress';
 
 /**
  * Mounts one funding-method button into a container div.
@@ -61,9 +62,11 @@ export function V6ButtonContainer( {
 			return undefined;
 		}
 
+		const releaseFocus = keepAddressFieldFocused( button );
 		container.appendChild( button );
 
 		return () => {
+			releaseFocus();
 			button.remove();
 		};
 		// styles, createOrderFn and payLaterDetails are captured at mount:
