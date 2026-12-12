@@ -3,7 +3,6 @@ declare(strict_types=1);
 
 namespace WooCommerce\PayPalCommerce\Webhooks\Status;
 
-use Exception;
 use Mockery;
 use WooCommerce\PayPalCommerce\ApiClient\Endpoint\WebhookEndpoint;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\Webhook;
@@ -46,44 +45,9 @@ class WebhookSimulationTest extends TestCase
 		$this->event = $this->createEvent($this->event_id);
 	}
 
-    public function testSimulation()
-    {
-	    $this->markTestSkipped('Disabled for 3.3.1 release.');
-
-		$this->webhook_endpoint
-			->expects('simulate')
-			->with($this->webhook, $this->event_type, $this->event_version)
-			->andReturn($this->event);
-
-		$this->sut->start();
-
-		self::assertTrue($this->sut->is_simulation_event($this->createEvent($this->event_id)));
-		self::assertFalse($this->sut->is_simulation_event($this->createEvent('456')));
-
-		self::assertFalse($this->sut->receive($this->createEvent('456')));
-
-		self::assertEquals(WebhookSimulation::STATE_WAITING, $this->sut->get_state());
-
-		self::assertTrue($this->sut->receive($this->createEvent($this->event_id)));
-		self::assertEquals(WebhookSimulation::STATE_RECEIVED, $this->sut->get_state());
-    }
-
     public function testIsSimulationNeverThrows()
     {
 		self::assertFalse($this->sut->is_simulation_event($this->createEvent($this->event_id)));
-    }
-
-    public function testSimulationWhenNoWebhook()
-    {
-	    $this->markTestSkipped('Disabled for 3.3.1 release.');
-
-		$this->sut = new WebhookSimulation($this->webhook_endpoint, null, $this->event_type, $this->event_version);
-
-		self::assertFalse($this->sut->is_simulation_event($this->createEvent($this->event_id)));
-
-		$this->expectException(Exception::class);
-
-		$this->sut->start();
     }
 
 	private function createEvent(string $id): WebhookEvent

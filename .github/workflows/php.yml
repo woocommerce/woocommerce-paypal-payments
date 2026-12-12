@@ -21,3 +21,37 @@ jobs:
     with:
       PHPUNIT_ARGS: ''
       PHP_VERSION: ${{ matrix.php }}
+  mutation-tests-php:
+    name: Mutation tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    if: github.ref != 'refs/heads/dev/develop' && github.ref != 'refs/heads/trunk'
+    concurrency:
+      group: ${{ github.workflow }}-mutation-${{ github.ref }}
+      cancel-in-progress: true
+    steps:
+      - uses: ddev/github-action-setup-ddev@1c7ef18595da42355373cb6d9417a6f44d758b93 # v1.10.1
+        with:
+          autostart: false
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+
+      - name: Configure DDEV PHP
+        run: ddev config --php-version 8.2
+
+      - name: Start DDEV
+        run: |
+          mkdir -p .ddev/wordpress
+          ddev start
+
+      - name: Install plugin dependencies
+        run: ddev composer install --no-interaction --no-progress
+
+      - name: Mutation tests on the branch diff
+        run: |
+          ddev npm run mutate:diff -- \
+            --git-diff-base=origin/${{ github.base_ref || 'dev/develop' }} \
+            --logger-github \
+            --show-mutations=max

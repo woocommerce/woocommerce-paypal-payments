@@ -25,6 +25,8 @@ modules/*/assets/*
 !.env.example*
 .composer_compiled_assets
 /coverage/
+/infection/
+/tests/infection/vendor/
 /temp/
 /assets
 !modules/ppcp-local-alternative-payment-methods/assets/images

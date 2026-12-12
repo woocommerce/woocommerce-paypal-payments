@@ -332,7 +332,7 @@ class AgenticCheckoutProcessor {
 	 * @return array Payer data array.
 	 */
 	private function build_payer_data( PayPalCart $cart ): array {
-		if ( ! $cart->customer() && ! $cart->billing_address() ) {
+		if ( ! $cart->billing_address() && ! $cart->customer() ) {
 			return array();
 		}
 
