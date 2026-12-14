@@ -12,6 +12,7 @@ namespace WooCommerce\PayPalCommerce\WcPaymentTokens;
 use Exception;
 use Psr\Log\LoggerInterface;
 use stdClass;
+use WC_Order;
 use WC_Payment_Token;
 use WC_Payment_Token_CC;
 use WC_Payment_Tokens;
@@ -243,6 +244,37 @@ class WooCommercePaymentTokens {
 		}
 
 		return $token->get_id();
+	}
+
+	/**
+	 * Saves the vaulted card for the order's customer and attaches it to the order,
+	 * so the first renewal can reference the order's transaction.
+	 */
+	public function save_card_for_order( WC_Order $wc_order, string $vault_id, object $card ): void {
+		$customer_id = $wc_order->get_customer_id();
+		if ( $customer_id === 0 ) {
+			return;
+		}
+
+		$this->create_payment_token_card(
+			$customer_id,
+			(object) array(
+				'id'             => $vault_id,
+				'payment_source' => (object) array( 'card' => $card ),
+			)
+		);
+
+		// create_payment_token_card() returns 0 when the token already exists, so look it up.
+		foreach ( WC_Payment_Tokens::get_customer_tokens( $customer_id, CreditCardGateway::ID ) as $wc_token ) {
+			if ( $wc_token->get_token() === $vault_id ) {
+				$wc_order->add_payment_token( $wc_token );
+				return;
+			}
+		}
+
+		$this->logger->warning(
+			"Could not attach the saved card to order {$wc_order->get_id()}: no card token with vault ID {$vault_id} for customer {$customer_id}."
+		);
 	}
 
 	/**
