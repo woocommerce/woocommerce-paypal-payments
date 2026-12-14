@@ -99,6 +99,7 @@ return array(
 		$order_endpoint = $container->get( 'api.endpoint.order' );
 		$authorized_payments_processor = $container->get( 'wcgateway.processor.authorized-payments' );
 		$refund_fees_updater = $container->get( 'wcgateway.helper.refund-fees-updater' );
+		$processing_lock     = $container->get( 'wcgateway.order-processing-lock' );
 
 		return array(
 			new CheckoutOrderApproved(
@@ -108,11 +109,11 @@ return array(
 				$container->get( 'wcgateway.funding-source.renderer' ),
 				$container->get( 'wcgateway.order-processor' )
 			),
-			new CheckoutOrderCompleted( $logger ),
+			new CheckoutOrderCompleted( $logger, $processing_lock ),
 			new CheckoutPaymentApprovalReversed( $logger ),
 			new PaymentCaptureRefunded( $logger, $refund_fees_updater, $order_endpoint ),
 			new PaymentCaptureReversed( $logger, $order_endpoint ),
-			new PaymentCaptureCompleted( $logger, $order_endpoint ),
+			new PaymentCaptureCompleted( $logger, $order_endpoint, $processing_lock ),
 			new VaultPaymentTokenDeleted( $logger ),
 			new PaymentCapturePending( $logger, $order_endpoint ),
 			new PaymentSaleCompleted( $logger, $container->get( 'paypal-subscriptions.renewal-handler' ) ),
