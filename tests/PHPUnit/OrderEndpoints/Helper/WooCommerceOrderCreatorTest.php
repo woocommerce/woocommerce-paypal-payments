@@ -14,6 +14,7 @@ use WC_Order_Item_Fee;
 use WC_Order_Item_Product;
 use WC_Order_Item_Shipping;
 use WC_Product;
+use Brain\Monkey\Filters;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\Address;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\Money;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\Order;
@@ -539,7 +540,8 @@ class WooCommerceOrderCreatorTest extends TestCase {
 			Mockery::mock( SubscriptionHelper::class ),
 			Mockery::mock( CartDataFactory::class ),
 			Mockery::mock( ShippingFactory::class ),
-			Mockery::mock( PayerFactory::class )
+			Mockery::mock( PayerFactory::class ),
+			new ShippingNameSplitter()
 		);
 
 		$result = $sut->create_from_paypal_order( $order, $cart_data );
@@ -585,7 +587,8 @@ class WooCommerceOrderCreatorTest extends TestCase {
 			Mockery::mock( SubscriptionHelper::class ),
 			Mockery::mock( CartDataFactory::class ),
 			Mockery::mock( ShippingFactory::class ),
-			Mockery::mock( PayerFactory::class )
+			Mockery::mock( PayerFactory::class ),
+			new ShippingNameSplitter()
 		);
 
 		try {
@@ -655,7 +658,8 @@ class WooCommerceOrderCreatorTest extends TestCase {
 			Mockery::mock( SubscriptionHelper::class ),
 			Mockery::mock( CartDataFactory::class ),
 			Mockery::mock( ShippingFactory::class ),
-			Mockery::mock( PayerFactory::class )
+			Mockery::mock( PayerFactory::class ),
+			new ShippingNameSplitter()
 		);
 
 		$method = new ReflectionMethod( WooCommerceOrderCreator::class, 'configure_addresses' );
@@ -723,7 +727,8 @@ class WooCommerceOrderCreatorTest extends TestCase {
 			Mockery::mock( SubscriptionHelper::class ),
 			Mockery::mock( CartDataFactory::class ),
 			Mockery::mock( ShippingFactory::class ),
-			Mockery::mock( PayerFactory::class )
+			Mockery::mock( PayerFactory::class ),
+			new ShippingNameSplitter()
 		);
 
 		$method = new ReflectionMethod( WooCommerceOrderCreator::class, 'configure_addresses' );
@@ -1336,6 +1341,188 @@ class WooCommerceOrderCreatorTest extends TestCase {
 		return $added_item;
 	}
 
+	/**
+	 * GIVEN PayPal returns the shipping recipient as one name string
+	 * AND a payer who may or may not be that recipient
+	 * WHEN the WC order is created
+	 * THEN the shipping first and last name are the payer's own parts when the recipient is the payer
+	 * AND otherwise the recipient name split at its last word
+	 *
+	 * @dataProvider shipping_name_provider
+	 */
+	public function test_shipping_name_is_split_into_first_and_last_name(
+		string $recipient,
+		array $expected
+	): void {
+		$payer     = $this->create_named_payer( 'Mary Ann', 'van der Berg' );
+		$addresses = $this->create_wc_order_addresses( $payer, $this->create_named_shipping( $recipient ), null );
+
+		$this->assertSame(
+			$expected,
+			array( $addresses['shipping']['first_name'], $addresses['shipping']['last_name'] )
+		);
+	}
+
+	public function shipping_name_provider(): array {
+		return array(
+			'recipient is the payer keeps the payer name parts' => array( 'Mary Ann van der Berg', array( 'Mary Ann', 'van der Berg' ) ),
+			'recipient differs from the payer'                  => array( 'John Fitzgerald Kennedy', array( 'John Fitzgerald', 'Kennedy' ) ),
+			'single word recipient has no last name'            => array( 'Cher', array( 'Cher', '' ) ),
+		);
+	}
+
+	/**
+	 * GIVEN PayPal returned a shipping recipient
+	 * WHEN the WC order is created
+	 * THEN the shipping name filter receives exactly the split name and the full name
+	 */
+	public function test_shipping_name_filter_receives_split_name_and_full_name(): void {
+		Filters\expectApplied( 'woocommerce_paypal_payments_shipping_name' )
+			->once()
+			->with(
+				array(
+					'first_name' => 'John Fitzgerald',
+					'last_name'  => 'Kennedy',
+				),
+				'John Fitzgerald Kennedy'
+			);
+
+		$addresses = $this->create_wc_order_addresses( null, $this->create_named_shipping( 'John Fitzgerald Kennedy' ), null );
+
+		$this->assertSame( 'Kennedy', $addresses['shipping']['last_name'] );
+	}
+
+	/**
+	 * GIVEN a callback on the shipping name filter that corrects a multi-word surname
+	 * WHEN the WC order is created
+	 * THEN the shipping first and last name are the filtered values
+	 */
+	public function test_shipping_name_filter_can_override_the_split(): void {
+		Filters\expectApplied( 'woocommerce_paypal_payments_shipping_name' )
+			->andReturn(
+				array(
+					'first_name' => 'Jan',
+					'last_name'  => 'van der Berg',
+				)
+			);
+
+		$addresses = $this->create_wc_order_addresses( null, $this->create_named_shipping( 'Jan van der Berg' ), null );
+
+		$this->assertSame(
+			array( 'Jan', 'van der Berg' ),
+			array( $addresses['shipping']['first_name'], $addresses['shipping']['last_name'] )
+		);
+	}
+
+	/**
+	 * GIVEN a callback on the shipping name filter that returns an unusable value
+	 * WHEN the WC order is created
+	 * THEN the filtered value is ignored
+	 * AND the shipping name is the plain split
+	 *
+	 * @dataProvider invalid_shipping_name_filter_provider
+	 *
+	 * @param mixed $filtered The value the filter returns.
+	 */
+	public function test_invalid_shipping_name_filter_result_is_ignored( $filtered ): void {
+		Filters\expectApplied( 'woocommerce_paypal_payments_shipping_name' )->andReturn( $filtered );
+
+		$addresses = $this->create_wc_order_addresses( null, $this->create_named_shipping( 'John Doe' ), null );
+
+		$this->assertSame(
+			array( 'John', 'Doe' ),
+			array( $addresses['shipping']['first_name'], $addresses['shipping']['last_name'] )
+		);
+	}
+
+	public function invalid_shipping_name_filter_provider(): array {
+		return array(
+			'a string'                          => array( 'Jane Smith' ),
+			'null'                              => array( null ),
+			'an array without last name'        => array( array( 'first_name' => 'Jane' ) ),
+			'an array without first name'       => array( array( 'last_name' => 'Smith' ) ),
+			'an array with non-string names'    => array( array( 'first_name' => 1, 'last_name' => array( 'Smith' ) ) ),
+		);
+	}
+
+	/**
+	 * GIVEN an order without a payer
+	 * AND PayPal returned a shipping recipient
+	 * WHEN the WC order is created
+	 * THEN the billing name is the split shipping name
+	 */
+	public function test_billing_inherits_split_shipping_name_when_there_is_no_payer(): void {
+		$addresses = $this->create_wc_order_addresses( null, $this->create_named_shipping( 'John Fitzgerald Kennedy' ), null );
+
+		$this->assertSame(
+			array( 'John Fitzgerald', 'Kennedy' ),
+			array( $addresses['billing']['first_name'], $addresses['billing']['last_name'] )
+		);
+	}
+
+	/**
+	 * GIVEN shipping is required and PayPal returned no shipping
+	 * AND the WC customer has a stored shipping first and last name
+	 * WHEN configure_addresses() is invoked via reflection
+	 * THEN the order's shipping first and last name are the customer's stored ones
+	 * AND they are not split again from the joined name
+	 */
+	public function test_shipping_built_from_wc_customer_keeps_stored_first_and_last_name(): void {
+		$wc_customer = Mockery::mock( WC_Customer::class );
+		$wc_customer->shouldReceive( 'get_shipping_first_name' )->andReturn( 'Max' );
+		$wc_customer->shouldReceive( 'get_shipping_last_name' )->andReturn( 'van der Berg' );
+		$wc_customer->shouldReceive( 'get_billing_address_1' )->andReturn( '' );
+
+		$wc_holder           = new \stdClass();
+		$wc_holder->customer = $wc_customer;
+		$wc_holder->session  = null;
+		when( 'WC' )->justReturn( $wc_holder );
+
+		$shipping = new Shipping(
+			'Max van der Berg',
+			new Address( 'DE', '1 Main St', '', 'BE', 'Berlin', '10115' ),
+			null,
+			null,
+			array( new ShippingOption( 'flat', 'Flat rate', true, new Money( 5.0, 'EUR' ), 'SHIPPING' ) )
+		);
+
+		$shipping_factory = Mockery::mock( ShippingFactory::class );
+		$shipping_factory->shouldReceive( 'from_wc_customer' )->with( $wc_customer, true )->andReturn( $shipping );
+
+		$written  = array();
+		$wc_order = Mockery::mock( WC_Order::class )->shouldIgnoreMissing();
+		$wc_order->shouldReceive( 'get_items' )->andReturn( array() );
+		$wc_order->shouldReceive( 'set_shipping_address' )->andReturnUsing(
+			static function ( array $address ) use ( &$written ): void {
+				$written = $address;
+			}
+		);
+
+		$sut = new WooCommerceOrderCreator(
+			Mockery::mock( FundingSourceRenderer::class ),
+			Mockery::mock( SessionHandler::class ),
+			Mockery::mock( SubscriptionHelper::class ),
+			Mockery::mock( CartDataFactory::class ),
+			$shipping_factory,
+			Mockery::mock( PayerFactory::class ),
+			new ShippingNameSplitter()
+		);
+
+		$method = new ReflectionMethod( WooCommerceOrderCreator::class, 'configure_addresses' );
+		$method->setAccessible( true );
+		$method->invoke( $sut, $wc_order, null, null, new CartData( array(), array(), true, 0, 'cart-hash' ) );
+
+		$this->assertSame( array( 'Max', 'van der Berg' ), array( $written['first_name'], $written['last_name'] ) );
+	}
+
+	private function create_named_shipping( string $name ): Shipping {
+		return new Shipping( $name, new Address( 'US', '1 Main St', '', 'NY', 'NYC', '10001' ) );
+	}
+
+	private function create_named_payer( string $given_name, string $surname ): Payer {
+		return new Payer( new PayerName( $given_name, $surname ), 'jane@example.com', 'PAYER1' );
+	}
+
 	private function create_payer( ?string $phone ): Payer {
 		return new Payer(
 			new PayerName( 'Jane', 'Doe' ),
@@ -1522,7 +1709,8 @@ class WooCommerceOrderCreatorTest extends TestCase {
 			Mockery::mock( SubscriptionHelper::class ),
 			$cart_data_factory,
 			Mockery::mock( ShippingFactory::class ),
-			Mockery::mock( PayerFactory::class )
+			Mockery::mock( PayerFactory::class ),
+			new ShippingNameSplitter()
 		);
 
 		$this->expectException( RuntimeException::class );
@@ -1623,7 +1811,8 @@ class WooCommerceOrderCreatorTest extends TestCase {
 			Mockery::mock( SubscriptionHelper::class ),
 			Mockery::mock( CartDataFactory::class ),
 			Mockery::mock( ShippingFactory::class ),
-			new PayerFactory( new AddressFactory() )
+			new PayerFactory( new AddressFactory() ),
+			new ShippingNameSplitter()
 		);
 
 		$sut->create_from_paypal_order(
@@ -1646,7 +1835,8 @@ class WooCommerceOrderCreatorTest extends TestCase {
 			$subscription_helper ?? Mockery::mock( SubscriptionHelper::class ),
 			$cart_data_factory ?? Mockery::mock( CartDataFactory::class ),
 			Mockery::mock( ShippingFactory::class ),
-			Mockery::mock( PayerFactory::class )
+			Mockery::mock( PayerFactory::class ),
+			new ShippingNameSplitter()
 		);
 	}
 
