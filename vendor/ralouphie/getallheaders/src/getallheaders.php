@@ -2,6 +2,7 @@
 
 namespace {
     if (!\function_exists('getallheaders')) {
+    
         /**
          * Get all HTTP header key/values as an associative array for the current request.
          *
@@ -10,7 +11,13 @@ namespace {
         function getallheaders()
         {
             $headers = array();
-            $copy_server = array('CONTENT_TYPE' => 'Content-Type', 'CONTENT_LENGTH' => 'Content-Length', 'CONTENT_MD5' => 'Content-Md5');
+    
+            $copy_server = array(
+                'CONTENT_TYPE'   => 'Content-Type',
+                'CONTENT_LENGTH' => 'Content-Length',
+                'CONTENT_MD5'    => 'Content-Md5',
+            );
+    
             foreach ($_SERVER as $key => $value) {
                 if (\substr($key, 0, 5) === 'HTTP_') {
                     $key = \substr($key, 5);
@@ -22,6 +29,7 @@ namespace {
                     $headers[$copy_server[$key]] = $value;
                 }
             }
+    
             if (!isset($headers['Authorization'])) {
                 if (isset($_SERVER['REDIRECT_HTTP_AUTHORIZATION'])) {
                     $headers['Authorization'] = $_SERVER['REDIRECT_HTTP_AUTHORIZATION'];
@@ -32,7 +40,9 @@ namespace {
                     $headers['Authorization'] = $_SERVER['PHP_AUTH_DIGEST'];
                 }
             }
+    
             return $headers;
         }
+    
     }
 }

@@ -57,10 +57,10 @@ class PayPalSubscriptionsModule implements ServiceModule, ExecutableModule
         $subscriptions_helper = $c->get('wc-subscriptions.helper');
         assert($subscriptions_helper instanceof SubscriptionHelper);
         if (!$subscriptions_helper->plugin_is_active()) {
-            return \true;
+            return true;
         }
         add_filter('woocommerce_subscription_payment_gateway_supports', function (bool $payment_gateway_supports, string $payment_gateway_feature, \WC_Subscription $wc_order): bool {
-            if (!in_array($payment_gateway_feature, array('gateway_scheduled_payments', 'subscription_date_changes', 'subscription_amount_changes', 'subscription_payment_method_change', 'subscription_payment_method_change_customer', 'subscription_payment_method_change_admin'), \true)) {
+            if (!in_array($payment_gateway_feature, array('gateway_scheduled_payments', 'subscription_date_changes', 'subscription_amount_changes', 'subscription_payment_method_change', 'subscription_payment_method_change_customer', 'subscription_payment_method_change_admin'), true)) {
                 return $payment_gateway_supports;
             }
             $subscription = wcs_get_subscription($wc_order->get_id());
@@ -72,21 +72,21 @@ class PayPalSubscriptionsModule implements ServiceModule, ExecutableModule
                 return $payment_gateway_supports;
             }
             if ($payment_gateway_feature === 'gateway_scheduled_payments') {
-                return \true;
+                return true;
             }
-            return \false;
+            return false;
         }, 100, 3);
         add_filter('woocommerce_can_subscription_be_updated_to_active', function (bool $can_be_updated, \WC_Subscription $subscription) {
             $subscription_id = $subscription->get_meta('ppcp_subscription') ?? '';
             if ($subscription_id && $subscription->get_status() === 'pending-cancel') {
-                return \true;
+                return true;
             }
             return $can_be_updated;
         }, 10, 2);
         add_filter('woocommerce_can_subscription_be_updated_to_new-payment-method', function (bool $can_be_updated, \WC_Subscription $subscription) {
             $subscription_id = $subscription->get_meta('ppcp_subscription') ?? '';
             if ($subscription_id) {
-                return \false;
+                return false;
             }
             return $can_be_updated;
         }, 10, 2);
@@ -137,25 +137,25 @@ class PayPalSubscriptionsModule implements ServiceModule, ExecutableModule
                 $product = wc_get_product($product_id);
                 if (!$product instanceof WC_Product) {
                     wc_add_notice(__('Cannot add this product to cart (invalid product).', 'woocommerce-paypal-payments'), 'error');
-                    return \false;
+                    return false;
                 }
                 $subscriptions_mode = $this->get_subscriptions_mode($c);
                 $is_paypal_subscription = static function ($product) use ($subscriptions_mode): bool {
-                    return $product && in_array($product->get_type(), array('subscription', 'variable-subscription'), \true) && 'subscriptions_api' === $subscriptions_mode && $product->get_meta('_ppcp_enable_subscription_product', \true) === 'yes';
+                    return $product && in_array($product->get_type(), array('subscription', 'variable-subscription'), true) && 'subscriptions_api' === $subscriptions_mode && $product->get_meta('_ppcp_enable_subscription_product', true) === 'yes';
                 };
                 if ($is_paypal_subscription($product)) {
                     if (!$product->get_sold_individually()) {
-                        $product->set_sold_individually(\true);
+                        $product->set_sold_individually(true);
                         $product->save();
                     }
                     wc_add_notice(__('You cannot add a PayPal Subscription product to a cart with other items.', 'woocommerce-paypal-payments'), 'error');
-                    return \false;
+                    return false;
                 }
                 foreach (WC()->cart->get_cart() as $cart_item) {
                     $cart_product = wc_get_product($cart_item['product_id']);
                     if ($is_paypal_subscription($cart_product)) {
                         wc_add_notice(__('You can only have one PayPal Subscription product in your cart.', 'woocommerce-paypal-payments'), 'error');
-                        return \false;
+                        return false;
                     }
                 }
                 return $passed_validation;
@@ -198,7 +198,7 @@ class PayPalSubscriptionsModule implements ServiceModule, ExecutableModule
              */
             function ($id) use ($c) {
                 $subscription = wcs_get_subscription($id);
-                if ($subscription === \false) {
+                if ($subscription === false) {
                     return;
                 }
                 $subscription_id = $subscription->get_meta('ppcp_subscription') ?? '';
@@ -376,12 +376,12 @@ class PayPalSubscriptionsModule implements ServiceModule, ExecutableModule
                     return;
                 }
                 $subscription_mode = $this->get_subscriptions_mode($c);
-                if (!in_array($hook, array('post.php', 'post-new.php'), \true) || $subscription_mode !== 'subscriptions_api') {
+                if (!in_array($hook, array('post.php', 'post-new.php'), true) || $subscription_mode !== 'subscriptions_api') {
                     return;
                 }
                 $asset_getter = $c->get('paypal-subscriptions.asset_getter');
                 assert($asset_getter instanceof AssetGetter);
-                wp_enqueue_script('ppcp-paypal-subscription', $asset_getter->get_asset_url('paypal-subscription.js'), array('jquery'), $c->get('ppcp.asset-version'), \true);
+                wp_enqueue_script('ppcp-paypal-subscription', $asset_getter->get_asset_url('paypal-subscription.js'), array('jquery'), $c->get('ppcp.asset-version'), true);
                 wp_set_script_translations('ppcp-paypal-subscription', 'woocommerce-paypal-payments');
                 $product = wc_get_product();
                 if (!$product) {
@@ -421,7 +421,7 @@ class PayPalSubscriptionsModule implements ServiceModule, ExecutableModule
             30,
             2
         );
-        return \true;
+        return true;
     }
     /**
      * @throws RuntimeException When the PayPal subscription does not pay for its plan.
@@ -532,7 +532,7 @@ class PayPalSubscriptionsModule implements ServiceModule, ExecutableModule
         } finally {
             $lock->release($lock_name);
         }
-        return \false;
+        return false;
     }
     /**
      * Clears ppcp_subscription_id and ppcp_subscription_cart_hash from session on cart change.
@@ -565,13 +565,13 @@ class PayPalSubscriptionsModule implements ServiceModule, ExecutableModule
             return;
         }
         if (!$product->get_sold_individually()) {
-            $product->set_sold_individually(\true);
+            $product->set_sold_individually(true);
         }
         $product->save();
         // WooCommerce reads "sold individually" of a variation from its parent product.
         $parent = $product->get_type() === 'subscription_variation' ? wc_get_product($product->get_parent_id()) : null;
         if ($parent instanceof WC_Product && !$parent->get_sold_individually()) {
-            $parent->set_sold_individually(\true);
+            $parent->set_sold_individually(true);
             $parent->save();
         }
         if ($product->get_type() === 'subscription' || $product->get_type() === 'subscription_variation') {
@@ -617,7 +617,7 @@ class PayPalSubscriptionsModule implements ServiceModule, ExecutableModule
             '</label>'
         );
         $plan_id = $subscription_plan['id'] ?? '';
-        echo '<input type="checkbox" id="ppcp_enable_subscription_product-' . esc_attr((string) $product->get_id()) . '" data-subs-plan="' . esc_attr((string) $plan_id) . '" name="_ppcp_enable_subscription_product" value="yes" ' . checked($enable_subscription_product, 'yes', \false) . '/>';
+        echo '<input type="checkbox" id="ppcp_enable_subscription_product-' . esc_attr((string) $product->get_id()) . '" data-subs-plan="' . esc_attr((string) $plan_id) . '" name="_ppcp_enable_subscription_product" value="yes" ' . checked($enable_subscription_product, 'yes', false) . '/>';
         echo sprintf(
             // translators: %1$s and %2$s are label open and close tags.
             esc_html__('%1$sConnect Product to PayPal Subscriptions Plan%2$s', 'woocommerce-paypal-payments'),

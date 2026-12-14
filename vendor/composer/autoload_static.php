@@ -547,6 +547,7 @@ class ComposerStaticInita712320141b04cc5c486f9729bb428e3
         'WooCommerce\\PayPalCommerce\\OrderEndpoints\\Helper\\CartProductsHelper' => __DIR__ . '/../..' . '/modules/ppcp-order-endpoints/src/Helper/CartProductsHelper.php',
         'WooCommerce\\PayPalCommerce\\OrderEndpoints\\Helper\\EarlyOrderHandler' => __DIR__ . '/../..' . '/modules/ppcp-order-endpoints/src/Helper/EarlyOrderHandler.php',
         'WooCommerce\\PayPalCommerce\\OrderEndpoints\\Helper\\PayNowOrderHandler' => __DIR__ . '/../..' . '/modules/ppcp-order-endpoints/src/Helper/PayNowOrderHandler.php',
+        'WooCommerce\\PayPalCommerce\\OrderEndpoints\\Helper\\ShippingNameSplitter' => __DIR__ . '/../..' . '/modules/ppcp-order-endpoints/src/Helper/ShippingNameSplitter.php',
         'WooCommerce\\PayPalCommerce\\OrderEndpoints\\Helper\\WooCommerceOrderCreator' => __DIR__ . '/../..' . '/modules/ppcp-order-endpoints/src/Helper/WooCommerceOrderCreator.php',
         'WooCommerce\\PayPalCommerce\\OrderEndpoints\\OrderEndpointsModule' => __DIR__ . '/../..' . '/modules/ppcp-order-endpoints/src/OrderEndpointsModule.php',
         'WooCommerce\\PayPalCommerce\\OrderTracking\\Assets\\OrderEditPageAssets' => __DIR__ . '/../..' . '/modules/ppcp-order-tracking/src/Assets/OrderEditPageAssets.php',
