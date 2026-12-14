@@ -138,7 +138,7 @@ class Shipment implements \WooCommerce\PayPalCommerce\OrderTracking\Shipment\Shi
         $tracking_items = array();
         foreach ($wc_order_items as $item) {
             assert($item instanceof WC_Order_Item_Product);
-            if (!empty($line_items) && !in_array($item->get_id(), $line_items, \true)) {
+            if (!empty($line_items) && !in_array($item->get_id(), $line_items, true)) {
                 continue;
             }
             $product = $item->get_product();
@@ -147,7 +147,7 @@ class Shipment implements \WooCommerce\PayPalCommerce\OrderTracking\Shipment\Shi
             }
             $currency = $wc_order->get_currency();
             $quantity = (int) $item->get_quantity();
-            $price_without_tax = (float) $wc_order->get_item_subtotal($item, \false);
+            $price_without_tax = (float) $wc_order->get_item_subtotal($item, false);
             $price_without_tax_rounded = round($price_without_tax, 2);
             $image = wp_get_attachment_image_src((int) $product->get_image_id(), 'full');
             $ppcp_order_item = new Item($this->prepare_item_string($item->get_name()), new Money($price_without_tax_rounded, $currency), $quantity, $this->prepare_item_string($product->get_description()), null, $this->prepare_sku($product->get_sku()), $product->is_virtual() ? Item::DIGITAL_GOODS : Item::PHYSICAL_GOODS, $product->get_permalink(), $image[0] ?? '');
