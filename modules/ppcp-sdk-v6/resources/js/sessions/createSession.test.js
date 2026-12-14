@@ -10,6 +10,11 @@ jest.mock( './shippingHandler', () => ( {
 	handleShippingOptionsChange: ( ...args ) => mockOptionsChange( ...args ),
 } ) );
 
+const mockRefreshCartUi = jest.fn();
+jest.mock( '../utils/cartUi', () => ( {
+	refreshCartUi: ( ...args ) => mockRefreshCartUi( ...args ),
+} ) );
+
 jest.mock( '../utils/api', () => ( { hasJQuery: () => false } ) );
 jest.mock( '../utils/errorHandler', () => ( {
 	handleError: jest.fn(),
@@ -53,6 +58,7 @@ beforeEach( () => {
 	mockApproveOrder.mockReset();
 	mockAddressChange.mockReset();
 	mockOptionsChange.mockReset();
+	mockRefreshCartUi.mockReset();
 } );
 
 describe( 'SUPPORTED_METHODS', () => {
@@ -313,6 +319,118 @@ describe( 'createSession', () => {
 				{},
 				'ppcp-card-button-gateway'
 			);
+		} );
+
+		describe( 'onCardFormClosed', () => {
+			const callOrder = [];
+			const recorder = ( name ) =>
+				jest.fn( () => {
+					callOrder.push( name );
+					return `${ name }-result`;
+				} );
+
+			beforeEach( () => {
+				callOrder.length = 0;
+			} );
+
+			test.each( [ 'onCancel', 'onComplete' ] )(
+				'card %s calls onCardFormClosed first, then the override with the same arguments, returning its result',
+				( key ) => {
+					const sdk = fakeSdk();
+					const onCardFormClosed = recorder( 'closed' );
+					const override = recorder( 'override' );
+
+					createSession( sdk, 'card', { shipping: {} }, 'checkout', {
+						onCardFormClosed,
+						[ key ]: override,
+					} );
+					const result = sdk.capture.config[ key ]( 'a', 2 );
+
+					expect( callOrder ).toEqual( [ 'closed', 'override' ] );
+					expect( override ).toHaveBeenCalledWith( 'a', 2 );
+					expect( result ).toBe( 'override-result' );
+				}
+			);
+
+			test( 'card onCancel calls onCardFormClosed before the default refresh of the cart UI', () => {
+				const sdk = fakeSdk();
+				const onCardFormClosed = recorder( 'closed' );
+				mockRefreshCartUi.mockImplementation( () => {
+					callOrder.push( 'default' );
+				} );
+
+				createSession( sdk, 'card', { shipping: {} }, 'checkout', {
+					onCardFormClosed,
+				} );
+				sdk.capture.config.onCancel();
+
+				expect( callOrder ).toEqual( [ 'closed', 'default' ] );
+			} );
+
+			test( 'card onComplete calls onCardFormClosed before the default completion log', () => {
+				const sdk = fakeSdk();
+				const onCardFormClosed = recorder( 'closed' );
+				const debugSpy = jest
+					.spyOn( console, 'debug' )
+					.mockImplementation( () => {
+						callOrder.push( 'default' );
+					} );
+
+				createSession( sdk, 'card', { shipping: {} }, 'checkout', {
+					onCardFormClosed,
+				} );
+				sdk.capture.config.onComplete();
+				debugSpy.mockRestore();
+
+				expect( callOrder ).toEqual( [ 'closed', 'default' ] );
+			} );
+
+			test( 'card onError does not call onCardFormClosed, because the form may stay open', () => {
+				const sdk = fakeSdk();
+				const onCardFormClosed = recorder( 'closed' );
+				const onError = jest.fn();
+
+				createSession( sdk, 'card', { shipping: {} }, 'checkout', {
+					onCardFormClosed,
+					onError,
+				} );
+				sdk.capture.config.onError( new Error( 'boom' ) );
+
+				expect( onError ).toHaveBeenCalledTimes( 1 );
+				expect( onCardFormClosed ).not.toHaveBeenCalled();
+			} );
+
+			test.each( [ 'paypal', 'venmo' ] )(
+				'%s onCancel ignores onCardFormClosed',
+				( method ) => {
+					const sdk = fakeSdk();
+					const onCardFormClosed = recorder( 'closed' );
+					const onCancel = jest.fn();
+
+					createSession( sdk, method, { shipping: {} }, 'checkout', {
+						onCardFormClosed,
+						onCancel,
+					} );
+					sdk.capture.config.onCancel();
+
+					expect( onCancel ).toHaveBeenCalledTimes( 1 );
+					expect( onCardFormClosed ).not.toHaveBeenCalled();
+				}
+			);
+
+			test( 'card callbacks stay the plain overrides when onCardFormClosed is absent', () => {
+				const sdk = fakeSdk();
+				const onCancel = jest.fn();
+				const onComplete = jest.fn();
+
+				createSession( sdk, 'card', { shipping: {} }, 'checkout', {
+					onCancel,
+					onComplete,
+				} );
+
+				expect( sdk.capture.config.onCancel ).toBe( onCancel );
+				expect( sdk.capture.config.onComplete ).toBe( onComplete );
+			} );
 		} );
 
 		test( "paypal's onApprove leaves approveOrder's paymentMethod undefined", async () => {

@@ -54,7 +54,9 @@ const CONTEXTS_WITH_OWN_SHIPPING_HANDLERS = [ 'cart-block', 'checkout-block' ];
  * The defaults implement the classic-page flow. Surfaces with a different
  * completion flow (e.g. WooCommerce Blocks) supply overrides in `handlers`:
  * each key replaces the matching default, and provided shipping handlers
- * attach regardless of the classic shipping condition.
+ * attach regardless of the classic shipping condition. One key is not an SDK
+ * callback: a card session calls `onCardFormClosed` when the buyer closes or
+ * completes its form, before the onCancel or onComplete that applies.
  *
  * @param {Object} sdkInstance - The PayPal SDK v6 instance.
  * @param {string} method      - The payment method, a SESSION_FACTORIES key.
@@ -129,6 +131,22 @@ export function createSession(
 				// eslint-disable-next-line no-console
 				console.debug( '[PPCP SDK v6] guest card payment complete' );
 			};
+
+		// Not on onError: the form may stay open then, and a needless notice
+		// beats a form left on a stale total.
+		if ( handlers.onCardFormClosed ) {
+			const afterFormClosed =
+				( callback ) =>
+				( ...args ) => {
+					handlers.onCardFormClosed();
+					return callback( ...args );
+				};
+
+			sessionConfig.onCancel = afterFormClosed( sessionConfig.onCancel );
+			sessionConfig.onComplete = afterFormClosed(
+				sessionConfig.onComplete
+			);
+		}
 	}
 
 	const collectsShipping =
