@@ -523,7 +523,7 @@ class SavePaymentMethodsModuleTest extends TestCase
 		when('get_current_user_id')->justReturn($current_user_id);
 		$this->stub_pay_for_order($order_customer_id);
 
-		$filter = $this->captured_request_body_filter();
+		$filter = $this->captured_filter('ppcp_create_order_request_body_data');
 		$data   = $this->paypal_order_data();
 
 		$result = $filter(
@@ -545,7 +545,7 @@ class SavePaymentMethodsModuleTest extends TestCase
 		when('get_current_user_id')->justReturn(5);
 		$this->stub_pay_for_order(5);
 
-		$filter = $this->captured_request_body_filter();
+		$filter = $this->captured_filter('ppcp_create_order_request_body_data');
 
 		$result = $filter(
 			$this->paypal_order_data(),
