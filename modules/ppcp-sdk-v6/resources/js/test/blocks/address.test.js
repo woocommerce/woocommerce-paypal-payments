@@ -75,6 +75,48 @@ describe( 'paypalOrderToWcAddresses', () => {
 		expect( shippingAddress.address_1 ).toBe( 'WooVille 12' );
 	} );
 
+	test( 'uses the payer name parts for shipping when the recipient is the payer', () => {
+		const { shippingAddress } = paypalOrderToWcAddresses( {
+			...shippingOnlyOrder,
+			purchase_units: [
+				{
+					shipping: {
+						...shippingOnlyOrder.purchase_units[ 0 ].shipping,
+						name: { full_name: 'Mary Ann van der Berg' },
+					},
+				},
+			],
+			payer: {
+				name: { given_name: 'Mary Ann', surname: 'van der Berg' },
+			},
+		} );
+
+		expect( shippingAddress.first_name ).toBe( 'Mary Ann' );
+		expect( shippingAddress.last_name ).toBe( 'van der Berg' );
+	} );
+
+	test( 'splits on the last word for shipping when the recipient differs from the payer', () => {
+		const { shippingAddress } = paypalOrderToWcAddresses( {
+			...shippingOnlyOrder,
+			payer: {
+				name: { given_name: 'Jane', surname: 'Roe' },
+			},
+		} );
+
+		expect( shippingAddress.first_name ).toBe( 'John Van' );
+		expect( shippingAddress.last_name ).toBe( 'Doe' );
+	} );
+
+	test( 'splits on the last word for shipping and billing when there is no payer', () => {
+		const { billingAddress, shippingAddress } =
+			paypalOrderToWcAddresses( shippingOnlyOrder );
+
+		expect( shippingAddress.first_name ).toBe( 'John Van' );
+		expect( shippingAddress.last_name ).toBe( 'Doe' );
+		expect( billingAddress.first_name ).toBe( 'John Van' );
+		expect( billingAddress.last_name ).toBe( 'Doe' );
+	} );
+
 	test( 'falls back to the shipping address when the payer has no address', () => {
 		const { billingAddress } = paypalOrderToWcAddresses( {
 			...shippingOnlyOrder,

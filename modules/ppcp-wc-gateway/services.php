@@ -125,7 +125,8 @@ return array(
 			$container->get( 'wcgateway.settings.admin-settings-enabled' ),
 			$container->get( 'wcgateway.endpoint.capture-paypal-payment' ),
 			$container->get( 'api.endpoint.order' ),
-			$container->get( 'button.helper.context' )
+			$container->get( 'button.helper.context' ),
+			$container->get( 'wc-payment-tokens.vault-customer-ownership' )
 		);
 	},
 	'wcgateway.credit-card-gateway'                        => static function ( ContainerInterface $container ): CreditCardGateway {
@@ -143,7 +144,8 @@ return array(
 			$container->get( 'api.endpoint.order' ),
 			$container->get( 'wcgateway.endpoint.capture-card-payment' ),
 			$container->get( 'wc-payment-tokens.wc-payment-tokens' ),
-			$container->get( 'woocommerce.logger.woocommerce' )
+			$container->get( 'woocommerce.logger.woocommerce' ),
+			$container->get( 'wc-payment-tokens.vault-customer-ownership' )
 		);
 	},
 	'wcgateway.credit-card-labels'                         => static function ( ContainerInterface $container ): array {
@@ -482,7 +484,8 @@ return array(
 			$container->get( 'api.factory.payer' ),
 			$container->get( 'api.factory.shipping-preference' ),
 			$container->get( 'wcgateway.builder.experience-context' ),
-			$container->get( 'wcgateway.order-processing-lock' )
+			$container->get( 'wcgateway.order-processing-lock' ),
+			$container->get( 'api.helper.paypal-order-lock' )
 		);
 	},
 	'wcgateway.order-processing-lock'                      => static function (): OrderProcessingLock {
@@ -625,6 +628,7 @@ return array(
 			$endpoint,
 			$container->get( 'session.handler' ),
 			$container->get( 'woocommerce.logger.woocommerce' ),
+			$container->get( 'wcgateway.order-processor' ),
 			$container->get( 'wcgateway.completed-return-session' ),
 			$container->get( 'api.helper.return-url-secret' )
 		);

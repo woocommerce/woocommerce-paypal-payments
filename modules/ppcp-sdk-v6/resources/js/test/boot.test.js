@@ -213,6 +213,17 @@ afterEach( () => {
 } );
 
 describe( 'boot', () => {
+	test( 'checks eligibility without a countryCode so PayPal geolocates the buyer', async () => {
+		buildDom();
+		boot( baseConfig( { buyer_country: 'DE' } ) );
+		await flush();
+
+		expect( mockCheckEligibility ).toHaveBeenCalled();
+		const options = mockCheckEligibility.mock.calls[ 0 ][ 1 ];
+		expect( options ).not.toHaveProperty( 'countryCode' );
+		expect( options ).toHaveProperty( 'currencyCode', 'USD' );
+	} );
+
 	describe( 'eligibility refresh on cart/checkout events', () => {
 		/**
 		 * Regression test for the classic-checkout staleness bug: WooCommerce's

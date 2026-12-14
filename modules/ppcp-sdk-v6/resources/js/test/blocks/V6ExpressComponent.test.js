@@ -346,6 +346,23 @@ describe( 'V6ExpressComponent', () => {
 		);
 	} );
 
+	test( 'checks eligibility without a countryCode so PayPal geolocates the buyer', async () => {
+		renderComponent( {
+			billing: {
+				cartTotal: { value: '5000' },
+				currency: { minorUnit: 2 },
+			},
+		} );
+
+		await waitFor( () =>
+			expect( mockCheckEligibility ).toHaveBeenCalled()
+		);
+		expect( config.buyer_country ).toBe( 'US' );
+		expect( mockCheckEligibility.mock.calls[ 0 ][ 1 ] ).not.toHaveProperty(
+			'countryCode'
+		);
+	} );
+
 	test( 're-checks eligibility with the new amount when the cart total changes', async () => {
 		const props = {
 			config,

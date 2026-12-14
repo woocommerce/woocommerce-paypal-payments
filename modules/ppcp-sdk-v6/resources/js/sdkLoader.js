@@ -274,6 +274,10 @@ async function createInstance( config, context ) {
 		locale: config.locale,
 		clientMetadataId: clientMetadataId(),
 	};
+	// Sandbox-only: PHP sends it only in sandbox with WP_DEBUG.
+	if ( config.test_buyer_country ) {
+		instanceOptions.testBuyerCountry = config.test_buyer_country;
+	}
 	// Required: without it PayPal cannot attribute the session to this plugin.
 	if ( config.bn_code ) {
 		instanceOptions.partnerAttributionId = config.bn_code;
