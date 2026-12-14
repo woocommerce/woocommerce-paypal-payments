@@ -1,5 +1,4 @@
 <?php
-
 /**
  * This file is part of the Composer Merge plugin.
  *
@@ -8,6 +7,7 @@
  * This software may be modified and distributed under the terms of the MIT
  * license. See the LICENSE file for details.
  */
+
 namespace Wikimedia\Composer\Merge\V2;
 
 use Composer\Composer;
@@ -24,6 +24,7 @@ use Composer\Plugin\PluginEvents;
 use Composer\Plugin\PluginInterface;
 use Composer\Script\Event as ScriptEvent;
 use Composer\Script\ScriptEvents;
+
 /**
  * Composer plugin that allows merging multiple composer.json files.
  *
@@ -75,44 +76,53 @@ use Composer\Script\ScriptEvents;
  */
 class MergePlugin implements PluginInterface, EventSubscriberInterface
 {
+
     /**
      * Official package name
      */
     public const PACKAGE_NAME = 'wikimedia/composer-merge-plugin';
+
     /**
      * Priority that plugin uses to register callbacks.
      */
     private const CALLBACK_PRIORITY = 50000;
+
     /**
      * @var Composer $composer
      */
     protected $composer;
+
     /**
      * @var PluginState $state
      */
     protected $state;
+
     /**
      * @var Logger $logger
      */
     protected $logger;
+
     /**
      * Files that have already been fully processed
      *
      * @var array<string, bool> $loaded
      */
     protected $loaded = [];
+
     /**
      * Files that have already been partially processed
      *
      * @var array<string, bool> $loadedNoDev
      */
     protected $loadedNoDev = [];
+
     /**
      * Nested packages to restrict update operations.
      *
      * @var array<string, bool> $updateAllowList
      */
     protected $updateAllowList = [];
+
     /**
      * {@inheritdoc}
      */
@@ -122,25 +132,44 @@ class MergePlugin implements PluginInterface, EventSubscriberInterface
         $this->state = new \Wikimedia\Composer\Merge\V2\PluginState($this->composer);
         $this->logger = new \Wikimedia\Composer\Merge\V2\Logger('merge-plugin', $io);
     }
+
     /**
      * {@inheritdoc}
      */
     public function deactivate(Composer $composer, IOInterface $io)
     {
     }
+
     /**
      * {@inheritdoc}
      */
     public function uninstall(Composer $composer, IOInterface $io)
     {
     }
+
     /**
      * {@inheritdoc}
      */
     public static function getSubscribedEvents()
     {
-        return [PluginEvents::INIT => ['onInit', self::CALLBACK_PRIORITY], PackageEvents::POST_PACKAGE_INSTALL => ['onPostPackageInstall', self::CALLBACK_PRIORITY], ScriptEvents::POST_INSTALL_CMD => ['onPostInstallOrUpdate', self::CALLBACK_PRIORITY], ScriptEvents::POST_UPDATE_CMD => ['onPostInstallOrUpdate', self::CALLBACK_PRIORITY], ScriptEvents::PRE_AUTOLOAD_DUMP => ['onInstallUpdateOrDump', self::CALLBACK_PRIORITY], ScriptEvents::PRE_INSTALL_CMD => ['onInstallUpdateOrDump', self::CALLBACK_PRIORITY], ScriptEvents::PRE_UPDATE_CMD => ['onInstallUpdateOrDump', self::CALLBACK_PRIORITY]];
+        return [
+            PluginEvents::INIT =>
+                ['onInit', self::CALLBACK_PRIORITY],
+            PackageEvents::POST_PACKAGE_INSTALL =>
+                ['onPostPackageInstall', self::CALLBACK_PRIORITY],
+            ScriptEvents::POST_INSTALL_CMD =>
+                ['onPostInstallOrUpdate', self::CALLBACK_PRIORITY],
+            ScriptEvents::POST_UPDATE_CMD =>
+                ['onPostInstallOrUpdate', self::CALLBACK_PRIORITY],
+            ScriptEvents::PRE_AUTOLOAD_DUMP =>
+                ['onInstallUpdateOrDump', self::CALLBACK_PRIORITY],
+            ScriptEvents::PRE_INSTALL_CMD =>
+                ['onInstallUpdateOrDump', self::CALLBACK_PRIORITY],
+            ScriptEvents::PRE_UPDATE_CMD =>
+                ['onInstallUpdateOrDump', self::CALLBACK_PRIORITY],
+        ];
     }
+
     /**
      * Get list of packages to restrict update operations.
      *
@@ -151,6 +180,7 @@ class MergePlugin implements PluginInterface, EventSubscriberInterface
     {
         return array_keys($this->updateAllowList);
     }
+
     /**
      * Handle an event callback for initialization.
      *
@@ -162,10 +192,11 @@ class MergePlugin implements PluginInterface, EventSubscriberInterface
         // It is not possible to know if the user specified --dev or --no-dev
         // so assume it is false. The dev section will be merged later when
         // the other events fire.
-        $this->state->setDevMode(\false);
-        $this->mergeFiles($this->state->getIncludes(), \false);
-        $this->mergeFiles($this->state->getRequires(), \true);
+        $this->state->setDevMode(false);
+        $this->mergeFiles($this->state->getIncludes(), false);
+        $this->mergeFiles($this->state->getRequires(), true);
     }
+
     /**
      * Handle an event callback for an install, update or dump command by
      * checking for "merge-plugin" in the "extra" data and merging package
@@ -177,16 +208,18 @@ class MergePlugin implements PluginInterface, EventSubscriberInterface
     {
         $this->state->loadSettings();
         $this->state->setDevMode($event->isDevMode());
-        $this->mergeFiles($this->state->getIncludes(), \false);
-        $this->mergeFiles($this->state->getRequires(), \true);
+        $this->mergeFiles($this->state->getIncludes(), false);
+        $this->mergeFiles($this->state->getRequires(), true);
+
         if ($event->getName() === ScriptEvents::PRE_AUTOLOAD_DUMP) {
-            $this->state->setDumpAutoloader(\true);
+            $this->state->setDumpAutoloader(true);
             $flags = $event->getFlags();
             if (isset($flags['optimize'])) {
                 $this->state->setOptimizeAutoloader($flags['optimize']);
             }
         }
     }
+
     /**
      * Find configuration files matching the configured glob patterns and
      * merge their contents with the master package.
@@ -196,19 +229,28 @@ class MergePlugin implements PluginInterface, EventSubscriberInterface
      * @throws MissingFileException when required and a pattern returns no
      *      results
      */
-    protected function mergeFiles(array $patterns, $required = \false)
+    protected function mergeFiles(array $patterns, $required = false)
     {
         $root = $this->composer->getPackage();
-        $files = array_map(static function ($files, $pattern) use ($required) {
-            if ($required && !$files) {
-                throw new \Wikimedia\Composer\Merge\V2\MissingFileException("merge-plugin: No files matched required '{$pattern}'");
-            }
-            return $files;
-        }, array_map('glob', $patterns), $patterns);
+
+        $files = array_map(
+            static function ($files, $pattern) use ($required) {
+                if ($required && !$files) {
+                    throw new \Wikimedia\Composer\Merge\V2\MissingFileException(
+                        "merge-plugin: No files matched required '{$pattern}'"
+                    );
+                }
+                return $files;
+            },
+            array_map('glob', $patterns),
+            $patterns
+        );
+
         foreach (array_reduce($files, 'array_merge', []) as $path) {
             $this->mergeFile($root, $path);
         }
     }
+
     /**
      * Read a JSON file and merge its contents
      *
@@ -217,32 +259,47 @@ class MergePlugin implements PluginInterface, EventSubscriberInterface
      */
     protected function mergeFile(RootPackageInterface $root, $path)
     {
-        if (isset($this->loaded[$path]) || isset($this->loadedNoDev[$path]) && !$this->state->isDevMode()) {
-            $this->logger->debug("Already merged <comment>{$path}</comment> completely");
+        if (isset($this->loaded[$path]) ||
+            (isset($this->loadedNoDev[$path]) && !$this->state->isDevMode())
+        ) {
+            $this->logger->debug(
+                "Already merged <comment>$path</comment> completely"
+            );
             return;
         }
+
         $package = new \Wikimedia\Composer\Merge\V2\ExtraPackage($path, $this->composer, $this->logger);
+
         if (isset($this->loadedNoDev[$path])) {
-            $this->logger->info("Loading -dev sections of <comment>{$path}</comment>...");
+            $this->logger->info(
+                "Loading -dev sections of <comment>{$path}</comment>..."
+            );
             $package->mergeDevInto($root, $this->state);
         } else {
             $this->logger->info("Loading <comment>{$path}</comment>...");
             $package->mergeInto($root, $this->state);
         }
+
         $requirements = $package->getMergedRequirements();
         if (!empty($requirements)) {
-            $this->updateAllowList = array_replace($this->updateAllowList, array_fill_keys($requirements, \true));
+            $this->updateAllowList = array_replace(
+                $this->updateAllowList,
+                array_fill_keys($requirements, true)
+            );
         }
+
         if ($this->state->isDevMode()) {
-            $this->loaded[$path] = \true;
+            $this->loaded[$path] = true;
         } else {
-            $this->loadedNoDev[$path] = \true;
+            $this->loadedNoDev[$path] = true;
         }
+
         if ($this->state->recurseIncludes()) {
-            $this->mergeFiles($package->getIncludes(), \false);
-            $this->mergeFiles($package->getRequires(), \true);
+            $this->mergeFiles($package->getIncludes(), false);
+            $this->mergeFiles($package->getRequires(), true);
         }
     }
+
     /**
      * Handle an event callback following installation of a new package by
      * checking to see if the package that was installed was our plugin.
@@ -256,11 +313,14 @@ class MergePlugin implements PluginInterface, EventSubscriberInterface
             $package = $op->getPackage()->getName();
             if ($package === self::PACKAGE_NAME) {
                 $this->logger->info('composer-merge-plugin installed');
-                $this->state->setFirstInstall(\true);
-                $this->state->setLocked($event->getComposer()->getLocker()->isLocked());
+                $this->state->setFirstInstall(true);
+                $this->state->setLocked(
+                    $event->getComposer()->getLocker()->isLocked()
+                );
             }
         }
     }
+
     /**
      * Handle an event callback following an install or update command. If our
      * plugin was installed during the run then trigger an update command to
@@ -272,12 +332,15 @@ class MergePlugin implements PluginInterface, EventSubscriberInterface
     {
         // @codeCoverageIgnoreStart
         if ($this->state->isFirstInstall()) {
-            $this->state->setFirstInstall(\false);
+            $this->state->setFirstInstall(false);
+
             $requirements = $this->getUpdateAllowList();
             if (empty($requirements)) {
                 return;
             }
-            $this->logger->log("\n" . '<info>Running composer update to apply merge settings</info>');
+
+            $this->logger->log("\n".'<info>Running composer update to apply merge settings</info>');
+
             $lockBackup = null;
             $lock = null;
             if (!$this->state->isComposer1()) {
@@ -287,21 +350,28 @@ class MergePlugin implements PluginInterface, EventSubscriberInterface
                     $lockBackup = file_get_contents($lock);
                 }
             }
+
             $config = $this->composer->getConfig();
             $preferSource = $config->get('preferred-install') === 'source';
             $preferDist = $config->get('preferred-install') === 'dist';
+
             $installer = Installer::create(
                 $event->getIO(),
                 // Create a new Composer instance to ensure full processing of
                 // the merged files.
-                Factory::create($event->getIO(), null, \false)
+                Factory::create($event->getIO(), null, false)
             );
+
             $installer->setPreferSource($preferSource);
             $installer->setPreferDist($preferDist);
             $installer->setDevMode($event->isDevMode());
             $installer->setDumpAutoloader($this->state->shouldDumpAutoloader());
-            $installer->setOptimizeAutoloader($this->state->shouldOptimizeAutoloader());
-            $installer->setUpdate(\true);
+            $installer->setOptimizeAutoloader(
+                $this->state->shouldOptimizeAutoloader()
+            );
+
+            $installer->setUpdate(true);
+
             if ($this->state->isComposer1()) {
                 // setUpdateWhitelist() only exists in composer 1.x. Configure as to run phan against composer 2.x
                 // @phan-suppress-next-line PhanUndeclaredMethod
@@ -309,9 +379,14 @@ class MergePlugin implements PluginInterface, EventSubscriberInterface
             } else {
                 $installer->setUpdateAllowList($requirements);
             }
+
             $status = $installer->run();
-            if ($status !== 0 && $lockBackup && $lock && !$this->state->isComposer1()) {
-                $this->logger->log("\n" . '<error>' . 'Update to apply merge settings failed, reverting ' . $lock . ' to its original content.' . '</error>');
+            if (( $status !== 0 ) && $lockBackup && $lock && !$this->state->isComposer1()) {
+                $this->logger->log(
+                    "\n".'<error>'.
+                    'Update to apply merge settings failed, reverting '.$lock.' to its original content.'.
+                    '</error>'
+                );
                 file_put_contents($lock, $lockBackup);
             }
         }
