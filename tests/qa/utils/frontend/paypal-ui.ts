@@ -518,6 +518,25 @@ export class PayPalUi {
 	};
 
 	/**
+	 * Pays with the PayPal gateway from the payment list on block checkout.
+	 * "Place order" redirects the whole page to PayPal, no popup.
+	 *
+	 * @param payment
+	 */
+	completePayPalGatewayPayment = async ( payment: Pcp.Payment ) => {
+		await this.expandPaymentGateway( payment );
+		await this.submitOrder();
+		await this.page.waitForURL( /paypal\.com/, { timeout: 30_000 } );
+		await new PayPalPopup( this.page ).completePayPalRedirectPayment(
+			payment.payPalAccount
+		);
+		await expect(
+			this.page,
+			'Assert redirected to order received page after PayPal payment'
+		).toHaveURL( /order-received/, { timeout: 30_000 } );
+	};
+
+	/**
 	 * Submits order and waits for page load
 	 */
 	submitOrder = async () => {

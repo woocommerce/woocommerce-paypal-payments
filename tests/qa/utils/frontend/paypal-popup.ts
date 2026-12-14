@@ -7,6 +7,7 @@ import { expect, Page } from '@playwright/test';
  */
 import { PayPalAccount } from '../../resources';
 
+// PayPal checkout page: used for the popup and for the same-tab redirect
 export class PayPalPopup {
 	page: Page;
 
@@ -261,6 +262,24 @@ export class PayPalPopup {
 	completePayPalPayment = async ( payPalAccount: PayPalAccount ) => {
 		await this.login( payPalAccount.email, payPalAccount.password );
 		await this.completePayment();
+	};
+
+	/**
+	 * Completes payment on the PayPal page opened by a redirect (same tab, not a popup)
+	 *
+	 * @param payPalAccount
+	 */
+	completePayPalRedirectPayment = async ( payPalAccount: PayPalAccount ) => {
+		await this.login( payPalAccount.email, payPalAccount.password );
+		await expect(
+			this.loadSpinnerContainer(),
+			'Assert load spinner is not visible'
+		).not.toBeVisible();
+		await this.submitPaymentButton().first().click();
+		await this.page.waitForURL(
+			( url ) => ! url.hostname.includes( 'paypal.com' ),
+			{ timeout: 60_000 }
+		);
 	};
 
 	/**
