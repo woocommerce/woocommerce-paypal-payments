@@ -324,7 +324,7 @@ class IntegrationMockedTestCase extends TestCase
         $amount->shouldReceive('value_str')->andReturn('0.00');
 
         $purchase_unit->shouldReceive('payments')->andReturn($payments);
-        $purchase_unit->shouldReceive('amount')->andReturn($amount);
+        $purchase_unit->shouldReceive('amount')->andReturn($amount)->byDefault();
         $order->shouldReceive('purchase_units')->andReturn([$purchase_unit]);
 
         // Set up the order endpoint methods

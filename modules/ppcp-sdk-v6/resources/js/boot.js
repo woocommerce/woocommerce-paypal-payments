@@ -146,7 +146,6 @@ const ELIGIBILITY_REFRESH_DEBOUNCE_MS = 300;
 				const sdk = await loadSdkV6( config, sdkPageType );
 				return checkEligibility( sdk, {
 					currencyCode: config.currency,
-					countryCode: config.buyer_country,
 					amount,
 				} );
 			} )().catch( ( error ) => {

@@ -39,7 +39,7 @@ class SingleProductBootstrap {
 			true
 		);
 
-		this.subscriptionButtonsLoaded = false;
+		this.subscriptionButtonsPlan = null;
 	}
 
 	form() {
@@ -47,8 +47,6 @@ class SingleProductBootstrap {
 	}
 
 	handleChange() {
-		this.subscriptionButtonsLoaded = false;
-
 		if ( ! this.shouldRender() ) {
 			this.renderer.disableSmartButtons( this.gateway.button.wrapper );
 			hide( this.gateway.button.wrapper, this.formSelector );
@@ -270,7 +268,8 @@ class SingleProductBootstrap {
 			}
 
 			if ( subscription_plan ) {
-				if ( this.subscriptionButtonsLoaded ) {
+				// Same plan: clearing the wrapper would remove buttons still rendering.
+				if ( this.subscriptionButtonsPlan === subscription_plan ) {
 					return;
 				}
 
@@ -284,22 +283,47 @@ class SingleProductBootstrap {
 				);
 				buttonWrapper.innerHTML = '';
 
-				loadPaypalJsScript(
-					{
-						clientId: PayPalCommerceGateway.client_id,
-						currency: PayPalCommerceGateway.currency,
-						intent: 'subscription',
-						vault: true,
-						disable_funding:
-							this.gateway.url_params[ 'disable-funding' ],
-					},
+				const buttonsConfig =
 					actionHandler.subscriptionsConfiguration(
 						subscription_plan
-					),
-					this.gateway.button.wrapper
-				);
+					);
 
-				this.subscriptionButtonsLoaded = true;
+				// Reuse the page SDK when it has subscription intent; a second one would break its components.
+				if (
+					this.gateway.url_params?.intent === 'subscription' &&
+					typeof window.paypal?.Buttons === 'function'
+				) {
+					window.paypal
+						.Buttons( buttonsConfig )
+						.render( this.gateway.button.wrapper );
+				} else {
+					loadPaypalJsScript(
+						{
+							clientId: PayPalCommerceGateway.client_id,
+							currency: PayPalCommerceGateway.currency,
+							intent: 'subscription',
+							vault: true,
+							disableFunding:
+								this.gateway.url_params[ 'disable-funding' ],
+							dataNamespace: 'ppcpPaypalSubscriptions',
+						},
+						buttonsConfig,
+						this.gateway.button.wrapper
+					).catch( ( error ) => {
+						console.error(
+							'Failed to load the PayPal JS SDK:',
+							error
+						);
+						// Let the next form change retry this plan.
+						if (
+							this.subscriptionButtonsPlan === subscription_plan
+						) {
+							this.subscriptionButtonsPlan = null;
+						}
+					} );
+				}
+
+				this.subscriptionButtonsPlan = subscription_plan;
 				return;
 			}
 		}
@@ -314,6 +338,7 @@ class SingleProductBootstrap {
 			return;
 		}
 
+		this.subscriptionButtonsPlan = null;
 		this.renderer.render( actionHandler.configuration() );
 	}
 

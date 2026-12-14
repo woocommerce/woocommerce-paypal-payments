@@ -25,9 +25,10 @@ function sdkWith( {
 }
 
 describe( 'checkEligibility', () => {
-	test( 'passes currency, country and amount to the SDK', async () => {
+	test( 'passes currency and amount to the SDK', async () => {
 		const sdk = sdkWith( { eligible: [ 'paypal' ] } );
 
+		// countryCode must not be forwarded, so PayPal geolocates the buyer.
 		await checkEligibility( sdk, {
 			currencyCode: 'USD',
 			countryCode: 'US',
@@ -36,7 +37,6 @@ describe( 'checkEligibility', () => {
 
 		expect( sdk.findEligibleMethods ).toHaveBeenCalledWith( {
 			currencyCode: 'USD',
-			countryCode: 'US',
 			amount: '110.00',
 		} );
 	} );

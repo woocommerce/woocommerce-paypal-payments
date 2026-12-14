@@ -198,7 +198,6 @@ if ( config && config.page_context && config.continuation ) {
 					.then( ( sdk ) =>
 						checkEligibility( sdk, {
 							currencyCode: config.currency,
-							countryCode: config.buyer_country,
 							amount,
 						} )
 					)
