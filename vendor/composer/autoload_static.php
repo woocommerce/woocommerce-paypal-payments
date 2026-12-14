@@ -883,6 +883,7 @@ class ComposerStaticInita712320141b04cc5c486f9729bb428e3
         'WooCommerce\\PayPalCommerce\\WcGateway\\Processor\\AuthorizedPaymentsProcessor' => __DIR__ . '/../..' . '/modules/ppcp-wc-gateway/src/Processor/AuthorizedPaymentsProcessor.php',
         'WooCommerce\\PayPalCommerce\\WcGateway\\Processor\\CreditCardOrderInfoHandlingTrait' => __DIR__ . '/../..' . '/modules/ppcp-wc-gateway/src/Processor/CreditCardOrderInfoHandlingTrait.php',
         'WooCommerce\\PayPalCommerce\\WcGateway\\Processor\\OrderMetaTrait' => __DIR__ . '/../..' . '/modules/ppcp-wc-gateway/src/Processor/OrderMetaTrait.php',
+        'WooCommerce\\PayPalCommerce\\WcGateway\\Processor\\OrderProcessingLock' => __DIR__ . '/../..' . '/modules/ppcp-wc-gateway/src/Processor/OrderProcessingLock.php',
         'WooCommerce\\PayPalCommerce\\WcGateway\\Processor\\OrderProcessor' => __DIR__ . '/../..' . '/modules/ppcp-wc-gateway/src/Processor/OrderProcessor.php',
         'WooCommerce\\PayPalCommerce\\WcGateway\\Processor\\PaymentsStatusHandlingTrait' => __DIR__ . '/../..' . '/modules/ppcp-wc-gateway/src/Processor/PaymentsStatusHandlingTrait.php',
         'WooCommerce\\PayPalCommerce\\WcGateway\\Processor\\RefundMetaTrait' => __DIR__ . '/../..' . '/modules/ppcp-wc-gateway/src/Processor/RefundMetaTrait.php',
