@@ -1,3 +1,3 @@
 <?php namespace {
-    return array('dependencies' => array('wp-i18n'), 'version' => '713ee5eb9ef016ae8d9c');
+    return array('dependencies' => array('wp-a11y', 'wp-i18n'), 'version' => 'f09cc466399cc55ad5ee');
 }

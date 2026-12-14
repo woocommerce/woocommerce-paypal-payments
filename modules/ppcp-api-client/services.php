@@ -243,7 +243,6 @@ return array(
 			$container->get( 'api.host-resolver' ),
 			$container->get( 'api.bearer-resolver' ),
 			$container->get( 'api.factory.webhook' ),
-			$container->get( 'api.factory.webhook-event' ),
 			$container->get( 'woocommerce.logger.woocommerce' )
 		);
 	},
