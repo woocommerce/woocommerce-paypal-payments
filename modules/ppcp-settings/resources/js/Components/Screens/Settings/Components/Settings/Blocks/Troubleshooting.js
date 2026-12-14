@@ -4,7 +4,6 @@ import { ControlToggleButton } from '@ppcp-settings/Components/ReusableComponent
 import SettingsBlock from '@ppcp-settings/Components/ReusableComponents/SettingsBlock';
 import Accordion from '@ppcp-settings/Components/ReusableComponents/AccordionSection';
 
-import SimulationBlock from './SimulationBlock';
 import ResubscribeBlock from './ResubscribeBlock';
 import HooksListBlock from './HooksListBlock';
 import { SettingsHooks } from '@ppcp-settings/data';
@@ -48,7 +47,6 @@ const Troubleshooting = () => {
 			>
 				<HooksListBlock />
 				<ResubscribeBlock />
-				<SimulationBlock />
 			</SettingsBlock>
 		</Accordion>
 	);

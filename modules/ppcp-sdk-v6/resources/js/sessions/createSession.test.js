@@ -10,36 +10,18 @@ jest.mock( './shippingHandler', () => ( {
 	handleShippingOptionsChange: ( ...args ) => mockOptionsChange( ...args ),
 } ) );
 
+const mockRefreshCartUi = jest.fn();
+jest.mock( '../utils/cartUi', () => ( {
+	refreshCartUi: ( ...args ) => mockRefreshCartUi( ...args ),
+} ) );
+
 jest.mock( '../utils/api', () => ( { hasJQuery: () => false } ) );
 jest.mock( '../utils/errorHandler', () => ( {
 	handleError: jest.fn(),
 	handleWarning: jest.fn(),
 } ) );
 
-const mockSetSdkBusy = jest.fn();
-jest.mock( '../tokenRefresh', () => ( {
-	releasingSdkBusy: ( sessionConfig ) => {
-		for ( const name of [ 'onApprove', 'onCancel', 'onError' ] ) {
-			const callback = sessionConfig[ name ];
-			if ( ! callback ) {
-				continue;
-			}
-			sessionConfig[ name ] = async ( ...args ) => {
-				try {
-					return await callback( ...args );
-				} finally {
-					mockSetSdkBusy( false );
-				}
-			};
-		}
-		return sessionConfig;
-	},
-} ) );
-
 import { createSession, SUPPORTED_METHODS } from './createSession';
-
-const releasedBusy = () =>
-	mockSetSdkBusy.mock.calls.some( ( [ busy ] ) => busy === false );
 
 // Captures the session config and requested factory so the built handlers can be inspected.
 function fakeSdk() {
@@ -76,7 +58,7 @@ beforeEach( () => {
 	mockApproveOrder.mockReset();
 	mockAddressChange.mockReset();
 	mockOptionsChange.mockReset();
-	mockSetSdkBusy.mockReset();
+	mockRefreshCartUi.mockReset();
 } );
 
 describe( 'SUPPORTED_METHODS', () => {
@@ -90,78 +72,6 @@ describe( 'SUPPORTED_METHODS', () => {
 			'card',
 		] );
 	} );
-} );
-
-describe( 'createSession releasing the SDK busy state', () => {
-	test.each( [ 'onApprove', 'onCancel', 'onError' ] )(
-		'%s releases it once its callback finished, and keeps its result',
-		async ( name ) => {
-			const sdk = fakeSdk();
-			let finish;
-			const callback = jest.fn(
-				() =>
-					new Promise( ( resolve ) => {
-						finish = resolve;
-					} )
-			);
-
-			createSession( sdk, 'paypal', { shipping: {} }, 'cart', {
-				[ name ]: callback,
-			} );
-			const result = sdk.capture.config[ name ]( { orderId: 'O1' } );
-			await Promise.resolve();
-			expect( releasedBusy() ).toBe( false );
-
-			finish( 'callback result' );
-
-			await expect( result ).resolves.toBe( 'callback result' );
-			expect( releasedBusy() ).toBe( true );
-		}
-	);
-
-	test.each( [ 'onApprove', 'onCancel', 'onError' ] )(
-		'%s releases it and rejects the same way when its callback throws',
-		async ( name ) => {
-			const sdk = fakeSdk();
-			const failure = new Error( 'callback failed' );
-
-			createSession( sdk, 'paypal', { shipping: {} }, 'cart', {
-				[ name ]: () => {
-					throw failure;
-				},
-			} );
-
-			await expect(
-				sdk.capture.config[ name ]( { orderId: 'O1' } )
-			).rejects.toBe( failure );
-			expect( releasedBusy() ).toBe( true );
-		}
-	);
-
-	test( 'the default onApprove releases it after approving the order', async () => {
-		const sdk = fakeSdk();
-		mockApproveOrder.mockResolvedValue( undefined );
-
-		createSession( sdk, 'paypal', { shipping: {} }, 'cart' );
-		await sdk.capture.config.onApprove( { orderId: 'O1' } );
-
-		expect( mockApproveOrder ).toHaveBeenCalled();
-		expect( releasedBusy() ).toBe( true );
-	} );
-
-	test.each( [ 'googlepay', 'applepay' ] )(
-		'a %s session, which has no onApprove, releases it through onCancel',
-		async ( method ) => {
-			const sdk = fakeSdk();
-
-			createSession( sdk, method, { shipping: {} }, 'cart', {
-				onCancel: () => {},
-			} );
-			await sdk.capture.config.onCancel();
-
-			expect( releasedBusy() ).toBe( true );
-		}
-	);
 } );
 
 describe( 'createSession', () => {
@@ -409,6 +319,118 @@ describe( 'createSession', () => {
 				{},
 				'ppcp-card-button-gateway'
 			);
+		} );
+
+		describe( 'onCardFormClosed', () => {
+			const callOrder = [];
+			const recorder = ( name ) =>
+				jest.fn( () => {
+					callOrder.push( name );
+					return `${ name }-result`;
+				} );
+
+			beforeEach( () => {
+				callOrder.length = 0;
+			} );
+
+			test.each( [ 'onCancel', 'onComplete' ] )(
+				'card %s calls onCardFormClosed first, then the override with the same arguments, returning its result',
+				( key ) => {
+					const sdk = fakeSdk();
+					const onCardFormClosed = recorder( 'closed' );
+					const override = recorder( 'override' );
+
+					createSession( sdk, 'card', { shipping: {} }, 'checkout', {
+						onCardFormClosed,
+						[ key ]: override,
+					} );
+					const result = sdk.capture.config[ key ]( 'a', 2 );
+
+					expect( callOrder ).toEqual( [ 'closed', 'override' ] );
+					expect( override ).toHaveBeenCalledWith( 'a', 2 );
+					expect( result ).toBe( 'override-result' );
+				}
+			);
+
+			test( 'card onCancel calls onCardFormClosed before the default refresh of the cart UI', () => {
+				const sdk = fakeSdk();
+				const onCardFormClosed = recorder( 'closed' );
+				mockRefreshCartUi.mockImplementation( () => {
+					callOrder.push( 'default' );
+				} );
+
+				createSession( sdk, 'card', { shipping: {} }, 'checkout', {
+					onCardFormClosed,
+				} );
+				sdk.capture.config.onCancel();
+
+				expect( callOrder ).toEqual( [ 'closed', 'default' ] );
+			} );
+
+			test( 'card onComplete calls onCardFormClosed before the default completion log', () => {
+				const sdk = fakeSdk();
+				const onCardFormClosed = recorder( 'closed' );
+				const debugSpy = jest
+					.spyOn( console, 'debug' )
+					.mockImplementation( () => {
+						callOrder.push( 'default' );
+					} );
+
+				createSession( sdk, 'card', { shipping: {} }, 'checkout', {
+					onCardFormClosed,
+				} );
+				sdk.capture.config.onComplete();
+				debugSpy.mockRestore();
+
+				expect( callOrder ).toEqual( [ 'closed', 'default' ] );
+			} );
+
+			test( 'card onError does not call onCardFormClosed, because the form may stay open', () => {
+				const sdk = fakeSdk();
+				const onCardFormClosed = recorder( 'closed' );
+				const onError = jest.fn();
+
+				createSession( sdk, 'card', { shipping: {} }, 'checkout', {
+					onCardFormClosed,
+					onError,
+				} );
+				sdk.capture.config.onError( new Error( 'boom' ) );
+
+				expect( onError ).toHaveBeenCalledTimes( 1 );
+				expect( onCardFormClosed ).not.toHaveBeenCalled();
+			} );
+
+			test.each( [ 'paypal', 'venmo' ] )(
+				'%s onCancel ignores onCardFormClosed',
+				( method ) => {
+					const sdk = fakeSdk();
+					const onCardFormClosed = recorder( 'closed' );
+					const onCancel = jest.fn();
+
+					createSession( sdk, method, { shipping: {} }, 'checkout', {
+						onCardFormClosed,
+						onCancel,
+					} );
+					sdk.capture.config.onCancel();
+
+					expect( onCancel ).toHaveBeenCalledTimes( 1 );
+					expect( onCardFormClosed ).not.toHaveBeenCalled();
+				}
+			);
+
+			test( 'card callbacks stay the plain overrides when onCardFormClosed is absent', () => {
+				const sdk = fakeSdk();
+				const onCancel = jest.fn();
+				const onComplete = jest.fn();
+
+				createSession( sdk, 'card', { shipping: {} }, 'checkout', {
+					onCancel,
+					onComplete,
+				} );
+
+				expect( sdk.capture.config.onCancel ).toBe( onCancel );
+				expect( sdk.capture.config.onComplete ).toBe( onComplete );
+			} );
 		} );
 
 		test( "paypal's onApprove leaves approveOrder's paymentMethod undefined", async () => {

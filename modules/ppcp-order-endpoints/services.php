@@ -17,6 +17,7 @@ use WooCommerce\PayPalCommerce\OrderEndpoints\Endpoint\UpdateShippingEndpoint;
 use WooCommerce\PayPalCommerce\OrderEndpoints\Helper\CartProductsHelper;
 use WooCommerce\PayPalCommerce\OrderEndpoints\Helper\EarlyOrderHandler;
 use WooCommerce\PayPalCommerce\OrderEndpoints\Helper\PayNowOrderHandler;
+use WooCommerce\PayPalCommerce\OrderEndpoints\Helper\ShippingNameSplitter;
 use WooCommerce\PayPalCommerce\OrderEndpoints\Helper\WooCommerceOrderCreator;
 use WooCommerce\PayPalCommerce\Vendor\Psr\Container\ContainerInterface;
 
@@ -163,15 +164,21 @@ return array(
 			$container->get( 'wc-subscriptions.helper' ),
 			$container->get( 'button.session.factory.card-data' ),
 			$container->get( 'api.factory.shipping' ),
-			$container->get( 'api.factory.payer' )
+			$container->get( 'api.factory.payer' ),
+			$container->get( 'order-endpoints.helper.shipping-name-splitter' )
 		);
+	},
+	'order-endpoints.helper.shipping-name-splitter'        => static function (): ShippingNameSplitter {
+		return new ShippingNameSplitter();
 	},
 	'order-endpoints.helper.pay-now-order-handler'         => static function ( ContainerInterface $container ): PayNowOrderHandler {
 		return new PayNowOrderHandler(
 			$container->get( 'order-endpoints.helper.wc-order-creator' ),
 			$container->get( 'wcgateway.paypal-gateway' ),
 			$container->get( 'settings.settings-provider' ),
-			$container->get( 'button.helper.context' )
+			$container->get( 'button.helper.context' ),
+			$container->get( 'api.factory.amount' ),
+			$container->get( 'woocommerce.logger.woocommerce' )
 		);
 	},
 );

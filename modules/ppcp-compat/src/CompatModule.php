@@ -10,6 +10,7 @@ declare( strict_types = 1 );
 namespace WooCommerce\PayPalCommerce\Compat;
 
 use Exception;
+use SitePress;
 use WC_Order;
 use WC_Order_Item_Product;
 use WooCommerce\PayPalCommerce\Button\Session\CartData;
@@ -75,11 +76,19 @@ class CompatModule implements ServiceModule, ExecutableModule {
 			( new WcAccountFundsCompat() )->register();
 		}
 
+		if ( class_exists( SitePress::class ) ) {
+			$wpml_compat = $c->get( 'compat.wpml' );
+			assert( $wpml_compat instanceof WpmlCompat );
+
+			$wpml_compat->register();
+		}
+
 		$this->migrate_pay_later_settings( $c );
 		$this->migrate_smart_button_settings( $c );
 		$this->migrate_sdk_v6_default( $c );
 		$this->migrate_three_d_secure_setting();
 		$this->migrate_capture_on_status_change();
+		$this->delete_webhook_simulation_data();
 
 		$this->fix_page_builders();
 		$this->exclude_cache_plugins_js_minification( $c );
@@ -424,6 +433,13 @@ class CompatModule implements ServiceModule, ExecutableModule {
 
 				update_option( 'woocommerce-ppcp-data-payment', $payment_settings );
 			}
+		);
+	}
+
+	protected function delete_webhook_simulation_data(): void {
+		add_action(
+			'woocommerce_paypal_payments_gateway_migrate_on_update',
+			static fn() => delete_option( 'ppcp-webhook-simulation' )
 		);
 	}
 

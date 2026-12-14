@@ -1,6 +1,10 @@
 name: Integration tests
 
-on: workflow_dispatch
+on: [workflow_dispatch, pull_request]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -31,6 +35,8 @@ jobs:
       run: ddev config --web-environment-add="WP_VERSION=${{ matrix.wp-versions }}"
     - name: Configure DDEV WC
       run: ddev config --web-environment-add="WC_VERSION=${{ matrix.wc-versions }}"
+    - name: Configure DDEV debug output
+      run: ddev config --web-environment-add="WP_DEBUG_DISPLAY=false"
 
     - name: Start DDEV
       run: ddev start
@@ -43,16 +49,13 @@ jobs:
         ddev composer config repositories.repo-name composer https://repo.packagist.com/inpsyde/payment-gateways/
         ddev composer require inpsyde-mirror/woocommerce-subscriptions --no-interaction --no-scripts
         ddev exec cp -r tests/qa/resources/plugins/woocommerce-subscriptions .ddev/wordpress/wp-content/plugins/woocommerce-subscriptions
-        ddev wp plugin activate woocommerce-subscriptions
 
     - name: Cleanup Composer Auth
       run: rm -f auth.json
 
-    - name: Create config
-      run: cp -n .env.integration.example .env.integration
+    - name: Run integration tests
+      run: ddev npm run integration-tests -- --exclude skip-ci
 
-    - name: Setup tests
-      run: ddev php tests/integration/PHPUnit/setup.php
-
-    - name: Run PHPUnit
-      run: ddev exec phpunit --exclude skip-ci -c tests/integration/phpunit.xml.dist
+    - name: Show WordPress debug log
+      if: failure()
+      run: ddev exec cat .ddev/wordpress/wp-content/debug.log || true

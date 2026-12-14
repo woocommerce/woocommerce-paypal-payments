@@ -18,7 +18,17 @@ $wpRootDir =  str_replace('${ROOT_DIR}', ROOT_DIR, $_ENV['PPCP_INTEGRATION_WP_DI
 
 define('WP_ROOT_DIR', $wpRootDir);
 
-$_SERVER['HTTP_HOST'] = ''; // just to avoid a warning
+$_SERVER['HTTP_HOST'] = 'woocommerce-paypal-payments.ddev.site'; // wp-config.php builds WP_HOME from it, and home_url() needs a host.
+
+// The npm scripts set this variable, and create-database.sh makes wp-config.php read it.
+// Without that wp-config.php line, the tests would write to the DDEV site database.
+$wpConfig = (string) file_get_contents(WP_ROOT_DIR . '/wp-config.php');
+if (getenv('PPCP_INTEGRATION_DB_NAME') && strpos($wpConfig, 'PPCP_INTEGRATION_DB_NAME') === false) {
+	exit('wp-config.php does not read PPCP_INTEGRATION_DB_NAME. Run `ddev npm run integration-tests:reset-db` first.' . PHP_EOL);
+}
+
+// CompatModule registers the WPML compatibility only when this class exists.
+require_once ROOT_DIR . '/tests/stubs/SitePress.php';
 
 require_once WP_ROOT_DIR . '/wp-load.php';
 

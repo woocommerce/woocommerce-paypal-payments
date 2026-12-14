@@ -11,6 +11,7 @@ use Psr\Log\LoggerInterface;
 use WooCommerce\PayPalCommerce\ApiClient\Endpoint\RequestTrait;
 use WooCommerce\PayPalCommerce\ApiClient\Exception\PayPalApiException;
 use WooCommerce\PayPalCommerce\ApiClient\Exception\RuntimeException;
+use WooCommerce\PayPalCommerce\ApiClient\Exception\TokenUnavailableException;
 use WooCommerce\PayPalCommerce\ApiClient\Helper\Cache;
 use WP_Error;
 
@@ -28,7 +29,30 @@ class SdkClientToken {
 	 */
 	public const RATE_LIMIT_SCOPE = 'sdk-client-token';
 
-	private const ROTATE_AFTER_SECONDS = 60;
+	/**
+	 * The share of a token's lifetime after which one request gets a new token.
+	 */
+	private const ROTATE_AFTER_PERCENT = 12.5;
+
+	/**
+	 * Seconds until the next request tries again after a failed rotation.
+	 */
+	private const ROTATION_RETRY_SECONDS = 60;
+
+	/**
+	 * Seconds a served token must stay valid at least.
+	 */
+	private const MIN_SERVED_LIFETIME = 120;
+
+	/**
+	 * PayPal's documented token lifetime, for a response without a usable one.
+	 */
+	private const DEFAULT_LIFETIME = 900;
+
+	/**
+	 * Seconds a caller waits before asking again while the plugin is not connected.
+	 */
+	private const NOT_CONNECTED_RETRY_AFTER = 300;
 
 	private string $host;
 
@@ -63,6 +87,7 @@ class SdkClientToken {
 	 * @return string
 	 *
 	 * @throws PayPalApiException If the request fails.
+	 * @throws TokenUnavailableException If the plugin is not connected or requests are paused.
 	 * @throws RuntimeException If something unexpected happens.
 	 */
 	public function sdk_client_token(): string {
@@ -78,6 +103,7 @@ class SdkClientToken {
 	 * @return array{token: string, expires_in: int}
 	 *
 	 * @throws PayPalApiException If the request fails.
+	 * @throws TokenUnavailableException If the plugin is not connected or requests are paused.
 	 * @throws RuntimeException If something unexpected happens.
 	 */
 	public function sdk_client_token_data(): array {
@@ -94,7 +120,7 @@ class SdkClientToken {
 			return $this->token_data( $cached );
 		}
 
-		$this->cache->set( $cache_key . '-fresh', 1, self::ROTATE_AFTER_SECONDS );
+		$this->cache->set( $cache_key . '-fresh', 1, self::ROTATION_RETRY_SECONDS );
 
 		try {
 			return $this->token_data( $this->request_token( $domain, $cache_key ) );
@@ -118,16 +144,17 @@ class SdkClientToken {
 	 * @return array{token: string, expires_at: int}
 	 *
 	 * @throws PayPalApiException If the request fails.
+	 * @throws TokenUnavailableException If the plugin is not connected or requests are paused.
 	 * @throws RuntimeException If something unexpected happens.
 	 */
 	private function request_token( string $domain, string $cache_key ): array {
 		if ( $this->client_credentials->is_empty() ) {
-			throw new RuntimeException( 'Cannot request a PayPal client token without a client ID and secret.' );
+			throw new TokenUnavailableException( 'Cannot request a PayPal client token without a client ID and secret.', self::NOT_CONNECTED_RETRY_AFTER );
 		}
 
 		$wait = $this->rate_limiter->retry_after_seconds( self::RATE_LIMIT_SCOPE );
 		if ( null !== $wait ) {
-			throw new RuntimeException( sprintf( 'PayPal token requests are paused for %d more seconds after a previous failure.', $wait ) );
+			throw new TokenUnavailableException( sprintf( 'PayPal token requests are paused for %d more seconds after a previous failure.', $wait ), $wait );
 		}
 
 		$url = sprintf(
@@ -164,19 +191,26 @@ class SdkClientToken {
 			throw new PayPalApiException( $json, $status_code );
 		}
 
-		$expires_in = (int) $json->expires_in;
-		$token      = array(
+		// A cache entry with a lifetime of 0 never expires.
+		$expires_in = (int) ( $json->expires_in ?? 0 );
+		if ( $expires_in <= 0 ) {
+			$expires_in = self::DEFAULT_LIFETIME;
+		}
+
+		$token = array(
 			'token'      => (string) $json->access_token,
 			'expires_at' => time() + $expires_in,
 		);
 
-		// Stop serving the token shortly before it expires, so the SDK can still use it.
-		if ( $expires_in > 150 ) {
-			$expires_in -= 30;
+		$rotate_after = max( 1, (int) ( $expires_in * self::ROTATE_AFTER_PERCENT / 100 ) );
+
+		// Stop serving the token before it expires, so the page can still render with it.
+		if ( $expires_in > 2 * self::MIN_SERVED_LIFETIME ) {
+			$expires_in -= self::MIN_SERVED_LIFETIME;
 		}
 
 		$this->cache->set( $cache_key, $token, $expires_in );
-		$this->cache->set( $cache_key . '-fresh', 1, self::ROTATE_AFTER_SECONDS );
+		$this->cache->set( $cache_key . '-fresh', 1, $rotate_after );
 		$this->rate_limiter->clear( self::RATE_LIMIT_SCOPE );
 
 		return $token;

@@ -1,19 +1,8 @@
+import '@ppcp-test/helpers/silenceConsole';
+
 const mockLoadSdkV6 = jest.fn();
-const mockSetSdkBusy = jest.fn();
-let mockInstanceListeners = [];
 jest.mock( '../sdkLoader', () => ( {
 	loadSdkV6: ( ...args ) => mockLoadSdkV6( ...args ),
-} ) );
-jest.mock( '../tokenRefresh', () => ( {
-	setSdkBusy: ( ...args ) => mockSetSdkBusy( ...args ),
-	onSdkInstanceChange: ( callback ) => {
-		mockInstanceListeners.push( callback );
-		return () => {
-			mockInstanceListeners = mockInstanceListeners.filter(
-				( listener ) => listener !== callback
-			);
-		};
-	},
 } ) );
 
 const mockCreateCardOrder = jest.fn();
@@ -151,8 +140,6 @@ async function waitForCheckoutFailReady() {
 }
 
 beforeEach( () => {
-	mockInstanceListeners = [];
-	mockSetSdkBusy.mockClear();
 	paymentSetupCb = null;
 	onPaymentSetup = jest.fn( ( cb ) => {
 		paymentSetupCb = cb;
@@ -650,72 +637,119 @@ describe( 'V6CardFieldsComponent', () => {
 		} );
 	} );
 
-	test( 'submits the session with the billing address derived from the Blocks billing prop', async () => {
-		mockCreateCardOrder.mockResolvedValueOnce( { orderId: 'ORDER1' } );
-		session.submit.mockResolvedValueOnce( { state: 'succeeded' } );
+	test.each( [
+		[
+			'a country and a postcode',
+			{ billingAddress: { postcode: '90001', country: 'US' } },
+		],
+		[ 'only a country', { billingAddress: { country: 'US' } } ],
+		[ 'only a postcode', { billingAddress: { postcode: '90001' } } ],
+		[ 'an empty address', { billingAddress: {} } ],
+		[ 'no billing data', undefined ],
+	] )(
+		'submits the session with the order ID only when the Blocks billing prop has %s',
+		async ( _label, billing ) => {
+			mockCreateCardOrder.mockResolvedValueOnce( { orderId: 'ORDER1' } );
+			session.submit.mockResolvedValueOnce( { state: 'succeeded' } );
 
-		renderComponent( {
-			billing: {
-				billingAddress: { postcode: '90001', country: 'US' },
-			},
-		} );
-		await waitForSessionReady();
+			renderComponent( { billing } );
+			await waitForSessionReady();
 
-		await act( async () => {
-			await paymentSetupCb();
-		} );
+			await act( async () => {
+				await paymentSetupCb();
+			} );
 
-		expect( session.submit ).toHaveBeenCalledWith( 'ORDER1', {
-			billingAddress: { postalCode: '90001', countryCode: 'US' },
-		} );
-	} );
+			expect( session.submit ).toHaveBeenCalledTimes( 1 );
+			expect( session.submit.mock.calls[ 0 ] ).toEqual( [ 'ORDER1' ] );
+		}
+	);
 
-	test( 'submits the session with only the country when the Blocks billing prop has no postcode', async () => {
-		mockCreateCardOrder.mockResolvedValueOnce( { orderId: 'ORDER1' } );
-		session.submit.mockResolvedValueOnce( { state: 'succeeded' } );
+	describe( 'card submit failure log', () => {
+		const loggingConfig = () =>
+			cardConfig( {
+				ajax: {
+					...cardConfig().ajax,
+					frontend_log: { endpoint: '/log', nonce: 'n-log' },
+				},
+			} );
 
-		renderComponent( {
-			billing: { billingAddress: { country: 'US' } },
-		} );
-		await waitForSessionReady();
+		let originalFetch;
 
-		await act( async () => {
-			await paymentSetupCb();
-		} );
-
-		expect( session.submit ).toHaveBeenCalledWith( 'ORDER1', {
-			billingAddress: { countryCode: 'US' },
-		} );
-	} );
-
-	test( 'submits the session with no options when the Blocks billing prop has no country', async () => {
-		mockCreateCardOrder.mockResolvedValueOnce( { orderId: 'ORDER1' } );
-		session.submit.mockResolvedValueOnce( { state: 'succeeded' } );
-
-		renderComponent( { billing: { billingAddress: {} } } );
-		await waitForSessionReady();
-
-		await act( async () => {
-			await paymentSetupCb();
+		beforeEach( () => {
+			originalFetch = global.fetch;
+			global.fetch = jest.fn().mockResolvedValue( {} );
 		} );
 
-		expect( session.submit ).toHaveBeenCalledWith( 'ORDER1' );
-	} );
-
-	test( 'submits the session with no options when the Blocks billing prop has a postcode but no country', async () => {
-		mockCreateCardOrder.mockResolvedValueOnce( { orderId: 'ORDER1' } );
-		session.submit.mockResolvedValueOnce( { state: 'succeeded' } );
-
-		renderComponent( {
-			billing: { billingAddress: { postcode: '90001' } },
-		} );
-		await waitForSessionReady();
-
-		await act( async () => {
-			await paymentSetupCb();
+		afterEach( () => {
+			global.fetch = originalFetch;
 		} );
 
-		expect( session.submit ).toHaveBeenCalledWith( 'ORDER1' );
+		async function submitWithResult( result ) {
+			mockCreateCardOrder.mockResolvedValueOnce( { orderId: 'ORDER1' } );
+			session.submit.mockResolvedValueOnce( result );
+
+			renderComponent( {
+				config: loggingConfig(),
+				billing: {
+					billingAddress: { postcode: '90001', country: 'US' },
+				},
+			} );
+			await waitForSessionReady();
+
+			let response;
+			await act( async () => {
+				response = await paymentSetupCb();
+			} );
+			return response;
+		}
+
+		test.each( [ 'failed', 'declined' ] )(
+			'writes one error entry with the checkout type and order ID when the state is %s',
+			async ( state ) => {
+				await submitWithResult( { state, data: {} } );
+
+				expect( global.fetch ).toHaveBeenCalledTimes( 1 );
+				const body = JSON.parse( global.fetch.mock.calls[ 0 ][ 1 ].body );
+				expect( body.level ).toBe( 'error' );
+				expect( body.message ).toContain( 'block' );
+				expect( body.message ).toContain( 'ORDER1' );
+			}
+		);
+
+		test( 'includes the error code when the result carries one', async () => {
+			await submitWithResult( {
+				state: 'failed',
+				data: { errorCode: 'PAYER_CANNOT_PAY' },
+			} );
+
+			const body = JSON.parse( global.fetch.mock.calls[ 0 ][ 1 ].body );
+			expect( body.message ).toContain( 'PAYER_CANNOT_PAY' );
+		} );
+
+		test( 'contains no address or card data', async () => {
+			await submitWithResult( {
+				state: 'failed',
+				data: {
+					errorCode: 'X',
+					billingAddress: { postalCode: '90001', countryCode: 'US' },
+					cardNumber: '4111111111111111',
+				},
+			} );
+
+			const sent = global.fetch.mock.calls[ 0 ][ 1 ].body;
+			expect( sent ).not.toContain( '90001' );
+			expect( sent ).not.toContain( '4111' );
+			expect( sent ).not.toContain( 'US' );
+		} );
+
+		test.each( [ 'canceled', 'succeeded' ] )(
+			'writes no entry when the state is %s',
+			async ( state ) => {
+				await submitWithResult( { state, data: {} } );
+
+				expect( global.fetch ).not.toHaveBeenCalled();
+			}
+		);
 	} );
 
 	describe( 'free-trial ($0 subscription) cart', () => {
@@ -1008,169 +1042,6 @@ describe( 'V6CardFieldsComponent', () => {
 					);
 				}
 			);
-		} );
-	} );
-} );
-
-describe( 'V6CardFieldsComponent after an SDK instance change', () => {
-	let newSession;
-
-	function makeNewSession() {
-		newSession = {
-			createCardFieldsComponent: jest.fn( () =>
-				document.createElement( 'div' )
-			),
-			submit: jest.fn(),
-			on: jest.fn( sessionOn ),
-		};
-		mockLoadSdkV6.mockResolvedValue( {
-			createCardFieldsOneTimePaymentSession: () => newSession,
-			createCardFieldsSavePaymentSession: () => newSession,
-		} );
-	}
-
-	async function changeInstance() {
-		await act( async () => {
-			mockInstanceListeners.forEach( ( listener ) => listener( {} ) );
-		} );
-		await waitFor( () =>
-			expect( mockCardFieldContainer ).toHaveBeenLastCalledWith(
-				expect.objectContaining( { session: newSession } )
-			)
-		);
-	}
-
-	test( 'renders the fields from a new session of the new instance', async () => {
-		renderComponent();
-		await waitForSessionReady();
-		makeNewSession();
-
-		await changeInstance();
-
-		const sessions = mockCardFieldContainer.mock.calls
-			.slice( -3 )
-			.map( ( call ) => call[ 0 ].session );
-		expect( sessions ).toEqual( [ newSession, newSession, newSession ] );
-	} );
-
-	test( 'submits through the new session on onPaymentSetup', async () => {
-		mockCreateCardOrder.mockResolvedValueOnce( { orderId: 'ORDER1' } );
-		renderComponent();
-		await waitForSessionReady();
-		makeNewSession();
-		newSession.submit.mockResolvedValueOnce( { state: 'succeeded' } );
-		await changeInstance();
-
-		let result;
-		await act( async () => {
-			result = await paymentSetupCb();
-		} );
-
-		expect( newSession.submit ).toHaveBeenCalledWith( 'ORDER1' );
-		expect( session.submit ).not.toHaveBeenCalled();
-		expect( result ).toEqual( { type: 'success' } );
-	} );
-
-	test( 'no longer shows the floating labels as active', async () => {
-		const marker = appendFloatingLabelMarker();
-		renderComponent();
-		await waitForSessionReady();
-		await waitFor( () =>
-			expect( session.on ).toHaveBeenCalledWith(
-				'focus',
-				expect.any( Function )
-			)
-		);
-		act( () => {
-			session.on.mock.calls.find( ( call ) => call[ 0 ] === 'focus' )[ 1 ]( {
-				data: {
-					number: { ...emptyField, isFocused: true },
-					expiry: emptyField,
-					cvv: emptyField,
-				},
-			} );
-		} );
-		const lastNumberCall = () =>
-			mockCardFieldContainer.mock.calls
-				.filter( ( call ) => call[ 0 ].type === 'number' )
-				.pop()[ 0 ];
-		expect( lastNumberCall().isActive ).toBe( true );
-		makeNewSession();
-
-		await changeInstance();
-
-		await waitFor( () =>
-			expect( lastNumberCall().isActive ).toBe( false )
-		);
-		marker.remove();
-	} );
-
-	test( 'has no effect after the component unmounts', async () => {
-		const { unmount } = renderComponent();
-		await waitForSessionReady();
-		unmount();
-		makeNewSession();
-		mockLoadSdkV6.mockClear();
-
-		await act( async () => {
-			mockInstanceListeners.forEach( ( listener ) => listener( {} ) );
-		} );
-
-		expect( mockLoadSdkV6 ).not.toHaveBeenCalled();
-		expect( mockInstanceListeners ).toHaveLength( 0 );
-	} );
-
-	describe( 'SDK busy flag during a submit', () => {
-		let resolveSubmit;
-
-		async function startSubmit() {
-			mockCreateCardOrder.mockResolvedValueOnce( { orderId: 'ORDER1' } );
-			session.submit.mockReturnValueOnce(
-				new Promise( ( resolve ) => {
-					resolveSubmit = resolve;
-				} )
-			);
-			renderComponent();
-			await waitForSessionReady();
-
-			let pending;
-			await act( async () => {
-				pending = paymentSetupCb();
-				await Promise.resolve();
-			} );
-			return { pending };
-		}
-
-		test.each( [
-			[ 'succeeds', { state: 'succeeded' } ],
-			[ 'fails', { state: 'failed' } ],
-			[ 'is canceled', { state: 'canceled' } ],
-		] )( 'is held until a submit that %s ends', async ( _label, outcome ) => {
-			const { pending } = await startSubmit();
-			await waitFor( () =>
-				expect( mockSetSdkBusy ).toHaveBeenLastCalledWith( true )
-			);
-
-			await act( async () => {
-				resolveSubmit( outcome );
-				await pending;
-			} );
-
-			expect( mockSetSdkBusy ).toHaveBeenLastCalledWith( false );
-		} );
-
-		test( 'is released when the submit throws', async () => {
-			const { pending } = await startSubmit();
-			await waitFor( () =>
-				expect( mockSetSdkBusy ).toHaveBeenLastCalledWith( true )
-			);
-
-			await act( async () => {
-				resolveSubmit( Promise.reject( new Error( 'boom' ) ) );
-				await pending;
-			} );
-
-			expect( mockSetSdkBusy ).toHaveBeenLastCalledWith( false );
 		} );
 	} );
 } );

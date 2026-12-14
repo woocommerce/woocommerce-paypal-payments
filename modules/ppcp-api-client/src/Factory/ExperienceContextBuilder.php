@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace WooCommerce\PayPalCommerce\ApiClient\Factory;
 
 use WC_AJAX;
+use WP_Http;
 use WC_Order;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\CallbackConfig;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\ExperienceContext;
@@ -95,7 +96,7 @@ class ExperienceContextBuilder {
 	public function with_endpoint_return_urls(): ExperienceContextBuilder {
 		$builder = clone $this;
 
-		$return_url = home_url( WC_AJAX::get_endpoint( ReturnUrlEndpoint::ENDPOINT ) );
+		$return_url = WP_Http::make_absolute_url( WC_AJAX::get_endpoint( ReturnUrlEndpoint::ENDPOINT ), home_url() );
 
 		// The return URL is public and PayPal keeps its query string, so a single-use
 		// secret in the URL is the proof that ReturnUrlEndpoint compares. It needs no

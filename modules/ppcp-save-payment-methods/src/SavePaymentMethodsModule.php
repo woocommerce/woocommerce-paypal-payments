@@ -24,6 +24,7 @@ use WooCommerce\PayPalCommerce\SavePaymentMethods\Endpoint\CreatePaymentToken;
 use WooCommerce\PayPalCommerce\SavePaymentMethods\Endpoint\CreatePaymentTokenForGuest;
 use WooCommerce\PayPalCommerce\SavePaymentMethods\Endpoint\CreateSetupToken;
 use WooCommerce\PayPalCommerce\SavePaymentMethods\Endpoint\FreeTrialVaultReturnEndpoint;
+use WooCommerce\PayPalCommerce\WcPaymentTokens\VaultCustomerOwnership;
 use WooCommerce\PayPalCommerce\WcPaymentTokens\WooCommercePaymentTokens;
 use WooCommerce\PayPalCommerce\Vendor\Inpsyde\Modularity\Module\ExecutableModule;
 use WooCommerce\PayPalCommerce\Vendor\Inpsyde\Modularity\Module\ModuleClassNameIdTrait;
@@ -105,6 +106,17 @@ class SavePaymentMethodsModule implements ServiceModule, ExecutableModule {
 				add_filter(
 					'ppcp_create_order_request_body_data',
 					function ( array $data, string $payment_method, array $request_data ) use ( $c ): array {
+						// Only the order's customer can vault a payment method for an existing order.
+						$wc_order = $this->order_being_paid( $request_data );
+						if ( $wc_order ) {
+							$ownership = $c->get( 'wc-payment-tokens.vault-customer-ownership' );
+							assert( $ownership instanceof VaultCustomerOwnership );
+
+							if ( ! $ownership->is_paid_by_order_customer( $wc_order ) ) {
+								return $data;
+							}
+						}
+
 						$settings_provider = $c->get( 'settings.settings-provider' );
 						assert( $settings_provider instanceof SettingsProvider );
 
@@ -207,25 +219,31 @@ class SavePaymentMethodsModule implements ServiceModule, ExecutableModule {
 								return;
 							}
 
-							update_user_meta( $wc_order->get_customer_id(), '_ppcp_target_customer_id', $customer_id );
-
 							$wc_payment_tokens = $c->get( 'wc-payment-tokens.wc-payment-tokens' );
 							assert( $wc_payment_tokens instanceof WooCommercePaymentTokens );
 
-							try {
-								if ( $wc_order->get_payment_method() === CreditCardGateway::ID ) {
-									$wc_payment_tokens->create_payment_token_card(
-										$wc_order->get_customer_id(),
-										(object) array(
-											'id' => $token_id,
-											'payment_source' => (object) array(
-												'card' => $payment_source->properties(),
-											),
-										)
-									);
-								}
+							$ownership = $c->get( 'wc-payment-tokens.vault-customer-ownership' );
+							assert( $ownership instanceof VaultCustomerOwnership );
 
-								if ( $wc_order->get_payment_method() === PayPalGateway::ID ) {
+							try {
+								$ownership->assign_for_order( $wc_order, (string) $customer_id );
+							} catch ( \RuntimeException $exception ) {
+								$wc_order->add_order_note( __( 'The payment method was not saved for the customer.', 'woocommerce-paypal-payments' ) );
+								return;
+							}
+
+							try {
+								$payment_method = $wc_order->get_payment_method();
+								$is_card        = $payment_method === CreditCardGateway::ID
+									|| ( $payment_method === PayPalGateway::ID && $payment_source->name() === 'card' );
+
+								if ( $is_card ) {
+									$wc_payment_tokens->save_card_for_order(
+										$wc_order,
+										(string) $token_id,
+										$payment_source->properties()
+									);
+								} elseif ( $payment_method === PayPalGateway::ID ) {
 									switch ( $payment_source->name() ) {
 										case 'venmo':
 											$wc_payment_tokens->create_payment_token_venmo(
@@ -238,17 +256,6 @@ class SavePaymentMethodsModule implements ServiceModule, ExecutableModule {
 											$wc_payment_tokens->create_payment_token_applepay(
 												$wc_order->get_customer_id(),
 												$token_id
-											);
-											break;
-										case 'card':
-											$wc_payment_tokens->create_payment_token_card(
-												$wc_order->get_customer_id(),
-												(object) array(
-													'id' => $token_id,
-													'payment_source' => (object) array(
-														'card' => $payment_source->properties(),
-													),
-												)
 											);
 											break;
 										case 'paypal':
@@ -599,6 +606,20 @@ class SavePaymentMethodsModule implements ServiceModule, ExecutableModule {
 		assert( $settings_provider instanceof SettingsProvider );
 
 		return $settings_provider->save_paypal_and_venmo() && $c->get( 'wcgateway.helper.vaulting-scope' );
+	}
+
+	/**
+	 * @param array $request_data The create-order request data.
+	 */
+	private function order_being_paid( array $request_data ): ?WC_Order {
+		$order_id = (int) ( $request_data['order_id'] ?? 0 );
+		if ( ! $order_id ) {
+			return null;
+		}
+
+		$wc_order = wc_get_order( $order_id );
+
+		return $wc_order instanceof WC_Order ? $wc_order : null;
 	}
 
 	/**
