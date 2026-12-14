@@ -9,7 +9,6 @@ import {
 	REST_PERSIST_PATH,
 	REST_REFRESH_FEATURES_PATH,
 	REST_WEBHOOKS,
-	REST_WEBHOOKS_SIMULATE,
 } from './constants';
 
 /**
@@ -146,7 +145,7 @@ export function authenticateWithOAuth( sharedId, authCode, useSandbox ) {
 }
 
 /**
- * Side effect. Checks webhook simulation.
+ * Side effect. Disconnects the merchant.
  *
  * @param {boolean} fullReset When true, all plugin settings are reset to initial values.
  * @return {Function} The thunk function.
@@ -247,32 +246,5 @@ export function resubscribeWebhooks() {
 				error: e,
 			};
 		}
-	};
-}
-
-/**
- * Side effect. Starts webhook simulation.
- *
- * @return {Function} The thunk function.
- */
-export function startWebhookSimulation() {
-	return async () => {
-		return await apiFetch( {
-			method: 'POST',
-			path: REST_WEBHOOKS_SIMULATE,
-		} );
-	};
-}
-
-/**
- * Side effect. Checks webhook simulation.
- *
- * @return {Function} The thunk function.
- */
-export function checkWebhookSimulationState() {
-	return async () => {
-		return await apiFetch( {
-			path: REST_WEBHOOKS_SIMULATE,
-		} );
 	};
 }
