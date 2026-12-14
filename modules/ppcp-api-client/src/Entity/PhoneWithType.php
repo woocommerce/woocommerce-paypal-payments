@@ -42,7 +42,7 @@ class PhoneWithType {
 	 * @param string $type The type.
 	 * @param Phone  $phone The phone.
 	 */
-	public function __construct( string $type, Phone $phone ) {
+	public function __construct( string $type, \WooCommerce\PayPalCommerce\ApiClient\Entity\Phone $phone ) {
 		$this->type  = in_array( $type, self::VALID_TYPES, true ) ? $type : 'OTHER';
 		$this->phone = $phone;
 	}
@@ -61,7 +61,7 @@ class PhoneWithType {
 	 *
 	 * @return Phone
 	 */
-	public function phone(): Phone {
+	public function phone(): \WooCommerce\PayPalCommerce\ApiClient\Entity\Phone {
 		return $this->phone;
 	}
 

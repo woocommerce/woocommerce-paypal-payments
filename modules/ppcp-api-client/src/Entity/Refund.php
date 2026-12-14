@@ -94,14 +94,14 @@ class Refund {
 	 */
 	public function __construct(
 		string $id,
-		RefundStatus $status,
-		Amount $amount,
+		\WooCommerce\PayPalCommerce\ApiClient\Entity\RefundStatus $status,
+		\WooCommerce\PayPalCommerce\ApiClient\Entity\Amount $amount,
 		string $invoice_id,
 		string $custom_id,
-		?SellerPayableBreakdown $seller_payable_breakdown,
+		?\WooCommerce\PayPalCommerce\ApiClient\Entity\SellerPayableBreakdown $seller_payable_breakdown,
 		string $acquirer_reference_number,
 		string $note_to_payer,
-		?RefundPayer $payer
+		?\WooCommerce\PayPalCommerce\ApiClient\Entity\RefundPayer $payer
 	) {
 		$this->id                        = $id;
 		$this->status                    = $status;
@@ -128,7 +128,7 @@ class Refund {
 	 *
 	 * @return RefundStatus
 	 */
-	public function status(): RefundStatus {
+	public function status(): \WooCommerce\PayPalCommerce\ApiClient\Entity\RefundStatus {
 		return $this->status;
 	}
 
@@ -137,7 +137,7 @@ class Refund {
 	 *
 	 * @return Amount
 	 */
-	public function amount(): Amount {
+	public function amount(): \WooCommerce\PayPalCommerce\ApiClient\Entity\Amount {
 		return $this->amount;
 	}
 
@@ -164,7 +164,7 @@ class Refund {
 	 *
 	 * @return SellerPayableBreakdown|null
 	 */
-	public function seller_payable_breakdown(): ?SellerPayableBreakdown {
+	public function seller_payable_breakdown(): ?\WooCommerce\PayPalCommerce\ApiClient\Entity\SellerPayableBreakdown {
 		return $this->seller_payable_breakdown;
 	}
 
@@ -191,7 +191,7 @@ class Refund {
 	 *
 	 * @return RefundPayer|null
 	 */
-	public function payer(): ?RefundPayer {
+	public function payer(): ?\WooCommerce\PayPalCommerce\ApiClient\Entity\RefundPayer {
 		return $this->payer;
 	}
 

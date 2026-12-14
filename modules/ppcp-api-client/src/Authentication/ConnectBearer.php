@@ -14,7 +14,7 @@ use WooCommerce\PayPalCommerce\ApiClient\Entity\Token;
 /**
  * Class ConnectBearer
  */
-class ConnectBearer implements Bearer {
+class ConnectBearer implements \WooCommerce\PayPalCommerce\ApiClient\Authentication\Bearer {
 
 	/**
 	 * Returns the bearer.

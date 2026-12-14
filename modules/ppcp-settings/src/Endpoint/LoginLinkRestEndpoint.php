@@ -10,7 +10,7 @@ declare( strict_types = 1 );
 namespace WooCommerce\PayPalCommerce\Settings\Endpoint;
 
 use Exception;
-use Psr\Log\LoggerInterface;
+use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
 use WP_REST_Server;
 use WP_REST_Response;
 use WP_REST_Request;
@@ -26,7 +26,7 @@ use WooCommerce\PayPalCommerce\Settings\Service\ConnectionUrlGenerator;
  * After successful login, the authentication process is completed via the
  * AuthenticationRestEndpoint.
  */
-class LoginLinkRestEndpoint extends RestEndpoint {
+class LoginLinkRestEndpoint extends \WooCommerce\PayPalCommerce\Settings\Endpoint\RestEndpoint {
 	/**
 	 * The base path for this REST controller.
 	 */

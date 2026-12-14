@@ -31,11 +31,11 @@ return array(
 			$settings->paypal_gateway_title()
 		);
 
-		return new PPEC\MockGateway( $title );
+		return new \WooCommerce\PayPalCommerce\Compat\PPEC\MockGateway( $title );
 	},
 
 	'compat.ppec.billing-agreement-converter'              => static function ( ContainerInterface $container ) {
-		return new PPEC\BillingAgreementTokenConverter(
+		return new \WooCommerce\PayPalCommerce\Compat\PPEC\BillingAgreementTokenConverter(
 			$container->get( 'api.endpoint.payment-method-tokens' ),
 			$container->get( 'api.repository.customer' ),
 			$container->get( 'woocommerce.logger.woocommerce' )
@@ -43,7 +43,7 @@ return array(
 	},
 
 	'compat.ppec.subscriptions-handler'                    => static function ( ContainerInterface $container ) {
-		return new PPEC\SubscriptionsHandler(
+		return new \WooCommerce\PayPalCommerce\Compat\PPEC\SubscriptionsHandler(
 			$container->get( 'wc-subscriptions.renewal-handler' ),
 			$container->get( 'compat.ppec.mock-gateway' ),
 			$container->get( 'compat.ppec.billing-agreement-converter' ),
@@ -101,16 +101,16 @@ return array(
 		return class_exists( 'WC_Bookings' );
 	},
 
-	'compat.plugin-detector'                               => static function (): PluginDetector\PluginDetector {
-		return new PluginDetector\PluginDetector();
+	'compat.plugin-detector'                               => static function (): \WooCommerce\PayPalCommerce\Compat\PluginDetector\PluginDetector {
+		return new \WooCommerce\PayPalCommerce\Compat\PluginDetector\PluginDetector();
 	},
 
-	'compat.wpml'                                          => static function (): WpmlCompat {
-		return new WpmlCompat();
+	'compat.wpml'                                          => static function (): \WooCommerce\PayPalCommerce\Compat\WpmlCompat {
+		return new \WooCommerce\PayPalCommerce\Compat\WpmlCompat();
 	},
 
-	'compat.product-customization-detector'                => static function ( ContainerInterface $container ): PluginDetector\ProductCustomizationDetector {
-		return new PluginDetector\ProductCustomizationDetector(
+	'compat.product-customization-detector'                => static function ( ContainerInterface $container ): \WooCommerce\PayPalCommerce\Compat\PluginDetector\ProductCustomizationDetector {
+		return new \WooCommerce\PayPalCommerce\Compat\PluginDetector\ProductCustomizationDetector(
 			$container->get( 'compat.plugin-detector' ),
 			$container->get( 'woocommerce.logger.woocommerce' )
 		);

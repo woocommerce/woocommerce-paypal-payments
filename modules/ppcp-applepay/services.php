@@ -330,8 +330,8 @@ return array(
 			esc_html( $button_text )
 		);
 	},
-	'applepay.wc-gateway'                      => static function ( ContainerInterface $container ): ApplePayGateway {
-		return new ApplePayGateway(
+	'applepay.wc-gateway'                      => static function ( ContainerInterface $container ): \WooCommerce\PayPalCommerce\Applepay\ApplePayGateway {
+		return new \WooCommerce\PayPalCommerce\Applepay\ApplePayGateway(
 			$container->get( 'wcgateway.order-processor' ),
 			$container->get( 'api.factory.paypal-checkout-url' ),
 			$container->get( 'wcgateway.processor.refunds' ),

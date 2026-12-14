@@ -9,7 +9,7 @@ declare(strict_types=1);
 
 namespace WooCommerce\PayPalCommerce\Webhooks\Handler;
 
-use Psr\Log\LoggerInterface;
+use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
 use WC_Data_Exception;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\Money;
 use WooCommerce\PayPalCommerce\PayPalSubscriptions\RenewalHandler;
@@ -19,9 +19,9 @@ use WP_REST_Response;
 /**
  * Class PaymentSaleCompleted
  */
-class PaymentSaleCompleted implements RequestHandler {
+class PaymentSaleCompleted implements \WooCommerce\PayPalCommerce\Webhooks\Handler\RequestHandler {
 
-	use RequestHandlerTrait;
+	use \WooCommerce\PayPalCommerce\Webhooks\Handler\RequestHandlerTrait;
 
 	/**
 	 * Renewal handler.

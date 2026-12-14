@@ -171,7 +171,7 @@ class PurchaseUnitSanitizer {
 				// Do floors on item amounts so item_mismatch is a positive value.
 				foreach ( $this->purchase_unit['items'] as $index => $item ) {
 					// Get a more intelligent adjustment mechanism.
-					$increment = ( new MoneyFormatter() )->minimum_increment( $item['unit_amount']['currency_code'] );
+					$increment = ( new \WooCommerce\PayPalCommerce\ApiClient\Helper\MoneyFormatter() )->minimum_increment( $item['unit_amount']['currency_code'] );
 
 					// not floor items that will be negative then.
 					if ( (float) $item['unit_amount']['value'] < $increment ) {

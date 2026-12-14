@@ -17,7 +17,7 @@ use WP_REST_Request;
  * Handles banner interactions for the agentic beta program:
  * permanent dismissal, 7-day snooze (remind-me-later), and survey application.
  */
-class AgenticBetaBannerEndpoint extends RestEndpoint {
+class AgenticBetaBannerEndpoint extends \WooCommerce\PayPalCommerce\Settings\Endpoint\RestEndpoint {
 
 	public const OPTION_DISMISSED     = 'woocommerce-ppcp-agentic-banner-dismissed';
 	public const OPTION_STATUS        = 'woocommerce-ppcp-agentic-beta-status';

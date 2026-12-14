@@ -40,13 +40,13 @@ class MultibancoPaymentMethod extends AbstractPaymentMethodType {
 	public function __construct(
 		AssetGetter $asset_getter,
 		string $version,
-		MultibancoGateway $gateway
+		\WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\MultibancoGateway $gateway
 	) {
 		$this->asset_getter = $asset_getter;
 		$this->version      = $version;
 		$this->gateway      = $gateway;
 
-		$this->name = MultibancoGateway::ID;
+		$this->name = \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\MultibancoGateway::ID;
 	}
 
 	/**

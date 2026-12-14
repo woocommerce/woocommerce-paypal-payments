@@ -46,13 +46,13 @@ class SellerStatus {
 	 */
 	public function __construct( array $products, array $capabilities, string $country = '' ) {
 		foreach ( $products as $key => $product ) {
-			if ( $product instanceof SellerStatusProduct ) {
+			if ( $product instanceof \WooCommerce\PayPalCommerce\ApiClient\Entity\SellerStatusProduct ) {
 				continue;
 			}
 			unset( $products[ $key ] );
 		}
 		foreach ( $capabilities as $key => $capability ) {
-			if ( $capability instanceof SellerStatusCapability ) {
+			if ( $capability instanceof \WooCommerce\PayPalCommerce\ApiClient\Entity\SellerStatusCapability ) {
 				continue;
 			}
 			unset( $capabilities[ $key ] );
@@ -97,14 +97,14 @@ class SellerStatus {
 	 */
 	public function to_array(): array {
 		$products = array_map(
-			function ( SellerStatusProduct $product ): array {
+			function ( \WooCommerce\PayPalCommerce\ApiClient\Entity\SellerStatusProduct $product ): array {
 				return $product->to_array();
 			},
 			$this->products()
 		);
 
 		$capabilities = array_map(
-			function ( SellerStatusCapability $capability ): array {
+			function ( \WooCommerce\PayPalCommerce\ApiClient\Entity\SellerStatusCapability $capability ): array {
 				return $capability->to_array();
 			},
 			$this->capabilities()

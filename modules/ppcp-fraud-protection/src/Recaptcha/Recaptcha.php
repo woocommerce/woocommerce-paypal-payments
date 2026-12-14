@@ -6,7 +6,7 @@ namespace WooCommerce\PayPalCommerce\FraudProtection\Recaptcha;
 
 use Automattic\WooCommerce\StoreApi\Exceptions\RouteException;
 use Automattic\WooCommerce\Utilities\OrderUtil;
-use Psr\Log\LoggerInterface;
+use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
 use WC_Order;
 use WC_Product;
 use WooCommerce\PayPalCommerce\Assets\AssetGetter;
@@ -36,7 +36,7 @@ class Recaptcha {
 		'shipping_postcode',
 	);
 
-	private RecaptchaIntegration $integration;
+	private \WooCommerce\PayPalCommerce\FraudProtection\Recaptcha\RecaptchaIntegration $integration;
 
 	/**
 	 * The methods that require captcha.
@@ -67,7 +67,7 @@ class Recaptcha {
 	private bool $checkout_block_rendered = false;
 
 	public function __construct(
-		RecaptchaIntegration $integration,
+		\WooCommerce\PayPalCommerce\FraudProtection\Recaptcha\RecaptchaIntegration $integration,
 		array $payment_methods,
 		AssetGetter $asset_getter,
 		string $asset_version,

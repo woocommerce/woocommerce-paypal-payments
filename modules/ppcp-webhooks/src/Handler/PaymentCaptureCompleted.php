@@ -12,7 +12,7 @@ namespace WooCommerce\PayPalCommerce\Webhooks\Handler;
 use Exception;
 use WC_Order;
 use WooCommerce\PayPalCommerce\ApiClient\Endpoint\OrderEndpoint;
-use Psr\Log\LoggerInterface;
+use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
 use WooCommerce\PayPalCommerce\WcGateway\Processor\AuthorizedPaymentsProcessor;
 use WooCommerce\PayPalCommerce\WcGateway\Processor\OrderProcessingLock;
 use WooCommerce\PayPalCommerce\WcGateway\Processor\TransactionIdHandlingTrait;
@@ -21,10 +21,10 @@ use WP_REST_Response;
 /**
  * Class PaymentCaptureCompleted
  */
-class PaymentCaptureCompleted implements RequestHandler {
+class PaymentCaptureCompleted implements \WooCommerce\PayPalCommerce\Webhooks\Handler\RequestHandler {
 
 	use TransactionIdHandlingTrait;
-	use RequestHandlerTrait;
+	use \WooCommerce\PayPalCommerce\Webhooks\Handler\RequestHandlerTrait;
 
 	private LoggerInterface $logger;
 
