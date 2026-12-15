@@ -9,6 +9,7 @@ use WooCommerce\PayPalCommerce\ApiClient\Helper\Cache;
 use WooCommerce\PayPalCommerce\ApiClient\Helper\ReferenceTransactionStatus;
 use WooCommerce\PayPalCommerce\VaultComponent\Authentication\VaultClientToken;
 use WooCommerce\PayPalCommerce\VaultComponent\Endpoint\CreateVaultOrderEndpoint;
+use WooCommerce\PayPalCommerce\VaultComponent\Endpoint\VaultClientTokenEndpoint;
 use WooCommerce\PayPalCommerce\VaultComponent\Helper\VaultComponentApplies;
 use WooCommerce\PayPalCommerce\Settings\Data\SettingsProvider;
 use WooCommerce\PayPalCommerce\Vendor\Psr\Container\ContainerInterface;
@@ -81,6 +82,14 @@ return array(
 			$container->get( 'api.factory.purchase-unit' ),
 			$container->get( 'api.factory.shipping-preference' ),
 			$container->get( 'session.handler' ),
+			$container->get( 'woocommerce.logger.woocommerce' )
+		);
+	},
+	'vault-component.endpoint.client-token'           => static function ( ContainerInterface $container ): VaultClientTokenEndpoint {
+		return new VaultClientTokenEndpoint(
+			$container->get( 'button.request-data' ),
+			$container->get( 'vault-component.data' ),
+			$container->get( 'vault-component.auth.client-token' ),
 			$container->get( 'woocommerce.logger.woocommerce' )
 		);
 	},

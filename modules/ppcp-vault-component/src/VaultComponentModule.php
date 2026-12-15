@@ -10,6 +10,7 @@ use WooCommerce\PayPalCommerce\Assets\AssetGetterFactory;
 use WooCommerce\PayPalCommerce\Button\Assets\SmartButtonInterface;
 use WooCommerce\PayPalCommerce\WcPaymentTokens\PaymentTokenPayPal;
 use WooCommerce\PayPalCommerce\VaultComponent\Endpoint\CreateVaultOrderEndpoint;
+use WooCommerce\PayPalCommerce\VaultComponent\Endpoint\VaultClientTokenEndpoint;
 use WooCommerce\PayPalCommerce\Vendor\Inpsyde\Modularity\Module\ExecutableModule;
 use WooCommerce\PayPalCommerce\Vendor\Inpsyde\Modularity\Module\ModuleClassNameIdTrait;
 use WooCommerce\PayPalCommerce\Vendor\Inpsyde\Modularity\Module\ServiceModule;
@@ -48,6 +49,19 @@ class VaultComponentModule implements ServiceModule, ExecutableModule {
 				}
 				$endpoint = $c->get( 'vault-component.endpoint.create-order' );
 				assert( $endpoint instanceof CreateVaultOrderEndpoint );
+
+				$endpoint->handle_request();
+			}
+		);
+
+		add_action(
+			'wc_ajax_' . VaultClientTokenEndpoint::ENDPOINT,
+			static function () use ( $c, $eligibility_check ) {
+				if ( ! $eligibility_check() ) {
+					return;
+				}
+				$endpoint = $c->get( 'vault-component.endpoint.client-token' );
+				assert( $endpoint instanceof VaultClientTokenEndpoint );
 
 				$endpoint->handle_request();
 			}
