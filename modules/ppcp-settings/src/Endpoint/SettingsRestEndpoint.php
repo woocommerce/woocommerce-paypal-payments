@@ -23,7 +23,7 @@ use WooCommerce\PayPalCommerce\Settings\Data\SettingsModel;
  *
  * Handles REST API endpoints for managing PayPal settings (Settings Tab).
  */
-class SettingsRestEndpoint extends RestEndpoint {
+class SettingsRestEndpoint extends \WooCommerce\PayPalCommerce\Settings\Endpoint\RestEndpoint {
 
 	/**
 	 * The base path for this REST controller.

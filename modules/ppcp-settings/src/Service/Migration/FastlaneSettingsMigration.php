@@ -5,7 +5,7 @@ namespace WooCommerce\PayPalCommerce\Settings\Service\Migration;
 
 use WooCommerce\PayPalCommerce\Settings\Data\FastlaneSettings;
 
-class FastlaneSettingsMigration implements SettingsMigrationInterface {
+class FastlaneSettingsMigration implements \WooCommerce\PayPalCommerce\Settings\Service\Migration\SettingsMigrationInterface {
 
 	/**
 	 * Legacy settings array.

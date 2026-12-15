@@ -9,7 +9,7 @@ declare( strict_types = 1 );
 
 namespace WooCommerce\PayPalCommerce\Abilities\Handler;
 
-use Psr\Log\LoggerInterface;
+use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
 use Throwable;
 use WooCommerce\PayPalCommerce\Abilities\Helper\EnvelopeParser;
 use WooCommerce\PayPalCommerce\Settings\Endpoint\PaymentRestEndpoint;

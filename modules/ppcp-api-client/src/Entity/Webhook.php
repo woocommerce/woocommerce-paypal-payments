@@ -87,7 +87,7 @@ class Webhook {
 
 		return array_map(
 			function ( $event ): string {
-				return Webhook::get_humanfriendly_event_name( $event->name );
+				return \WooCommerce\PayPalCommerce\ApiClient\Entity\Webhook::get_humanfriendly_event_name( $event->name );
 			},
 			$this->event_types
 		);

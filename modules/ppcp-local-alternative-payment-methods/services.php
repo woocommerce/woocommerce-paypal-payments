@@ -29,52 +29,52 @@ return array(
 	'ppcp-local-apms.payment-methods'            => static function ( ContainerInterface $container ): array {
 		return array(
 			'pwc'        => array(
-				'id'         => PWCGateway::ID,
+				'id'         => \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\PWCGateway::ID,
 				'countries'  => array(),
 				'currencies' => array( 'USD' ),
 			),
 			'bancontact' => array(
-				'id'         => BancontactGateway::ID,
+				'id'         => \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\BancontactGateway::ID,
 				'countries'  => array( 'BE' ),
 				'currencies' => array( 'EUR' ),
 			),
 			'blik'       => array(
-				'id'         => BlikGateway::ID,
+				'id'         => \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\BlikGateway::ID,
 				'countries'  => array( 'PL' ),
 				'currencies' => array( 'PLN' ),
 			),
 			'eps'        => array(
-				'id'         => EPSGateway::ID,
+				'id'         => \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\EPSGateway::ID,
 				'countries'  => array( 'AT' ),
 				'currencies' => array( 'EUR' ),
 			),
 			'ideal'      => array(
-				'id'         => IDealGateway::ID,
+				'id'         => \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\IDealGateway::ID,
 				'countries'  => array( 'NL' ),
 				'currencies' => array( 'EUR' ),
 			),
 			'mybank'     => array(
-				'id'         => MyBankGateway::ID,
+				'id'         => \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\MyBankGateway::ID,
 				'countries'  => array( 'IT' ),
 				'currencies' => array( 'EUR' ),
 			),
 			'p24'        => array(
-				'id'         => P24Gateway::ID,
+				'id'         => \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\P24Gateway::ID,
 				'countries'  => array( 'PL' ),
 				'currencies' => array( 'EUR', 'PLN' ),
 			),
 			'trustly'    => array(
-				'id'         => TrustlyGateway::ID,
+				'id'         => \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\TrustlyGateway::ID,
 				'countries'  => array( 'AT', 'DE', 'DK', 'EE', 'ES', 'FI', 'GB', 'LT', 'LV', 'NL', 'NO', 'SE' ),
 				'currencies' => array( 'EUR', 'DKK', 'SEK', 'GBP', 'NOK' ),
 			),
 			'multibanco' => array(
-				'id'         => MultibancoGateway::ID,
+				'id'         => \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\MultibancoGateway::ID,
 				'countries'  => array( 'PT' ),
 				'currencies' => array( 'EUR' ),
 			),
 			'oxxo'       => array(
-				'id'         => OXXOGateway::ID,
+				'id'         => \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\OXXOGateway::ID,
 				'countries'  => array( 'MX' ),
 				'currencies' => array( 'MXN' ),
 			),
@@ -86,16 +86,16 @@ return array(
 			),
 		);
 	},
-	'ppcp-local-apms.product-status'             => static function ( ContainerInterface $container ): LocalApmProductStatus {
-		return new LocalApmProductStatus(
+	'ppcp-local-apms.product-status'             => static function ( ContainerInterface $container ): \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\LocalApmProductStatus {
+		return new \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\LocalApmProductStatus(
 			$container->get( 'settings.flag.is-connected' ),
 			$container->get( 'api.endpoint.partners' ),
 			$container->get( 'api.helper.failure-registry' ),
 			$container->get( 'api.helper.product-status-result-cache' )
 		);
 	},
-	'ppcp-local-apms.pwc.wc-gateway'             => static function ( ContainerInterface $container ): PWCGateway {
-		return new PWCGateway(
+	'ppcp-local-apms.pwc.wc-gateway'             => static function ( ContainerInterface $container ): \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\PWCGateway {
+		return new \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\PWCGateway(
 			$container->get( 'wcgateway.asset_getter' ),
 			$container->get( 'api.endpoint.orders' ),
 			$container->get( 'api.factory.purchase-unit' ),
@@ -104,8 +104,8 @@ return array(
 			$container->get( 'wcgateway.builder.experience-context' )
 		);
 	},
-	'ppcp-local-apms.bancontact.wc-gateway'      => static function ( ContainerInterface $container ): BancontactGateway {
-		return new BancontactGateway(
+	'ppcp-local-apms.bancontact.wc-gateway'      => static function ( ContainerInterface $container ): \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\BancontactGateway {
+		return new \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\BancontactGateway(
 			$container->get( 'api.endpoint.orders' ),
 			$container->get( 'api.factory.purchase-unit' ),
 			$container->get( 'wcgateway.processor.refunds' ),
@@ -113,8 +113,8 @@ return array(
 			$container->get( 'wcgateway.builder.experience-context' )
 		);
 	},
-	'ppcp-local-apms.blik.wc-gateway'            => static function ( ContainerInterface $container ): BlikGateway {
-		return new BlikGateway(
+	'ppcp-local-apms.blik.wc-gateway'            => static function ( ContainerInterface $container ): \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\BlikGateway {
+		return new \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\BlikGateway(
 			$container->get( 'api.endpoint.orders' ),
 			$container->get( 'api.factory.purchase-unit' ),
 			$container->get( 'wcgateway.processor.refunds' ),
@@ -122,8 +122,8 @@ return array(
 			$container->get( 'wcgateway.builder.experience-context' )
 		);
 	},
-	'ppcp-local-apms.eps.wc-gateway'             => static function ( ContainerInterface $container ): EPSGateway {
-		return new EPSGateway(
+	'ppcp-local-apms.eps.wc-gateway'             => static function ( ContainerInterface $container ): \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\EPSGateway {
+		return new \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\EPSGateway(
 			$container->get( 'api.endpoint.orders' ),
 			$container->get( 'api.factory.purchase-unit' ),
 			$container->get( 'wcgateway.processor.refunds' ),
@@ -131,8 +131,8 @@ return array(
 			$container->get( 'wcgateway.builder.experience-context' )
 		);
 	},
-	'ppcp-local-apms.ideal.wc-gateway'           => static function ( ContainerInterface $container ): IDealGateway {
-		return new IDealGateway(
+	'ppcp-local-apms.ideal.wc-gateway'           => static function ( ContainerInterface $container ): \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\IDealGateway {
+		return new \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\IDealGateway(
 			$container->get( 'api.endpoint.orders' ),
 			$container->get( 'api.factory.purchase-unit' ),
 			$container->get( 'wcgateway.processor.refunds' ),
@@ -140,8 +140,8 @@ return array(
 			$container->get( 'wcgateway.builder.experience-context' )
 		);
 	},
-	'ppcp-local-apms.mybank.wc-gateway'          => static function ( ContainerInterface $container ): MyBankGateway {
-		return new MyBankGateway(
+	'ppcp-local-apms.mybank.wc-gateway'          => static function ( ContainerInterface $container ): \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\MyBankGateway {
+		return new \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\MyBankGateway(
 			$container->get( 'api.endpoint.orders' ),
 			$container->get( 'api.factory.purchase-unit' ),
 			$container->get( 'wcgateway.processor.refunds' ),
@@ -149,8 +149,8 @@ return array(
 			$container->get( 'wcgateway.builder.experience-context' )
 		);
 	},
-	'ppcp-local-apms.p24.wc-gateway'             => static function ( ContainerInterface $container ): P24Gateway {
-		return new P24Gateway(
+	'ppcp-local-apms.p24.wc-gateway'             => static function ( ContainerInterface $container ): \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\P24Gateway {
+		return new \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\P24Gateway(
 			$container->get( 'api.endpoint.orders' ),
 			$container->get( 'api.factory.purchase-unit' ),
 			$container->get( 'wcgateway.processor.refunds' ),
@@ -158,8 +158,8 @@ return array(
 			$container->get( 'wcgateway.builder.experience-context' )
 		);
 	},
-	'ppcp-local-apms.trustly.wc-gateway'         => static function ( ContainerInterface $container ): TrustlyGateway {
-		return new TrustlyGateway(
+	'ppcp-local-apms.trustly.wc-gateway'         => static function ( ContainerInterface $container ): \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\TrustlyGateway {
+		return new \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\TrustlyGateway(
 			$container->get( 'api.endpoint.orders' ),
 			$container->get( 'api.factory.purchase-unit' ),
 			$container->get( 'wcgateway.processor.refunds' ),
@@ -167,8 +167,8 @@ return array(
 			$container->get( 'wcgateway.builder.experience-context' )
 		);
 	},
-	'ppcp-local-apms.multibanco.wc-gateway'      => static function ( ContainerInterface $container ): MultibancoGateway {
-		return new MultibancoGateway(
+	'ppcp-local-apms.multibanco.wc-gateway'      => static function ( ContainerInterface $container ): \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\MultibancoGateway {
+		return new \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\MultibancoGateway(
 			$container->get( 'api.endpoint.orders' ),
 			$container->get( 'api.factory.purchase-unit' ),
 			$container->get( 'wcgateway.processor.refunds' ),
@@ -176,71 +176,71 @@ return array(
 			$container->get( 'wcgateway.builder.experience-context' )
 		);
 	},
-	'ppcp-local-apms.pwc.payment-method'         => static function ( ContainerInterface $container ): PWCPaymentMethod {
-		return new PWCPaymentMethod(
+	'ppcp-local-apms.pwc.payment-method'         => static function ( ContainerInterface $container ): \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\PWCPaymentMethod {
+		return new \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\PWCPaymentMethod(
 			$container->get( 'ppcp-local-apms.asset_getter' ),
 			$container->get( 'ppcp.asset-version' ),
 			$container->get( 'ppcp-local-apms.pwc.wc-gateway' )
 		);
 	},
-	'ppcp-local-apms.bancontact.payment-method'  => static function ( ContainerInterface $container ): BancontactPaymentMethod {
-		return new BancontactPaymentMethod(
+	'ppcp-local-apms.bancontact.payment-method'  => static function ( ContainerInterface $container ): \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\BancontactPaymentMethod {
+		return new \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\BancontactPaymentMethod(
 			$container->get( 'ppcp-local-apms.asset_getter' ),
 			$container->get( 'ppcp.asset-version' ),
 			$container->get( 'ppcp-local-apms.bancontact.wc-gateway' )
 		);
 	},
-	'ppcp-local-apms.blik.payment-method'        => static function ( ContainerInterface $container ): BlikPaymentMethod {
-		return new BlikPaymentMethod(
+	'ppcp-local-apms.blik.payment-method'        => static function ( ContainerInterface $container ): \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\BlikPaymentMethod {
+		return new \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\BlikPaymentMethod(
 			$container->get( 'ppcp-local-apms.asset_getter' ),
 			$container->get( 'ppcp.asset-version' ),
 			$container->get( 'ppcp-local-apms.blik.wc-gateway' )
 		);
 	},
-	'ppcp-local-apms.eps.payment-method'         => static function ( ContainerInterface $container ): EPSPaymentMethod {
-		return new EPSPaymentMethod(
+	'ppcp-local-apms.eps.payment-method'         => static function ( ContainerInterface $container ): \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\EPSPaymentMethod {
+		return new \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\EPSPaymentMethod(
 			$container->get( 'ppcp-local-apms.asset_getter' ),
 			$container->get( 'ppcp.asset-version' ),
 			$container->get( 'ppcp-local-apms.eps.wc-gateway' )
 		);
 	},
-	'ppcp-local-apms.ideal.payment-method'       => static function ( ContainerInterface $container ): IDealPaymentMethod {
-		return new IDealPaymentMethod(
+	'ppcp-local-apms.ideal.payment-method'       => static function ( ContainerInterface $container ): \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\IDealPaymentMethod {
+		return new \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\IDealPaymentMethod(
 			$container->get( 'ppcp-local-apms.asset_getter' ),
 			$container->get( 'ppcp.asset-version' ),
 			$container->get( 'ppcp-local-apms.ideal.wc-gateway' )
 		);
 	},
-	'ppcp-local-apms.mybank.payment-method'      => static function ( ContainerInterface $container ): MyBankPaymentMethod {
-		return new MyBankPaymentMethod(
+	'ppcp-local-apms.mybank.payment-method'      => static function ( ContainerInterface $container ): \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\MyBankPaymentMethod {
+		return new \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\MyBankPaymentMethod(
 			$container->get( 'ppcp-local-apms.asset_getter' ),
 			$container->get( 'ppcp.asset-version' ),
 			$container->get( 'ppcp-local-apms.mybank.wc-gateway' )
 		);
 	},
-	'ppcp-local-apms.p24.payment-method'         => static function ( ContainerInterface $container ): P24PaymentMethod {
-		return new P24PaymentMethod(
+	'ppcp-local-apms.p24.payment-method'         => static function ( ContainerInterface $container ): \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\P24PaymentMethod {
+		return new \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\P24PaymentMethod(
 			$container->get( 'ppcp-local-apms.asset_getter' ),
 			$container->get( 'ppcp.asset-version' ),
 			$container->get( 'ppcp-local-apms.p24.wc-gateway' )
 		);
 	},
-	'ppcp-local-apms.trustly.payment-method'     => static function ( ContainerInterface $container ): TrustlyPaymentMethod {
-		return new TrustlyPaymentMethod(
+	'ppcp-local-apms.trustly.payment-method'     => static function ( ContainerInterface $container ): \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\TrustlyPaymentMethod {
+		return new \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\TrustlyPaymentMethod(
 			$container->get( 'ppcp-local-apms.asset_getter' ),
 			$container->get( 'ppcp.asset-version' ),
 			$container->get( 'ppcp-local-apms.trustly.wc-gateway' )
 		);
 	},
-	'ppcp-local-apms.multibanco.payment-method'  => static function ( ContainerInterface $container ): MultibancoPaymentMethod {
-		return new MultibancoPaymentMethod(
+	'ppcp-local-apms.multibanco.payment-method'  => static function ( ContainerInterface $container ): \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\MultibancoPaymentMethod {
+		return new \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\MultibancoPaymentMethod(
 			$container->get( 'ppcp-local-apms.asset_getter' ),
 			$container->get( 'ppcp.asset-version' ),
 			$container->get( 'ppcp-local-apms.multibanco.wc-gateway' )
 		);
 	},
-	'ppcp-local-apms.oxxo.wc-gateway'            => static function ( ContainerInterface $container ): OXXOGateway {
-		return new OXXOGateway(
+	'ppcp-local-apms.oxxo.wc-gateway'            => static function ( ContainerInterface $container ): \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\OXXOGateway {
+		return new \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\OXXOGateway(
 			$container->get( 'api.endpoint.orders' ),
 			$container->get( 'api.factory.purchase-unit' ),
 			$container->get( 'wcgateway.processor.refunds' ),
@@ -249,15 +249,15 @@ return array(
 			$container->get( 'ppcp-local-apms.asset_getter' )
 		);
 	},
-	'ppcp-local-apms.oxxo.payment-method'        => static function ( ContainerInterface $container ): OXXOPaymentMethod {
-		return new OXXOPaymentMethod(
+	'ppcp-local-apms.oxxo.payment-method'        => static function ( ContainerInterface $container ): \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\OXXOPaymentMethod {
+		return new \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\OXXOPaymentMethod(
 			$container->get( 'ppcp-local-apms.asset_getter' ),
 			$container->get( 'ppcp.asset-version' ),
 			$container->get( 'ppcp-local-apms.oxxo.wc-gateway' )
 		);
 	},
-	'ppcp-local-apms.oxxo.integration'           => static function ( ContainerInterface $container ): OXXOIntegration {
-		return new OXXOIntegration(
+	'ppcp-local-apms.oxxo.integration'           => static function ( ContainerInterface $container ): \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\OXXOIntegration {
+		return new \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\OXXOIntegration(
 			$container->get( 'wcgateway.checkout-helper' )
 		);
 	},

@@ -59,7 +59,7 @@ class ProductsPayload {
 			}
 
 			// For all other product types (simple, grouped, etc.).
-			$api_products[] = new ProductDTO(
+			$api_products[] = new \WooCommerce\PayPalCommerce\StoreSync\Ingestion\ProductDTO(
 				$this->merchant_store_url,
 				(string) $product->get_id(),
 				(string) $product->get_id(),
@@ -95,7 +95,7 @@ class ProductsPayload {
 
 			$attributes = $this->extract_variant_attributes( $variation );
 
-			$variants[] = new ProductDTO(
+			$variants[] = new \WooCommerce\PayPalCommerce\StoreSync\Ingestion\ProductDTO(
 				$this->merchant_store_url,
 				(string) $variation->get_id(),
 				(string) $variable_product->get_id(),

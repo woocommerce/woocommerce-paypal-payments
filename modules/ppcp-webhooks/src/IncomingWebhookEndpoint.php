@@ -16,7 +16,7 @@ use WooCommerce\PayPalCommerce\ApiClient\Entity\WebhookEvent;
 use WooCommerce\PayPalCommerce\ApiClient\Exception\RuntimeException;
 use WooCommerce\PayPalCommerce\ApiClient\Factory\WebhookEventFactory;
 use WooCommerce\PayPalCommerce\Webhooks\Handler\RequestHandler;
-use Psr\Log\LoggerInterface;
+use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
 use WooCommerce\PayPalCommerce\Webhooks\Handler\RequestHandlerTrait;
 
 /**
@@ -102,7 +102,7 @@ class IncomingWebhookEndpoint {
 		LoggerInterface $logger,
 		bool $verify_request,
 		WebhookEventFactory $webhook_event_factory,
-		WebhookEventStorage $last_webhook_event_storage,
+		\WooCommerce\PayPalCommerce\Webhooks\WebhookEventStorage $last_webhook_event_storage,
 		RequestHandler ...$handlers
 	) {
 

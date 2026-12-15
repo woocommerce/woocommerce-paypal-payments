@@ -14,7 +14,7 @@ use WooCommerce\PayPalCommerce\StoreSync\Validation\StoreValidation;
 /**
  * @see AddressTest - Unit tests for this class.
  */
-class Address extends AgenticSchema {
+class Address extends \WooCommerce\PayPalCommerce\StoreSync\Schema\AgenticSchema {
 	private ?string $country_code = null;
 
 	private ?string $address_line_1 = null;

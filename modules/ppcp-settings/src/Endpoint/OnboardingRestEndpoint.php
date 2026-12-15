@@ -20,7 +20,7 @@ use WooCommerce\PayPalCommerce\Settings\Data\OnboardingProfile;
  * This API acts as the intermediary between the "external world" and our
  * internal data model.
  */
-class OnboardingRestEndpoint extends RestEndpoint {
+class OnboardingRestEndpoint extends \WooCommerce\PayPalCommerce\Settings\Endpoint\RestEndpoint {
 	/**
 	 * The base path for this REST controller.
 	 *

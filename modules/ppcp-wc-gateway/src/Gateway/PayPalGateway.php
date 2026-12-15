@@ -10,7 +10,7 @@ declare(strict_types=1);
 namespace WooCommerce\PayPalCommerce\WcGateway\Gateway;
 
 use Exception;
-use Psr\Log\LoggerInterface;
+use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
 use WC_Order;
 use WooCommerce\PayPalCommerce\ApiClient\Endpoint\OrderEndpoint;
 use WooCommerce\PayPalCommerce\ApiClient\Endpoint\PaymentTokensEndpoint;
@@ -45,8 +45,8 @@ use WooCommerce\PayPalCommerce\Settings\Data\SettingsProvider;
  */
 class PayPalGateway extends \WC_Payment_Gateway {
 
-	use ProcessPaymentTrait;
-	use CaptureRetryTrait;
+	use \WooCommerce\PayPalCommerce\WcGateway\Gateway\ProcessPaymentTrait;
+	use \WooCommerce\PayPalCommerce\WcGateway\Gateway\CaptureRetryTrait;
 	use FreeTrialHandlerTrait;
 	use OrderMetaTrait;
 	use TransactionIdHandlingTrait;
@@ -93,7 +93,7 @@ class PayPalGateway extends \WC_Payment_Gateway {
 
 	private RefundProcessor $refund_processor;
 
-	protected TransactionUrlProvider $transaction_url_provider;
+	protected \WooCommerce\PayPalCommerce\WcGateway\Gateway\TransactionUrlProvider $transaction_url_provider;
 
 	protected SubscriptionHelper $subscription_helper;
 
@@ -219,7 +219,7 @@ class PayPalGateway extends \WC_Payment_Gateway {
 		SessionHandler $session_handler,
 		RefundProcessor $refund_processor,
 		bool $is_connected,
-		TransactionUrlProvider $transaction_url_provider,
+		\WooCommerce\PayPalCommerce\WcGateway\Gateway\TransactionUrlProvider $transaction_url_provider,
 		SubscriptionHelper $subscription_helper,
 		Environment $environment,
 		LoggerInterface $logger,
@@ -675,7 +675,7 @@ class PayPalGateway extends \WC_Payment_Gateway {
 			return $this->handle_payment_failure(
 				$wc_order,
 				new Exception(
-					Messages::generic_payment_error_message() . ' ' . $error->getMessage(),
+					\WooCommerce\PayPalCommerce\WcGateway\Gateway\Messages::generic_payment_error_message() . ' ' . $error->getMessage(),
 					$error->getCode(),
 					$error
 				)

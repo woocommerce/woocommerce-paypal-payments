@@ -12,7 +12,7 @@ declare( strict_types = 1 );
 namespace WooCommerce\PayPalCommerce\StoreSync\Helper;
 
 use RuntimeException;
-use Psr\Log\LoggerInterface;
+use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
 use WooCommerce\PayPalCommerce\ApiClient\Endpoint\OrderEndpoint;
 use WooCommerce\PayPalCommerce\ApiClient\Endpoint\Orders;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\Order as WooOrder;
@@ -31,7 +31,7 @@ class PayPalOrderManager {
 
 	private Orders $orders_api;
 
-	private AgenticCartBuilder $cart_builder;
+	private \WooCommerce\PayPalCommerce\StoreSync\Helper\AgenticCartBuilder $cart_builder;
 
 	private LoggerInterface $logger;
 
@@ -42,7 +42,7 @@ class PayPalOrderManager {
 	public function __construct(
 		OrderEndpoint $order_endpoint,
 		Orders $orders_api,
-		AgenticCartBuilder $cart_builder,
+		\WooCommerce\PayPalCommerce\StoreSync\Helper\AgenticCartBuilder $cart_builder,
 		LoggerInterface $logger,
 		StoreCurrencyValue $store_currency,
 		AmountFactory $amount_factory

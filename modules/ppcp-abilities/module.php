@@ -9,6 +9,6 @@ declare( strict_types = 1 );
 
 namespace WooCommerce\PayPalCommerce\Abilities;
 
-return static function (): AbilitiesModule {
-	return new AbilitiesModule();
+return static function (): \WooCommerce\PayPalCommerce\Abilities\AbilitiesModule {
+	return new \WooCommerce\PayPalCommerce\Abilities\AbilitiesModule();
 };

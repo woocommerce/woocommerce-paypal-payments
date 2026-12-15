@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace WooCommerce\PayPalCommerce\VaultComponent;
 
-use Psr\Log\LoggerInterface;
+use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
 use WooCommerce\PayPalCommerce\ApiClient\Authentication\ClientCredentials;
 use WooCommerce\PayPalCommerce\ApiClient\Helper\Cache;
 use WooCommerce\PayPalCommerce\ApiClient\Helper\ReferenceTransactionStatus;
@@ -66,14 +66,14 @@ return array(
 			$cache
 		);
 	},
-	'vault-component.data'                            => static function ( ContainerInterface $container ): VaultComponentData {
+	'vault-component.data'                            => static function ( ContainerInterface $container ): \WooCommerce\PayPalCommerce\VaultComponent\VaultComponentData {
 		$client_token = $container->get( 'vault-component.auth.client-token' );
 		assert( $client_token instanceof VaultClientToken );
 
 		$logger = $container->get( 'woocommerce.logger.woocommerce' );
 		assert( $logger instanceof LoggerInterface );
 
-		return new VaultComponentData( $client_token, $logger );
+		return new \WooCommerce\PayPalCommerce\VaultComponent\VaultComponentData( $client_token, $logger );
 	},
 	'vault-component.endpoint.create-order'           => static function ( ContainerInterface $container ): CreateVaultOrderEndpoint {
 		return new CreateVaultOrderEndpoint(

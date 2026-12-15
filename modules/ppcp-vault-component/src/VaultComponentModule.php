@@ -100,7 +100,7 @@ class VaultComponentModule implements ServiceModule, ExecutableModule {
 					return;
 				}
 				$data = $c->get( 'vault-component.data' );
-				assert( $data instanceof VaultComponentData );
+				assert( $data instanceof \WooCommerce\PayPalCommerce\VaultComponent\VaultComponentData );
 
 				$data->update_token_fi_details( $order );
 			},
@@ -118,7 +118,7 @@ class VaultComponentModule implements ServiceModule, ExecutableModule {
 							return $localized_script_data;
 						}
 						$data = $c->get( 'vault-component.data' );
-						assert( $data instanceof VaultComponentData );
+						assert( $data instanceof \WooCommerce\PayPalCommerce\VaultComponent\VaultComponentData );
 
 						return $data->add_localized_data( $localized_script_data );
 					}

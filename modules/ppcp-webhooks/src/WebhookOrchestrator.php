@@ -3,7 +3,7 @@ declare( strict_types = 1 );
 
 namespace WooCommerce\PayPalCommerce\Webhooks;
 
-use Psr\Log\LoggerInterface;
+use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
 
 /**
  * Orchestrates webhook operations with lock protection to prevent race conditions.

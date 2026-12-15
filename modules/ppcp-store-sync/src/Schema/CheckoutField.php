@@ -14,7 +14,7 @@ use WooCommerce\PayPalCommerce\StoreSync\Validation\StoreValidation;
 /**
  * @see CheckoutFieldTest - Unit tests for this class.
  */
-class CheckoutField extends AgenticSchema {
+class CheckoutField extends \WooCommerce\PayPalCommerce\StoreSync\Schema\AgenticSchema {
 	private const VALID_STATUS = array(
 		'PENDING',
 		'COMPLETED',

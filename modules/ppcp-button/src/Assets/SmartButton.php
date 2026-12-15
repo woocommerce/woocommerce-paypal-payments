@@ -59,7 +59,7 @@ use WooCommerce\PayPalCommerce\Webhooks\CustomIds;
 /**
  * Class SmartButton
  */
-class SmartButton implements SmartButtonInterface {
+class SmartButton implements \WooCommerce\PayPalCommerce\Button\Assets\SmartButtonInterface {
 
 	use FreeTrialHandlerTrait;
 	use ProductPaymentSupportTrait;

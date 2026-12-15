@@ -18,7 +18,7 @@ use WooCommerce\PayPalCommerce\Settings\Service\DataSanitizer;
  *
  * Stores and manages the styling details.
  */
-class StylingSettings extends AbstractDataModel {
+class StylingSettings extends \WooCommerce\PayPalCommerce\Settings\Data\AbstractDataModel {
 
 	/**
 	 * Option key where profile details are stored.

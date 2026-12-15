@@ -10,7 +10,7 @@ declare(strict_types=1);
 namespace WooCommerce\PayPalCommerce\WcGateway\Processor;
 
 use Exception;
-use Psr\Log\LoggerInterface;
+use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
 use WC_Order;
 use WooCommerce\PayPalCommerce\ApiClient\Endpoint\OrderEndpoint;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\ExperienceContext;
@@ -38,16 +38,16 @@ use WooCommerce\PayPalCommerce\WcGateway\Gateway\PayPalGateway;
 
 class OrderProcessor {
 
-	use OrderMetaTrait;
-	use PaymentsStatusHandlingTrait;
-	use TransactionIdHandlingTrait;
+	use \WooCommerce\PayPalCommerce\WcGateway\Processor\OrderMetaTrait;
+	use \WooCommerce\PayPalCommerce\WcGateway\Processor\PaymentsStatusHandlingTrait;
+	use \WooCommerce\PayPalCommerce\WcGateway\Processor\TransactionIdHandlingTrait;
 
 	protected Environment $environment;
 	private SessionHandler $session_handler;
 	private OrderEndpoint $order_endpoint;
 	private OrderFactory $order_factory;
 	private ThreeDSecure $threed_secure;
-	private AuthorizedPaymentsProcessor $authorized_payments_processor;
+	private \WooCommerce\PayPalCommerce\WcGateway\Processor\AuthorizedPaymentsProcessor $authorized_payments_processor;
 	private SettingsProvider $settings_provider;
 	private LoggerInterface $logger;
 	private SubscriptionHelper $subscription_helper;
@@ -55,7 +55,7 @@ class OrderProcessor {
 	private PurchaseUnitFactory $purchase_unit_factory;
 	private PayerFactory $payer_factory;
 	private ShippingPreferenceFactory $shipping_preference_factory;
-	private OrderProcessingLock $processing_lock;
+	private \WooCommerce\PayPalCommerce\WcGateway\Processor\OrderProcessingLock $processing_lock;
 
 	/**
 	 * Temporary order data changes to restore after processing.
@@ -71,7 +71,7 @@ class OrderProcessor {
 		OrderEndpoint $order_endpoint,
 		OrderFactory $order_factory,
 		ThreeDSecure $three_d_secure,
-		AuthorizedPaymentsProcessor $authorized_payments_processor,
+		\WooCommerce\PayPalCommerce\WcGateway\Processor\AuthorizedPaymentsProcessor $authorized_payments_processor,
 		SettingsProvider $settings_provider,
 		LoggerInterface $logger,
 		Environment $environment,
@@ -81,7 +81,7 @@ class OrderProcessor {
 		PayerFactory $payer_factory,
 		ShippingPreferenceFactory $shipping_preference_factory,
 		ExperienceContextBuilder $experience_context_builder,
-		OrderProcessingLock $processing_lock,
+		\WooCommerce\PayPalCommerce\WcGateway\Processor\OrderProcessingLock $processing_lock,
 		PayPalOrderLock $paypal_order_lock
 	) {
 
@@ -197,7 +197,7 @@ class OrderProcessor {
 			if ( $order->intent() === 'AUTHORIZE' ) {
 				$order = $this->order_endpoint->authorize( $order );
 
-				$wc_order->update_meta_data( AuthorizedPaymentsProcessor::CAPTURED_META_KEY, 'false' );
+				$wc_order->update_meta_data( \WooCommerce\PayPalCommerce\WcGateway\Processor\AuthorizedPaymentsProcessor::CAPTURED_META_KEY, 'false' );
 
 				if ( $this->subscription_helper->has_subscription( $wc_order->get_id() ) ) {
 					$wc_order->update_meta_data( '_ppcp_captured_vault_webhook', 'false' );
@@ -240,7 +240,7 @@ class OrderProcessor {
 		$this->add_paypal_meta( $wc_order, $order, $this->environment );
 
 		if ( $order->intent() === 'AUTHORIZE' ) {
-			$wc_order->update_meta_data( AuthorizedPaymentsProcessor::CAPTURED_META_KEY, 'false' );
+			$wc_order->update_meta_data( \WooCommerce\PayPalCommerce\WcGateway\Processor\AuthorizedPaymentsProcessor::CAPTURED_META_KEY, 'false' );
 
 			if ( $this->subscription_helper->has_subscription( $wc_order->get_id() ) ) {
 				$wc_order->update_meta_data( '_ppcp_captured_vault_webhook', 'false' );

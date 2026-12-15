@@ -17,7 +17,7 @@ use WooCommerce\PayPalCommerce\Assets\AssetGetter;
 /**
  * Class Renderer
  */
-class Renderer implements RendererInterface {
+class Renderer implements \WooCommerce\PayPalCommerce\AdminNotices\Renderer\RendererInterface {
 
 	/**
 	 * The message repository.
