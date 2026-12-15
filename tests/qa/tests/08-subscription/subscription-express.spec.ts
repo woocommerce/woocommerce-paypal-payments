@@ -15,10 +15,12 @@ const {
 	miniCartPayNowOffData,
 } = subscriptionExpress;
 
+// Classic cart rows are in subscription-express-classic.spec.ts (same shard, so one Xray import per key)
 test.beforeAll( async ( { utils, pcpApi } ) => {
 	await pcpApi.updatePcpSettings( {
 		savePaypalAndVenmo: true,
 		saveCardDetails: true,
+		enablePayNow: true,
 	} );
 	await utils.configureStore( {
 		enableClassicPages: false,
