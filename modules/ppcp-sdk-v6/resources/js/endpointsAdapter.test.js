@@ -40,6 +40,7 @@ import {
 	createOrder,
 	approveOrder,
 	createCardOrder,
+	createVaultOrder,
 	approveCardOrder,
 	fetchCart,
 	fetchCartTotal,
@@ -281,6 +282,34 @@ describe( 'createOrder', () => {
 			config.ajax.create_order,
 			expect.not.objectContaining( { payer: expect.anything() } )
 		);
+	} );
+} );
+
+describe( 'createVaultOrder', () => {
+	test( 'posts to the saved-payment-methods create-order endpoint and returns the order id', async () => {
+		const vaultConfig = {
+			saved_payment_methods: {
+				ajax: { create_order: { endpoint: '/vco', nonce: 'n-vco' } },
+			},
+		};
+		postJson.mockResolvedValueOnce( { id: 'VAULT-ORDER' } );
+
+		const result = await createVaultOrder( vaultConfig );
+
+		expect( result ).toEqual( { orderId: 'VAULT-ORDER' } );
+		expect( postJson ).toHaveBeenCalledWith(
+			vaultConfig.saved_payment_methods.ajax.create_order
+		);
+	} );
+
+	test( 'propagates a failed request', async () => {
+		postJson.mockRejectedValueOnce( new Error( 'no order' ) );
+
+		await expect(
+			createVaultOrder( {
+				saved_payment_methods: { ajax: { create_order: {} } },
+			} )
+		).rejects.toThrow( 'no order' );
 	} );
 } );
 

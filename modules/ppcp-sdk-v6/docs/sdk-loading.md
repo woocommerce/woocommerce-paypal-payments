@@ -65,6 +65,14 @@ PayPal requires the client token only for Fastlane and vaulting; the other compo
 
 Onboarding the merchant through OAuth rather than manually entered API keys produces a usable token, as does a different sandbox merchant. Read the token's `scope` before investigating the eligibility call; the [test page](payment-test.html) prints it.
 
+### The saved PayPal payment method
+
+The saved PayPal payment method is the one exception to "one token for every component". The `paypal-saved-payment-methods` component needs a token scoped to the buyer's vault id (`claims[]=vault_id:<id>`). The shared instance must never receive that token, because its scope breaks `findEligibleMethods()` as described above.
+
+[`vaultInstance.js`](../resources/js/savedPaymentMethods/vaultInstance.js) therefore creates a second instance with only that component. It reuses the already loaded SDK script and runs its own `TokenRefreshHandler`. The token comes from `wc-ajax=ppc-vault-client-token` ([`VaultClientTokenEndpoint`](../../ppcp-vault-component/src/Endpoint/VaultClientTokenEndpoint.php)). That endpoint serves logged-in buyers only, verifies a nonce, sends no-cache headers, and resolves the vault id on the server.
+
+Two instances on one page work in sandbox, on both the classic and the block checkout: the express buttons keep rendering next to the saved method. The vault-scoped token needs only the `vault_id` claim, not `intent=sdk_init` or `domains[]`.
+
 ## The component list
 
 No payment code loads by default. `createInstance()` assembles `components` from what the page needs:

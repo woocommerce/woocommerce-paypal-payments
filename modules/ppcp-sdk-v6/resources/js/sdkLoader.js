@@ -47,7 +47,7 @@ function cachedInstance() {
  *
  * @return {string} The id.
  */
-function clientMetadataId() {
+export function clientMetadataId() {
 	if ( ! window[ METADATA_ID_KEY ] ) {
 		window[ METADATA_ID_KEY ] =
 			window.crypto?.randomUUID?.() ||

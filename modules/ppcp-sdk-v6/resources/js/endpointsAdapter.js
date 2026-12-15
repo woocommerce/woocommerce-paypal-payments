@@ -3,8 +3,9 @@
  * button stack.
  *
  * Every assumption about that contract lives here: ppc-change-cart,
- * ppc-create-order, ppc-approve-order, ppc-update-shipping. Keep the
- * request/response shapes in sync with the endpoint contract tests.
+ * ppc-create-order, ppc-approve-order, ppc-update-shipping,
+ * ppc-vault-create-order. Keep the request/response shapes in sync with the
+ * endpoint contract tests.
  */
 
 import SingleProductActionHandler from '@ppcp-button/ActionHandler/SingleProductActionHandler';
@@ -224,6 +225,22 @@ export async function createOrder(
 	}
 
 	const data = await postJson( config.ajax.create_order, body );
+
+	return { orderId: data.id };
+}
+
+/**
+ * Creates the order the saved-payment-method session approves. The server
+ * builds it from the cart and points it at the buyer's saved PayPal payment
+ * method; nothing is captured until the buyer places the WC order.
+ *
+ * @param {Object} config - The wc_ppcp_sdk_v6 config object.
+ * @return {Promise<{orderId: string}>} The created PayPal order id.
+ */
+export async function createVaultOrder( config ) {
+	const data = await postJson(
+		config.saved_payment_methods.ajax.create_order
+	);
 
 	return { orderId: data.id };
 }
