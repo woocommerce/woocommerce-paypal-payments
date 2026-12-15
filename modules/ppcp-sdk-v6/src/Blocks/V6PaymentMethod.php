@@ -13,7 +13,6 @@ namespace WooCommerce\PayPalCommerce\SdkV6\Blocks;
 use Automattic\WooCommerce\Blocks\Payments\Integrations\AbstractPaymentMethodType;
 use WooCommerce\PayPalCommerce\Assets\AssetGetter;
 use WooCommerce\PayPalCommerce\SdkV6\Assets\SdkV6Manager;
-use WooCommerce\PayPalCommerce\VaultComponent\VaultComponentData;
 use WooCommerce\PayPalCommerce\WcGateway\Gateway\CreditCardGateway;
 use WooCommerce\PayPalCommerce\WcGateway\Gateway\PayPalGateway;
 
@@ -33,22 +32,6 @@ class V6PaymentMethod extends AbstractPaymentMethodType {
 	private CreditCardGateway $card_gateway;
 
 	/**
-	 * The saved-PayPal vault-component data provider, or null when the
-	 * ppcp-vault-component module is not loaded (its own feature flag).
-	 */
-	private ?VaultComponentData $vault_data;
-
-	/**
-	 * Whether the saved-PayPal vault component may render (merchant eligibility),
-	 * or null when the vault-component module is not loaded.
-	 *
-	 * @var callable():bool|null
-	 */
-	private $vault_eligibility;
-
-	private string $vault_client_id;
-
-	/**
 	 * Whether the non-express "Place order" method is offered, which depends on
 	 * the cart. Null when the method is not wired up at all.
 	 *
@@ -62,9 +45,6 @@ class V6PaymentMethod extends AbstractPaymentMethodType {
 		string $version,
 		PayPalGateway $gateway,
 		CreditCardGateway $card_gateway,
-		?VaultComponentData $vault_data,
-		?callable $vault_eligibility,
-		string $vault_client_id,
 		?callable $place_order_enabled = null
 	) {
 		$this->manager             = $manager;
@@ -72,9 +52,6 @@ class V6PaymentMethod extends AbstractPaymentMethodType {
 		$this->version             = $version;
 		$this->gateway             = $gateway;
 		$this->card_gateway        = $card_gateway;
-		$this->vault_data          = $vault_data;
-		$this->vault_eligibility   = $vault_eligibility;
-		$this->vault_client_id     = $vault_client_id;
 		$this->place_order_enabled = $place_order_enabled;
 	}
 
@@ -175,33 +152,6 @@ class V6PaymentMethod extends AbstractPaymentMethodType {
 		// advertise that gateway's own supports (independently vaulting-gated).
 		if ( isset( $data['card_fields'] ) && is_array( $data['card_fields'] ) ) {
 			$data['card_fields']['supported_features'] = array_values( (array) $this->card_gateway->supports );
-		}
-
-		// Saved-PayPal selector for returning buyers: the v5 smart-button stack
-		// that carried this in blocks is disabled under v6, so surface the same
-		// vault-component data here for checkout-block.js to register a saved-token
-		// method (mirrors the classic checkout carve-out).
-		if ( $this->vault_data && $this->vault_eligibility && ( $this->vault_eligibility )() ) {
-			$vault = $this->vault_data->add_localized_data( array() );
-			if ( isset( $vault['vault_component'] ) ) {
-				$data['vault_component'] = $vault['vault_component'];
-
-				// The saved-payment-methods SDK component is v5 and needs a
-				// client-id (v6 authenticates with a client token elsewhere).
-				$data['vault_client_id'] = $this->vault_client_id;
-
-				/**
-				 * Filters the SDK script attributes forwarded to the vault
-				 * component's own SDK load (e.g. a `sdkBaseUrl` override for
-				 * staging), mirroring the v5 script_attributes.
-				 *
-				 * @param array $attributes The SDK script attributes.
-				 */
-				$data['script_attributes'] = (object) apply_filters(
-					'woocommerce_paypal_payments_sdk_script_attributes',
-					array()
-				);
-			}
 		}
 
 		/**
