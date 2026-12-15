@@ -49,3 +49,16 @@
 	max-height: 25px;
 	display: inline-block;
 }
+
+// The saved-token row the server prints the component's container into: the
+// radio and the component share the line.
+.woocommerce-SavedPaymentMethods-token:has(#ppcp-vault-component) {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+
+	#ppcp-vault-component {
+		flex: 1;
+		min-width: 0;
+	}
+}

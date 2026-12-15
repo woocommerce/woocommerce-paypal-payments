@@ -47,6 +47,7 @@ import {
 	placeExpressButtons,
 	setExpressButtonsFailed,
 } from './methods/gatewayPlacement';
+import { initSavedPaymentMethod } from './savedPaymentMethods/classic';
 import { debounce } from '@ppcp-blocks/Helper/debounce';
 import {
 	initMessages,
@@ -503,6 +504,7 @@ const ELIGIBILITY_REFRESH_DEBOUNCE_MS = 300;
 		trackProductTotal();
 		initProductButtonGate( config );
 		placeExpressButtons( config );
+		initSavedPaymentMethod( config );
 		onBlockCartTotalChange( refreshEligibilityDebounced );
 	}
 
