@@ -38,12 +38,15 @@ export class PayPalUi {
 			.locator( '#payment-method' )
 			.locator( '.wc-block-components-radio-control' );
 
-	// "Place Order" or "Pay for order" or "Sign up now" button
+	// "Place Order", "Pay for order", "Sign up now" or "Renew subscription" (manual renewal on checkout) button
 	placeOrderButton = () =>
 		this.page
 			.getByRole( 'button', { name: 'Place order' } )
 			.or( this.page.getByRole( 'button', { name: 'Pay for order' } ) )
-			.or( this.page.getByRole( 'button', { name: 'Sign up now' } ) );
+			.or( this.page.getByRole( 'button', { name: 'Sign up now' } ) )
+			.or(
+				this.page.getByRole( 'button', { name: 'Renew subscription' } )
+			);
 
 	payPalButtonsBlockContainer = () =>
 		this.page.locator(
