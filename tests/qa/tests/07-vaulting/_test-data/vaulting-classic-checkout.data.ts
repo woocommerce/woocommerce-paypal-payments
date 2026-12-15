@@ -5,25 +5,8 @@ import { customers, orders, payments, ShopOrder } from '../../../resources';
 
 const customer = customers.usa;
 
+// Saving PayPal and ACDC from the payment list: PCP-5382 in vaulting-gateway.data.ts
 const savePaymentMethodData: ShopOrder[] = [
-	{
-		title: 'PCP-5389 | Vaulting - Transaction - Classic checkout - PayPal - Save payment method @Critical @Smoke',
-		...orders.default,
-		payment: {
-			...payments.payPalVaulting,
-			saveToAccount: true,
-		},
-		customer,
-	},
-	{
-		title: 'PCP-1204 | Vaulting - Transaction - Classic checkout - ACDC - Save payment method @Critical @Smoke',
-		...orders.default,
-		payment: {
-			...payments.acdc,
-			saveToAccount: true,
-		},
-		customer,
-	},
 	{
 		title: 'PCP-5388 | Vaulting - Transaction - Classic checkout - ACDC - Do not save payment method',
 		...orders.default,

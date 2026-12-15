@@ -34,7 +34,7 @@ const titlePcp7274 =
 	'PCP-7274 | Vaulting - Transaction - Pay Now Disabled - Guest - Vaulting not available';
 
 // Dataset columns: page
-// Save with Pay Now on: Classic cart is PCP-5397, Checkout is PCP-5382
+// Save with Pay Now on: Classic cart is PCP-5397
 const titlePcp7259 =
 	'PCP-7259 | Vaulting - Transaction - Express - Pay Now Enabled - Customer - No saved method';
 
@@ -320,6 +320,13 @@ const checkoutPayNowOnData: ShopOrder[] = [
 		payment: payments.acdc,
 		customer: guest,
 		isVaultTokenChecked: true,
+	},
+	{
+		title: titlePcp7259,
+		testParameters: { page: 'Checkout' },
+		...orders.default,
+		payment: savePayPal,
+		customer,
 	},
 	{
 		title: titlePcp7260,
