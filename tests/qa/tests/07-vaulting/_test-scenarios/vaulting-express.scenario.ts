@@ -5,7 +5,11 @@ import { WooCommerceApi } from '@inpsyde/playwright-utils/build';
 /**
  * Internal dependencies
  */
-import { PayPalPaymentDetails, ShopOrder } from '../../../resources';
+import {
+	PaymentLocation,
+	PayPalPaymentDetails,
+	ShopOrder,
+} from '../../../resources';
 import {
 	annotateTest,
 	assertMethodSavedOnce,
@@ -20,18 +24,10 @@ import {
 } from '../../../utils';
 import { sdkVersion } from '../../../utils/helpers/sdk-version.helper';
 
-export type ExpressLocation =
-	| 'product'
-	| 'cart'
-	| 'classicCart'
-	| 'miniCart'
-	| 'checkout'
-	| 'classicCheckout';
-
 // Pays on the given page and checks the order and the vault
 export const testVaultingExpress = (
 	testOrder: ShopOrder,
-	location: ExpressLocation
+	location: PaymentLocation
 ) => {
 	const { customer } = testOrder;
 
@@ -140,7 +136,9 @@ export const testVaultingExpress = (
 							await placeOrderIfPayNowOff( classicCheckout );
 						} );
 						break;
-					case 'checkout':
+					// payWithGateway clicks the express button for PayPal and fills the card fields for ACDC
+					case 'checkoutExpress':
+					case 'checkoutGateway':
 						await test.step( `Complete payment with ${ gatewayTitle } from checkout`, async () => {
 							await checkout.visit();
 							await checkout.completeCheckoutDetails( testOrder );
@@ -150,7 +148,7 @@ export const testVaultingExpress = (
 							await checkout.payWithGateway( testOrder );
 						} );
 						break;
-					case 'classicCheckout':
+					case 'classicCheckoutGateway':
 						await test.step( `Complete payment with ${ gatewayTitle } from classic checkout`, async () => {
 							await classicCheckout.visit();
 							await classicCheckout.completeCheckoutDetails(

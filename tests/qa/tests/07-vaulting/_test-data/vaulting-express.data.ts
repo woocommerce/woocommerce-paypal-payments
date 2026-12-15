@@ -296,7 +296,7 @@ const miniCartPayNowOffData: ShopOrder[] = [
  */
 
 // TODO: guest creates an account at checkout (needs "Allow account creation" setting): is saving offered?
-const checkoutPayNowOnData: ShopOrder[] = [
+const checkoutExpressPayNowOnData: ShopOrder[] = [
 	{
 		title: titlePcp7258,
 		testParameters: {
@@ -306,18 +306,6 @@ const checkoutPayNowOnData: ShopOrder[] = [
 		},
 		...orders.default,
 		payment: payments.payPalVaulting,
-		customer: guest,
-		isVaultTokenChecked: true,
-	},
-	{
-		title: titlePcp7258,
-		testParameters: {
-			page: 'Checkout',
-			product: 'Simple product',
-			paymentMethod: 'ACDC',
-		},
-		...orders.default,
-		payment: payments.acdc,
 		customer: guest,
 		isVaultTokenChecked: true,
 	},
@@ -337,7 +325,23 @@ const checkoutPayNowOnData: ShopOrder[] = [
 	},
 ];
 
-const checkoutPayNowOffData: ShopOrder[] = [
+// Card fields in the payment list, not an express button
+const checkoutGatewayData: ShopOrder[] = [
+	{
+		title: titlePcp7258,
+		testParameters: {
+			page: 'Checkout',
+			product: 'Simple product',
+			paymentMethod: 'ACDC',
+		},
+		...orders.default,
+		payment: payments.acdc,
+		customer: guest,
+		isVaultTokenChecked: true,
+	},
+];
+
+const checkoutExpressPayNowOffData: ShopOrder[] = [
 	{
 		title: titlePcp7274,
 		testParameters: {
@@ -422,7 +426,7 @@ const classicCartPayNowOffData: ShopOrder[] = [
  */
 
 // TODO: guest creates an account at classic checkout: is saving offered?
-const classicCheckoutData: ShopOrder[] = [
+const classicCheckoutGatewayData: ShopOrder[] = [
 	{
 		title: titlePcp7258,
 		testParameters: {
@@ -455,9 +459,10 @@ export const vaultingExpress = {
 	productPayNowOffData,
 	cartPayNowOffData,
 	miniCartPayNowOffData,
-	checkoutPayNowOnData,
-	checkoutPayNowOffData,
+	checkoutExpressPayNowOnData,
+	checkoutGatewayData,
+	checkoutExpressPayNowOffData,
 	classicCartPayNowOnData,
 	classicCartPayNowOffData,
-	classicCheckoutData,
+	classicCheckoutGatewayData,
 };

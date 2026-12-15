@@ -28,7 +28,7 @@ test.beforeAll( async ( { utils } ) => {
 	await utils.configureStore( { enableClassicPages: true } );
 } );
 
-for ( const testOrder of vaultingGateway.classicCheckoutData ) {
+for ( const testOrder of vaultingGateway.classicCheckoutGatewayData ) {
 	testSavePaymentMethod( testOrder );
 }
 
@@ -44,6 +44,6 @@ for ( const testOrder of vaultedPaymentMethodData ) {
 	testVaultedPaymentMethod( testOrder );
 }
 
-for ( const testOrder of vaultingExpress.classicCheckoutData ) {
-	testVaultingExpress( testOrder, 'classicCheckout' );
+for ( const testOrder of vaultingExpress.classicCheckoutGatewayData ) {
+	testVaultingExpress( testOrder, 'classicCheckoutGateway' );
 }

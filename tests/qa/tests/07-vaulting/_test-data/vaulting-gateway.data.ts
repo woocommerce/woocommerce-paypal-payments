@@ -20,7 +20,7 @@ const titlePcp5382 =
  * vaulting-checkout.spec.ts: block pages
  */
 
-const checkoutData: ShopOrder[] = [
+const checkoutGatewayData: ShopOrder[] = [
 	{
 		title: titlePcp5382,
 		testParameters: { page: 'Checkout', paymentMethod: 'PayPal' },
@@ -41,7 +41,7 @@ const checkoutData: ShopOrder[] = [
  * vaulting-classic-checkout.spec.ts: classic pages
  */
 
-const classicCheckoutData: ShopOrder[] = [
+const classicCheckoutGatewayData: ShopOrder[] = [
 	{
 		title: titlePcp5382,
 		testParameters: { page: 'Classic checkout', paymentMethod: 'PayPal' },
@@ -59,6 +59,6 @@ const classicCheckoutData: ShopOrder[] = [
 ];
 
 export const vaultingGateway = {
-	checkoutData,
-	classicCheckoutData,
+	checkoutGatewayData,
+	classicCheckoutGatewayData,
 };
