@@ -36,6 +36,17 @@ export type ShopOrder = WooCommerce.ShopOrder & {
 // Dataset values of one Xray iteration, keyed by dataset column name, in column order
 export type XrayParameters = Record< string, string >;
 
+// Where the buyer starts the payment: a page, and on block checkout the express button or the gateway list.
+// Classic checkout has no express section: its PayPal button belongs to the PayPal gateway.
+export type PaymentLocation =
+	| 'product'
+	| 'cart'
+	| 'miniCart'
+	| 'classicCart'
+	| 'checkoutExpress'
+	| 'checkoutGateway'
+	| 'classicCheckoutGateway';
+
 export type ShopRefund = ShopOrder & {
 	isApiOrder?: boolean;
 	refundPercentage?: number; // how much of order price to refund 0.01...100.00%
