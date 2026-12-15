@@ -155,6 +155,13 @@ class SdkV6Manager {
 	private PartnerAttribution $partner_attribution;
 
 	/**
+	 * Returns the saved-PayPal configuration for the current buyer, or an empty array.
+	 *
+	 * @var callable():array
+	 */
+	private $saved_payment_methods_data;
+
+	/**
 	 * Every method this module places, in the order their rows are printed.
 	 *
 	 * @var MethodPlacement[]
@@ -218,7 +225,8 @@ class SdkV6Manager {
 		CardFieldStyles $card_field_styles,
 		DisabledFundingSources $disabled_funding_sources,
 		array $pay_now_contexts,
-		PartnerAttribution $partner_attribution
+		PartnerAttribution $partner_attribution,
+		?callable $saved_payment_methods_data = null
 	) {
 		$this->asset_getter                = $asset_getter;
 		$this->version                     = $version;
@@ -246,6 +254,9 @@ class SdkV6Manager {
 		$this->disabled_funding_sources    = $disabled_funding_sources;
 		$this->pay_now_contexts            = $pay_now_contexts;
 		$this->partner_attribution         = $partner_attribution;
+		$this->saved_payment_methods_data  = $saved_payment_methods_data ?? static function (): array {
+			return array();
+		};
 
 		$this->placements = array(
 			new MethodPlacement(
@@ -1536,6 +1547,13 @@ class SdkV6Manager {
 		$continuation = $this->continuation_data();
 		if ( $continuation ) {
 			$data['continuation'] = $continuation;
+		}
+
+		if ( in_array( $page_context, array( 'checkout', 'checkout-block' ), true ) && ! $continuation ) {
+			$saved_payment_methods = ( $this->saved_payment_methods_data )();
+			if ( $saved_payment_methods ) {
+				$data['saved_payment_methods'] = $saved_payment_methods;
+			}
 		}
 
 		return $data;
