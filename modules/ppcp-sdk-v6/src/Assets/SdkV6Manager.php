@@ -209,7 +209,7 @@ class SdkV6Manager
             return;
         }
         $asset = $this->asset_getter->get_asset_data('boot.js', $this->version);
-        wp_register_script('wc-ppcp-sdk-v6-boot', $script_url, $asset['dependencies'], $asset['version'], \true);
+        wp_register_script('wc-ppcp-sdk-v6-boot', $script_url, $asset['dependencies'], $asset['version'], true);
         wp_set_script_translations('wc-ppcp-sdk-v6-boot', 'woocommerce-paypal-payments');
         wp_localize_script('wc-ppcp-sdk-v6-boot', 'wc_ppcp_sdk_v6', $this->script_data());
         wp_enqueue_script('wc-ppcp-sdk-v6-boot');
@@ -234,7 +234,7 @@ class SdkV6Manager
         // need this guard explicitly. Every location is returned false (rather than
         // an empty array) to keep the array shape callers index into.
         if ($this->is_native_paypal_subscription_page()) {
-            return array('product' => \false, 'cart' => \false, 'checkout' => \false, 'pay-now' => \false, 'mini-cart' => \false);
+            return array('product' => false, 'cart' => false, 'checkout' => false, 'pay-now' => false, 'mini-cart' => false);
         }
         $needs_payment = $this->cart_needs_payment();
         // A free-trial ($0) subscription cart needs no one-time payment, so
@@ -262,7 +262,7 @@ class SdkV6Manager
     {
         $cart = WC()->cart;
         if (!$cart) {
-            return \true;
+            return true;
         }
         return $cart->needs_payment();
     }
@@ -343,8 +343,8 @@ class SdkV6Manager
         if (null !== $placement->is_gateway) {
             return $placement->is_gateway;
         }
-        if (!in_array($this->get_page_context(), self::CONTEXTS_WITH_GATEWAY_ROWS, \true) || $this->is_block_context()) {
-            return \false;
+        if (!in_array($this->get_page_context(), self::CONTEXTS_WITH_GATEWAY_ROWS, true) || $this->is_block_context()) {
+            return false;
         }
         $placement->is_gateway = isset($this->available_gateways()[$placement->gateway_id]);
         return $placement->is_gateway;
@@ -430,7 +430,7 @@ class SdkV6Manager
         if (!$gateway) {
             return '';
         }
-        return html_entity_decode((string) $gateway->get_title(), \ENT_QUOTES, 'UTF-8');
+        return html_entity_decode((string) $gateway->get_title(), ENT_QUOTES, 'UTF-8');
     }
     /**
      * The gateway's own description, empty when the gateway is unavailable.
@@ -495,30 +495,30 @@ class SdkV6Manager
         // actions.subscription.create. Checked before every other gate so it also
         // overrides the sitewide mini-cart fallback below.
         if ($this->is_native_paypal_subscription_page()) {
-            return \false;
+            return false;
         }
         $page_location = $this->get_page_context();
         if ($page_location && $this->settings_status->is_smart_button_enabled_for_location($page_location)) {
-            return \true;
+            return true;
         }
         if ($this->is_card_fields_enabled($page_location)) {
-            return \true;
+            return true;
         }
         // Settings-only, never is_card_button_row(): this runs early enough that
         // resolving WC_Payment_Gateways would re-enter
         // woocommerce_available_payment_gateways, which resolves DisableGateways
         // from the container currently building this service.
         if ($this->is_card_button_enabled($page_location)) {
-            return \true;
+            return true;
         }
         if ($this->should_load_messages()) {
-            return \true;
+            return true;
         }
         if ($page_location && $this->any_placement_renders($page_location)) {
-            return \true;
+            return true;
         }
         if ($this->is_fastlane_enabled($page_location)) {
-            return \true;
+            return true;
         }
         // Home and shop, where v5 places a Pay Later message and v6 has no
         // message hook of its own yet. Whether v5 rendered there came down to the
@@ -535,7 +535,7 @@ class SdkV6Manager
         // pins.
         $message_location = $page_location ? '' : $this->context->location();
         if ($message_location && $this->settings_status->is_pay_later_messaging_enabled_for_location($message_location)) {
-            return \true;
+            return true;
         }
         // Sitewide, because the mini-cart can appear on any page as either the
         // classic "Cart" widget or the block Mini-Cart, and is_active_widget()
@@ -554,7 +554,7 @@ class SdkV6Manager
     public function is_card_fields_enabled(?string $location = null): bool
     {
         $location = $location ?? $this->get_page_context();
-        return in_array($location, array('checkout', 'checkout-block', 'pay-now'), \true) && $this->card_payments_configuration->is_acdc_enabled();
+        return in_array($location, array('checkout', 'checkout-block', 'pay-now'), true) && $this->card_payments_configuration->is_acdc_enabled();
     }
     /**
      * Whether BCDC is configured for this kind of page.
@@ -569,7 +569,7 @@ class SdkV6Manager
     public function is_card_button_enabled(?string $location = null): bool
     {
         $location = $location ?? $this->get_page_context();
-        return in_array($location, array('checkout', 'checkout-block', 'pay-now'), \true) && $this->card_payments_configuration->is_bcdc_enabled();
+        return in_array($location, array('checkout', 'checkout-block', 'pay-now'), true) && $this->card_payments_configuration->is_bcdc_enabled();
     }
     /**
      * Whether the BCDC button may render on this page at all, on either surface.
@@ -587,7 +587,7 @@ class SdkV6Manager
             return $this->is_card_button_available;
         }
         if (!$this->is_card_button_enabled()) {
-            return \false;
+            return false;
         }
         // Never for subscription carts: the v6 guest component has no
         // equivalent of the SDK URL vault param v5 uses here, so the button
@@ -596,7 +596,7 @@ class SdkV6Manager
         // to PayPal's hosted card checkout. order_pay_contains_subscription()
         // covers pay-for-order, where the cart is empty.
         if ($this->subscription_helper->cart_contains_subscription() || $this->subscription_helper->order_pay_contains_subscription()) {
-            return \false;
+            return false;
         }
         // Memoized only from here on, for the reason is_method_gateway() gives: a
         // refusal above can be asked again, since it may have come from a context
@@ -632,7 +632,7 @@ class SdkV6Manager
     private function is_native_paypal_subscription_page(): bool
     {
         if (SubscriptionHelper::SUBSCRIPTION_MODE_VALUE_SUBSCRIPTIONS !== ($this->get_subscriptions_mode)()) {
-            return \false;
+            return false;
         }
         return $this->subscription_helper->current_product_is_subscription() || $this->subscription_helper->cart_contains_subscription() || $this->subscription_helper->order_pay_contains_subscription();
     }
@@ -650,7 +650,7 @@ class SdkV6Manager
     {
         $location = $location ?? $this->get_page_context();
         if (!$location) {
-            return \false;
+            return false;
         }
         return $this->fastlane_config->should_render($location);
     }
@@ -661,10 +661,10 @@ class SdkV6Manager
     {
         foreach ($this->placements as $placement) {
             if ($placement->config->should_render($context)) {
-                return \true;
+                return true;
             }
         }
-        return \false;
+        return false;
     }
     /**
      * Whether Pay Later messaging alone should pull the v6 SDK onto this page.
@@ -680,10 +680,10 @@ class SdkV6Manager
     private function should_load_messages(): bool
     {
         if (is_admin() || $this->is_block_context()) {
-            return \false;
+            return false;
         }
         if (!$this->messages_enabled()) {
-            return \false;
+            return false;
         }
         // The Pay Later block prints its own `.ppcp-messages` placeholder, so it
         // needs no hook.
@@ -695,7 +695,7 @@ class SdkV6Manager
     public function messages_enabled(): bool
     {
         if (is_admin()) {
-            return \false;
+            return false;
         }
         return $this->messages_eligibility->is_enabled_for_location($this->messages_settings_location());
     }
@@ -743,7 +743,7 @@ class SdkV6Manager
         // not archives, REST, cron or webhooks, and before `wp` it holds whatever
         // was left over. Left unmemoized: "not resolved yet" is not "no block".
         if (!did_action('wp') || !($GLOBALS['post'] ?? null) instanceof WP_Post) {
-            return \false;
+            return false;
         }
         $this->has_paylater_block = PayLaterBlockModule::is_block_enabled($this->settings_status) && has_block('woocommerce-paypal-payments/paylater-messages');
         return $this->has_paylater_block;
@@ -777,7 +777,7 @@ class SdkV6Manager
          *
          * @param bool $use_cart_simulation Whether to use the endpoint.
          */
-        return (bool) apply_filters('woocommerce_paypal_payments_sdk_v6_messages_use_cart_simulation', \false);
+        return (bool) apply_filters('woocommerce_paypal_payments_sdk_v6_messages_use_cart_simulation', false);
     }
     /**
      * The amount the Pay Later message prices.
@@ -948,7 +948,7 @@ class SdkV6Manager
     }
     private function is_venmo_button_enabled(string $location): bool
     {
-        return !in_array('venmo', $this->disabled_funding_sources->sources($location), \true);
+        return !in_array('venmo', $this->disabled_funding_sources->sources($location), true);
     }
     /**
      * Whether the filters v5 fires allow Pay Later in a location.
@@ -962,12 +962,12 @@ class SdkV6Manager
             /**
              * Allows to decide if the button should be disabled for a given product.
              */
-            return !apply_filters('woocommerce_paypal_payments_product_buttons_paylater_disabled', \false, $this->pay_later_product_context());
+            return !apply_filters('woocommerce_paypal_payments_product_buttons_paylater_disabled', false, $this->pay_later_product_context());
         }
         /**
          * Allows to decide if the button should be disabled on a given context.
          */
-        return !apply_filters('woocommerce_paypal_payments_buttons_paylater_disabled', \false, $location);
+        return !apply_filters('woocommerce_paypal_payments_buttons_paylater_disabled', false, $location);
     }
     /**
      * The context data the product filter receives, as v5 assembles it.
@@ -1261,20 +1261,20 @@ class SdkV6Manager
     private function shipping_for_context(string $context): bool
     {
         if ($this->final_review_enabled) {
-            return \false;
+            return false;
         }
         // Both pages already own the address and the total the order will use, so
         // the wallet only authorizes what the page shows. This prevents conflicting
         // addresses/details between checkout form and payment sheet.
-        if (in_array($context, array('checkout', 'pay-now'), \true)) {
-            return \false;
+        if (in_array($context, array('checkout', 'pay-now'), true)) {
+            return false;
         }
         // Block surfaces read needsShipping live from the React cart and combine it
         // with this value themselves, so answering with the cart as it stood when the
         // page was built would gate them twice, on a snapshot that goes stale the
         // moment the buyer edits the cart.
-        if (in_array($context, array('cart-block', 'checkout-block'), \true)) {
-            return \true;
+        if (in_array($context, array('cart-block', 'checkout-block'), true)) {
+            return true;
         }
         if ('product' === $context) {
             $product = wc_get_product();
@@ -1294,7 +1294,7 @@ class SdkV6Manager
      */
     private function shipping_countries(array $shipping_contexts): array
     {
-        if (!in_array(\true, $shipping_contexts, \true)) {
+        if (!in_array(true, $shipping_contexts, true)) {
             return array();
         }
         $countries = WC()->countries;
@@ -1341,7 +1341,7 @@ class SdkV6Manager
     private function get_page_context(): string
     {
         $context = $this->context->context();
-        if (in_array($context, array('product', 'cart', 'checkout', 'pay-now', 'cart-block', 'checkout-block'), \true)) {
+        if (in_array($context, array('product', 'cart', 'checkout', 'pay-now', 'cart-block', 'checkout-block'), true)) {
             return $context;
         }
         return '';
@@ -1351,6 +1351,6 @@ class SdkV6Manager
      */
     public function is_block_context(): bool
     {
-        return in_array($this->get_page_context(), array('cart-block', 'checkout-block'), \true);
+        return in_array($this->get_page_context(), array('cart-block', 'checkout-block'), true);
     }
 }

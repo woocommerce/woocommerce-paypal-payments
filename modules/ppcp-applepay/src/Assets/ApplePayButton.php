@@ -32,7 +32,7 @@ class ApplePayButton implements ButtonInterface
     protected string $id;
     protected string $method_title;
     protected OrderProcessor $order_processor;
-    protected bool $reload_cart = \false;
+    protected bool $reload_cart = false;
     private string $version;
     private AssetGetter $asset_getter;
     private \WooCommerce\PayPalCommerce\Applepay\Assets\DataToAppleButtonScripts $script_data;
@@ -210,9 +210,9 @@ class ApplePayButton implements ButtonInterface
      */
     protected function is_nonce_valid(): bool
     {
-        $nonce = filter_input(\INPUT_POST, 'woocommerce-process-checkout-nonce', \FILTER_SANITIZE_SPECIAL_CHARS);
+        $nonce = filter_input(INPUT_POST, 'woocommerce-process-checkout-nonce', FILTER_SANITIZE_SPECIAL_CHARS);
         if (!$nonce) {
-            return \false;
+            return false;
         }
         // Return value 1 indicates "valid nonce, generated in past 12 hours".
         // Return value 2 also indicated valid nonce, but older than 12 hours.
@@ -259,7 +259,7 @@ class ApplePayButton implements ButtonInterface
         if ($applepay_request_data_object->caller_page() === 'cart') {
             return $this->calculate_totals_cart_page($address, $applepay_request_data_object->shipping_method());
         }
-        return \false;
+        return false;
     }
     /**
      * Calculates totals for the product with the given information
@@ -330,11 +330,11 @@ class ApplePayButton implements ButtonInterface
          * @psalm-suppress InvalidScalarArgument
          */
         $shipping_methods = WC()->shipping->calculate_shipping($this->getShippingPackages($customer_address, $cart->get_total('edit')));
-        $done = \false;
+        $done = false;
         foreach ($shipping_methods[0]['rates'] as $rate) {
             $shipping_methods_array[] = array('label' => $rate->get_label(), 'detail' => '', 'amount' => $rate->get_cost(), 'identifier' => $rate->get_id());
             if (!$done) {
-                $done = \true;
+                $done = true;
                 $shipping_method_id = $shipping_method ? $shipping_method_id : $rate->get_id();
                 WC()->session->set('chosen_shipping_methods', array($shipping_method_id));
             }
@@ -433,7 +433,7 @@ class ApplePayButton implements ButtonInterface
         foreach ($this->old_cart_contents as $cart_item_key => $value) {
             $cart->remove_cart_item($cart_item_key);
         }
-        $this->reload_cart = \true;
+        $this->reload_cart = true;
     }
     /**
      * Reloads the previous cart contents
@@ -534,7 +534,7 @@ class ApplePayButton implements ButtonInterface
     public function render(): bool
     {
         if (!$this->is_enabled()) {
-            return \false;
+            return false;
         }
         add_filter('woocommerce_paypal_payments_sdk_components_hook', function (array $components) {
             $components[] = 'applepay';
@@ -552,7 +552,7 @@ class ApplePayButton implements ButtonInterface
             $hook = is_string($hook) ? $hook : $entry['hook'];
             add_action($hook, $entry['callback'], $entry['priority'] ?? 21);
         }
-        return \true;
+        return true;
     }
     /**
      * ApplePay button markup
@@ -590,7 +590,7 @@ class ApplePayButton implements ButtonInterface
         if (!$this->is_enabled()) {
             return;
         }
-        wp_register_script('wc-ppcp-applepay', $this->asset_getter->get_asset_url('boot.js'), array(), $this->version, \true);
+        wp_register_script('wc-ppcp-applepay', $this->asset_getter->get_asset_url('boot.js'), array(), $this->version, true);
         wp_enqueue_script('wc-ppcp-applepay');
         $this->enqueue_styles();
         wp_localize_script('wc-ppcp-applepay', 'wc_ppcp_applepay', $this->script_data());
@@ -614,7 +614,7 @@ class ApplePayButton implements ButtonInterface
      */
     public function enqueue_admin(): void
     {
-        wp_register_script('wc-ppcp-applepay-admin', $this->asset_getter->get_asset_url('boot-admin.js'), array(), $this->version, \true);
+        wp_register_script('wc-ppcp-applepay-admin', $this->asset_getter->get_asset_url('boot-admin.js'), array(), $this->version, true);
         wp_enqueue_script('wc-ppcp-applepay-admin');
         wp_localize_script('wc-ppcp-applepay-admin', 'wc_ppcp_applepay_admin', $this->script_data_for_admin());
     }
@@ -652,12 +652,12 @@ class ApplePayButton implements ButtonInterface
     public function is_enabled(): bool
     {
         if (!$this->settings_provider->applepay_enabled()) {
-            return \false;
+            return false;
         }
         $styling = $this->settings_provider->button_styling($this->context->context());
         if (!$styling->enabled) {
-            return \false;
+            return false;
         }
-        return in_array(ApplePayGateway::ID, $styling->methods, \true);
+        return in_array(ApplePayGateway::ID, $styling->methods, true);
     }
 }

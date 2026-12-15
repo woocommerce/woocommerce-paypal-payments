@@ -6,6 +6,14 @@ $loader = (static function () {
     // Backup the autoloaded Composer files
     $existingComposerAutoloadFiles = isset($GLOBALS['__composer_autoload_files']) ? $GLOBALS['__composer_autoload_files'] : [];
 
+    // Composer identifies an autoloaded file by its package name and path, so a scoped file
+    // has the same identifier as the original file. Keep only the excluded files, which are
+    // not scoped, so that the scoped files are loaded even if the original files were loaded.
+    $GLOBALS['__composer_autoload_files'] = \array_intersect_key(
+        $existingComposerAutoloadFiles,
+        \array_fill_keys(['7bdb062931f6e7102434c3ad28423eb6'], true)
+    );
+
     $loader = require_once __DIR__.'/autoload.php';
     // Ensure InstalledVersions is available
     $installedVersionsPath = __DIR__.'/composer/InstalledVersions.php';
@@ -20,26 +28,15 @@ $loader = (static function () {
     return $loader;
 })();
 
-// Class aliases. For more information see:
-// https://github.com/humbug/php-scoper/blob/master/docs/further-reading.md#class-aliases
-if (!function_exists('humbug_phpscoper_expose_class')) {
-    function humbug_phpscoper_expose_class($exposed, $prefixed) {
-        if (!class_exists($exposed, false) && !interface_exists($exposed, false) && !trait_exists($exposed, false)) {
-            spl_autoload_call($prefixed);
-        }
-    }
-}
-humbug_phpscoper_expose_class('ComposerAutoloaderInit844a779aae516bed9e0beccea9d01fda', 'WooCommerce\PayPalCommerce\Vendor\ComposerAutoloaderInit844a779aae516bed9e0beccea9d01fda');
-
 // Function aliases. For more information see:
-// https://github.com/humbug/php-scoper/blob/master/docs/further-reading.md#function-aliases
-if (!function_exists('fdiv')) { function fdiv() { return \WooCommerce\PayPalCommerce\Vendor\fdiv(...func_get_args()); } }
-if (!function_exists('get_debug_type')) { function get_debug_type() { return \WooCommerce\PayPalCommerce\Vendor\get_debug_type(...func_get_args()); } }
-if (!function_exists('get_resource_id')) { function get_resource_id() { return \WooCommerce\PayPalCommerce\Vendor\get_resource_id(...func_get_args()); } }
-if (!function_exists('getallheaders')) { function getallheaders() { return \WooCommerce\PayPalCommerce\Vendor\getallheaders(...func_get_args()); } }
-if (!function_exists('preg_last_error_msg')) { function preg_last_error_msg() { return \WooCommerce\PayPalCommerce\Vendor\preg_last_error_msg(...func_get_args()); } }
-if (!function_exists('str_contains')) { function str_contains() { return \WooCommerce\PayPalCommerce\Vendor\str_contains(...func_get_args()); } }
-if (!function_exists('str_ends_with')) { function str_ends_with() { return \WooCommerce\PayPalCommerce\Vendor\str_ends_with(...func_get_args()); } }
-if (!function_exists('str_starts_with')) { function str_starts_with() { return \WooCommerce\PayPalCommerce\Vendor\str_starts_with(...func_get_args()); } }
+// https://github.com/humbug/php-scoper/blob/main/docs/further-reading.md#function-aliases
+if (!function_exists('fdiv')) { function fdiv(...$args) { return \WooCommerce\PayPalCommerce\Vendor\fdiv(...$args); } }
+if (!function_exists('get_debug_type')) { function get_debug_type(...$args) { return \WooCommerce\PayPalCommerce\Vendor\get_debug_type(...$args); } }
+if (!function_exists('get_resource_id')) { function get_resource_id(...$args) { return \WooCommerce\PayPalCommerce\Vendor\get_resource_id(...$args); } }
+if (!function_exists('getallheaders')) { function getallheaders(...$args) { return \WooCommerce\PayPalCommerce\Vendor\getallheaders(...$args); } }
+if (!function_exists('preg_last_error_msg')) { function preg_last_error_msg(...$args) { return \WooCommerce\PayPalCommerce\Vendor\preg_last_error_msg(...$args); } }
+if (!function_exists('str_contains')) { function str_contains(...$args) { return \WooCommerce\PayPalCommerce\Vendor\str_contains(...$args); } }
+if (!function_exists('str_ends_with')) { function str_ends_with(...$args) { return \WooCommerce\PayPalCommerce\Vendor\str_ends_with(...$args); } }
+if (!function_exists('str_starts_with')) { function str_starts_with(...$args) { return \WooCommerce\PayPalCommerce\Vendor\str_starts_with(...$args); } }
 
 return $loader;
