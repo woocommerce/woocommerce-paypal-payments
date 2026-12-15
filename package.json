@@ -64,6 +64,14 @@
     "e2e:test:shard:subscription:smoke": "npx playwright test --project \"shard:subscription\" --grep \"@Smoke\"",
     "e2e:test:shard:subscription:critical": "npx playwright test --project \"shard:subscription\" --grep \"@Critical\"",
 
+    "e2e:test:shard:subscription-express": "npx playwright test --project \"shard:subscription-express\"",
+    "e2e:test:shard:subscription-express:smoke": "npx playwright test --project \"shard:subscription-express\" --grep \"@Smoke\"",
+    "e2e:test:shard:subscription-express:critical": "npx playwright test --project \"shard:subscription-express\" --grep \"@Critical\"",
+
+    "e2e:test:shard:subscription-manual-renewal": "npx playwright test --project \"shard:subscription-manual-renewal\"",
+    "e2e:test:shard:subscription-manual-renewal:smoke": "npx playwright test --project \"shard:subscription-manual-renewal\" --grep \"@Smoke\"",
+    "e2e:test:shard:subscription-manual-renewal:critical": "npx playwright test --project \"shard:subscription-manual-renewal\" --grep \"@Critical\"",
+
     "e2e:test:shard:transaction-international": "npx playwright test --project \"shard:transaction-international\"",
     "e2e:test:shard:transaction-international:smoke": "npx playwright test --project \"shard:transaction-international\" --grep \"@Smoke\"",
     "e2e:test:shard:transaction-international:critical": "npx playwright test --project \"shard:transaction-international\" --grep \"@Critical\"",

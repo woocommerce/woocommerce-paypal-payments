@@ -25,6 +25,8 @@ on:
           - shard:refund
           - shard:vaulting
           - shard:subscription
+          - shard:subscription-express
+          - shard:subscription-manual-renewal
           - shard:transaction-international
           - stress
       XRAY_TEST_EXEC_KEY:
@@ -88,6 +90,8 @@ jobs:
             refund
             vaulting
             subscription
+            subscription-express
+            subscription-manual-renewal
             transaction-international
           )
 

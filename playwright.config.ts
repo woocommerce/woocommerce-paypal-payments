@@ -236,6 +236,21 @@ export default defineConfig< BaseExtend >( {
 			name: 'shard:subscription',
 			dependencies: [ 'setup-subscription' ],
 			testMatch: /08-subscription\/.*\.spec\.ts/,
+			// Own shards for the long specs below
+			testIgnore:
+				/08-subscription\/subscription-(express|manual-renewal)(-classic)?\.spec\.ts/,
+		},
+		{
+			name: 'shard:subscription-express',
+			dependencies: [ 'setup-subscription' ],
+			testMatch: /08-subscription\/subscription-express(-classic)?\.spec\.ts/,
+		},
+		{
+			// Changes global settings (manual renewals on, vaulting off), so it runs on its own site in CI
+			name: 'shard:subscription-manual-renewal',
+			dependencies: [ 'setup-subscription' ],
+			testMatch:
+				/08-subscription\/subscription-manual-renewal(-classic)?\.spec\.ts/,
 		},
 		{
 			name: 'shard:transaction-international',
