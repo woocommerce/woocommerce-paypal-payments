@@ -13,10 +13,6 @@ jest.mock( '../utils/errorHandler', () => ( {
 	handleError: ( ...args ) => mockHandleError( ...args ),
 } ) );
 
-jest.mock( '../tokenRefresh', () => ( {
-	releasingSdkBusy: ( sessionConfig ) => sessionConfig,
-} ) );
-
 import { createSubscriptionSession } from './subscriptionSession';
 
 const config = { ajax: {} };

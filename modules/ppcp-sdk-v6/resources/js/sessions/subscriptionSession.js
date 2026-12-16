@@ -12,7 +12,6 @@
 import { approveSubscription } from '../endpointsAdapter';
 import { refreshCartUi } from '../utils/cartUi';
 import { handleError } from '../utils/errorHandler';
-import { releasingSdkBusy } from '../tokenRefresh';
 
 /**
  * Creates a PayPal subscription session for the given page context.
@@ -53,25 +52,23 @@ export function createSubscriptionSession(
 			}
 		} );
 
-	const session = sdkInstance.createPayPalSubscriptionPaymentSession(
-		releasingSdkBusy( {
-			onApprove: ( data ) =>
-				approve( data.subscriptionId, data.orderId || session.orderId ),
+	const session = sdkInstance.createPayPalSubscriptionPaymentSession( {
+		onApprove: ( data ) =>
+			approve( data.subscriptionId, data.orderId || session.orderId ),
 
-			onCancel:
-				handlers.onCancel ||
-				( () => {
-					refreshCartUi( context );
-				} ),
+		onCancel:
+			handlers.onCancel ||
+			( () => {
+				refreshCartUi( context );
+			} ),
 
-			onError:
-				handlers.onError ||
-				( ( error ) => {
-					refreshCartUi( context );
-					handleError( error );
-				} ),
-		} )
-	);
+		onError:
+			handlers.onError ||
+			( ( error ) => {
+				refreshCartUi( context );
+				handleError( error );
+			} ),
+	} );
 
 	return session;
 }
