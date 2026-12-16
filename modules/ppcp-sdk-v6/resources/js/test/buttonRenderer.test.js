@@ -284,6 +284,60 @@ describe( 'createPreviewButton', () => {
 	} );
 } );
 
+describe( 'button type', () => {
+	test.each( [
+		[ 'paypal', undefined, 'checkout' ],
+		[ 'paypal', 'subscribe', 'subscribe' ],
+		[ 'venmo', undefined, 'checkout' ],
+		[ 'venmo', 'subscribe', 'subscribe' ],
+	] )(
+		'createMethodButton sets the %s button type for buttonType %s to %s when styles.type is checkout',
+		( method, buttonType, expected ) => {
+			const button = createMethodButton( {
+				method,
+				styles: { type: 'checkout' },
+				session: {},
+				createOrderFn: noop,
+				buttonType,
+			} );
+
+			expect( button.getAttribute( 'type' ) ).toBe( expected );
+		}
+	);
+
+	test( 'createMethodButton leaves the pay later button untyped by default', () => {
+		const button = createMethodButton( {
+			method: 'paylater',
+			styles: {},
+			session: {},
+			createOrderFn: noop,
+			payLaterDetails: { productCode: 'PAYLATER' },
+		} );
+
+		expect( button.hasAttribute( 'type' ) ).toBe( false );
+	} );
+
+	test.each( [
+		[ undefined, 'checkout' ],
+		[ 'subscribe', 'subscribe' ],
+	] )(
+		'renderButtons with buttonType %s renders the PayPal button with type %s when styles.type is checkout',
+		( buttonType, expected ) => {
+			const wrapper = document.createElement( 'div' );
+
+			const rendered = renderButtons( {
+				wrapper,
+				sessions: { paypal: {} },
+				styles: { type: 'checkout' },
+				createOrderForFunding: () => noop,
+				buttonType,
+			} );
+
+			expect( rendered[ 0 ].getAttribute( 'type' ) ).toBe( expected );
+		}
+	);
+} );
+
 describe( 'renderButtons', () => {
 	test( 'the card button is never bundled with the PayPal express buttons, even with a card session present', () => {
 		const wrapper = document.createElement( 'div' );

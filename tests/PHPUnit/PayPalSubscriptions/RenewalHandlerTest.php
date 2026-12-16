@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace WooCommerce\PayPalCommerce\PayPalSubscriptions;
 
+use ArrayObject;
 use Exception;
 use Mockery;
 use Mockery\Adapter\Phpunit\MockeryPHPUnitIntegration;
@@ -16,7 +17,9 @@ use WC_Product;
 use WC_Subscription;
 use WooCommerce\PayPalCommerce\ApiClient\Endpoint\BillingSubscriptions;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\Money;
+use WooCommerce\PayPalCommerce\ApiClient\Entity\SellerReceivableBreakdown;
 use WooCommerce\PayPalCommerce\TestCase;
+use WooCommerce\PayPalCommerce\WcGateway\Gateway\PayPalGateway;
 use function Brain\Monkey\Functions\when;
 
 /**
@@ -71,9 +74,9 @@ class RenewalHandlerTest extends TestCase
 	public function paying_subscription_provider(): array
 	{
 		return array(
-			'plan matches the product link'              => array( 'P-LINKED', $this->paypal_subscription( 'P-LINKED' ) ),
-			'product has no plan link to compare with'   => array( null, $this->paypal_subscription( 'P-ANY' ) ),
-			'plan_overridden explicitly false'           => array( 'P-LINKED', $this->paypal_subscription( 'P-LINKED', false ) ),
+			'plan matches the product link'            => array( 'P-LINKED', $this->paypal_subscription( 'P-LINKED' ) ),
+			'product has no plan link to compare with' => array( null, $this->paypal_subscription( 'P-ANY' ) ),
+			'plan_overridden explicitly false'         => array( 'P-LINKED', $this->paypal_subscription( 'P-LINKED', false ) ),
 		);
 	}
 
@@ -136,14 +139,8 @@ class RenewalHandlerTest extends TestCase
 	public function test_parent_order_sale_is_recorded_without_asking_paypal(): void
 	{
 		$subscription = $this->subscription( 'USD', null, '', time() - 60 );
-		$subscription->allows( 'get_parent' )->andReturn( 77 );
-		$subscription->allows( 'update_meta_data' );
-		$subscription->allows( 'save_meta_data' );
 
-		$parent_order = Mockery::mock( WC_Order::class );
-		$parent_order->allows( 'get_id' )->andReturn( 77 );
-		$parent_order->allows( 'save' );
-		$parent_order->allows( 'add_order_note' );
+		$parent_order = $this->parent_order( new ArrayObject() );
 		$parent_order->shouldReceive( 'set_transaction_id' )->once()->with( 'SALE-1' );
 		when( 'wc_get_order' )->justReturn( $parent_order );
 		when( 'wcs_create_renewal_order' )->alias(
@@ -155,6 +152,116 @@ class RenewalHandlerTest extends TestCase
 		$this->billing_subscriptions->shouldReceive( 'subscription' )->never();
 
 		$this->sut->process( array( $subscription ), 'SALE-1', new Money( 10.0, 'USD' ) );
+	}
+
+	/**
+	 * GIVEN a renewal sale with a PayPal fee for a subscription whose PayPal plan matches the product
+	 * WHEN the sale is processed
+	 * THEN the fee breakdown and transaction fee are stored on the new renewal order
+	 * AND the parent order is left untouched
+	 */
+	public function test_renewal_order_receives_paypal_fee_meta(): void
+	{
+		$renewal_meta  = new ArrayObject();
+		$parent_meta   = new ArrayObject();
+		$renewal_order = $this->renewal_order( $renewal_meta );
+		$this->allow_payment_handling( $renewal_order );
+		when( 'wc_get_order' )->justReturn( $this->parent_order( $parent_meta ) );
+		$this->paypal_returns( $this->paypal_subscription( 'P-LINKED' ) );
+		$breakdown = $this->make_breakdown();
+
+		$this->sut->process( array( $this->renewal_subscription( 'USD', 'P-LINKED' ) ), 'SALE-TX-1', new Money( 77.0, 'USD' ), $breakdown );
+
+		$this->assertSame( $breakdown->to_array(), $renewal_meta[ PayPalGateway::FEES_META_KEY ] );
+		$this->assertSame( '3.18', $renewal_meta['PayPal Transaction Fee'] );
+		$this->assertSame( 1, $renewal_meta['saved_meta_count'] ?? 0 );
+		$this->assertSame( array(), $parent_meta->getArrayCopy() );
+	}
+
+	/**
+	 * GIVEN a renewal sale with a PayPal fee that is put on hold because the buyer overrode the plan
+	 * WHEN the sale is processed
+	 * THEN the fee breakdown and transaction fee are still stored on the renewal order
+	 */
+	public function test_held_renewal_order_still_receives_paypal_fee_meta(): void
+	{
+		$renewal_meta  = new ArrayObject();
+		$renewal_order = $this->renewal_order( $renewal_meta );
+		$this->allow_payment_handling( $renewal_order );
+		$this->paypal_returns( $this->paypal_subscription( 'P-LINKED', true ) );
+		$breakdown = $this->make_breakdown();
+
+		$this->sut->process( array( $this->renewal_subscription( 'USD', 'P-LINKED' ) ), 'SALE-TX-1', new Money( 77.0, 'USD' ), $breakdown );
+
+		$this->assertSame( $breakdown->to_array(), $renewal_meta[ PayPalGateway::FEES_META_KEY ] );
+		$this->assertSame( '3.18', $renewal_meta['PayPal Transaction Fee'] );
+	}
+
+	/**
+	 * GIVEN a subscription whose first payment arrives right after it started and a sale with a PayPal fee
+	 * WHEN the sale is processed
+	 * THEN the fee breakdown and transaction fee are stored on the parent order
+	 */
+	public function test_parent_order_receives_paypal_fee_meta_for_first_payment(): void
+	{
+		$parent_meta  = new ArrayObject();
+		$parent_order = $this->parent_order( $parent_meta );
+		$this->allow_payment_handling( $parent_order );
+		when( 'wc_get_order' )->justReturn( $parent_order );
+		$breakdown = $this->make_breakdown();
+
+		$this->sut->process( array( $this->subscription( 'USD', null, '', time() - 60 ) ), 'SALE-TX-1', new Money( 77.0, 'USD' ), $breakdown );
+
+		$this->assertSame( $breakdown->to_array(), $parent_meta[ PayPalGateway::FEES_META_KEY ] );
+		$this->assertSame( '3.18', $parent_meta['PayPal Transaction Fee'] );
+		$this->assertSame( 1, $parent_meta['saved_meta_count'] ?? 0 );
+	}
+
+	/**
+	 * GIVEN a sale without a fee breakdown
+	 * WHEN it is processed as a renewal or as a first payment
+	 * THEN no fee meta is written to the order the payment is booked to
+	 *
+	 * @dataProvider payment_kind_provider
+	 */
+	public function test_no_fee_meta_is_written_without_breakdown( string $renewal_flag ): void
+	{
+		$renewal_meta  = new ArrayObject();
+		$parent_meta   = new ArrayObject();
+		$renewal_order = $this->renewal_order( $renewal_meta );
+		$this->allow_payment_handling( $renewal_order );
+		$parent_order = $this->parent_order( $parent_meta );
+		$this->allow_payment_handling( $parent_order );
+		when( 'wc_get_order' )->justReturn( $parent_order );
+		$this->paypal_returns( $this->paypal_subscription( 'P-LINKED' ) );
+
+		$subscription = $this->subscription( 'USD', 'P-LINKED', $renewal_flag, time() - 60 );
+
+		$this->sut->process( array( $subscription ), 'SALE-TX-1', new Money( 77.0, 'USD' ), null );
+
+		$this->assertSame( array(), $renewal_meta->getArrayCopy() );
+		$this->assertSame( array(), $parent_meta->getArrayCopy() );
+	}
+
+	public function payment_kind_provider(): array
+	{
+		return array(
+			'renewal payment' => array( 'true' ),
+			'first payment'   => array( '' ),
+		);
+	}
+
+	private function make_breakdown(): SellerReceivableBreakdown
+	{
+		return new SellerReceivableBreakdown(
+			new Money( 77.0, 'USD' ),
+			new Money( 3.18, 'USD' ),
+			null,
+			new Money( 73.82, 'USD' ),
+			null,
+			null,
+			array()
+		);
 	}
 
 	private function paypal_subscription( string $plan_id, ?bool $plan_overridden = null ): stdClass
@@ -199,6 +306,7 @@ class RenewalHandlerTest extends TestCase
 
 		$subscription = Mockery::mock( WC_Subscription::class );
 		$subscription->allows( 'get_id' )->andReturn( 5 );
+		$subscription->allows( 'get_parent' )->andReturn( 77 );
 		$subscription->allows( 'get_currency' )->andReturn( $currency );
 		$subscription->allows( 'get_payment_method' )->andReturn( 'ppcp-gateway' );
 		$subscription->allows( 'get_items' )->andReturn( array( $item ) );
@@ -206,19 +314,57 @@ class RenewalHandlerTest extends TestCase
 		$subscription->allows( 'get_meta' )->with( '_ppcp_is_subscription_renewal' )->andReturn( $renewal_flag );
 		$subscription->allows( 'get_meta' )->with( 'ppcp_subscription' )->andReturn( self::PAYPAL_SUBSCRIPTION_ID );
 		$subscription->allows( 'update_status' );
+		$subscription->allows( 'update_meta_data' );
+		$subscription->allows( 'save_meta_data' );
 
 		return $subscription;
 	}
 
-	private function renewal_order(): WC_Order
+	/**
+	 * @param ArrayObject|null $meta Receives written meta; 'saved_meta_count' counts save_meta_data() calls.
+	 */
+	private function renewal_order( ?ArrayObject $meta = null ): WC_Order
 	{
 		$renewal_order = Mockery::mock( WC_Order::class );
 		$renewal_order->allows( 'get_id' )->andReturn( 99 );
 		$renewal_order->allows( 'set_payment_method' );
 		$renewal_order->allows( 'save' );
 		$renewal_order->allows( 'add_order_note' );
+		$this->store_meta_in( $renewal_order, $meta ?? new ArrayObject() );
 		when( 'wcs_create_renewal_order' )->justReturn( $renewal_order );
 
 		return $renewal_order;
+	}
+
+	private function parent_order( ArrayObject $meta ): WC_Order
+	{
+		$parent_order = Mockery::mock( WC_Order::class );
+		$parent_order->allows( 'get_id' )->andReturn( 77 );
+		$parent_order->allows( 'save' );
+		$parent_order->allows( 'add_order_note' );
+		$this->store_meta_in( $parent_order, $meta );
+
+		return $parent_order;
+	}
+
+	private function store_meta_in( WC_Order $order, ArrayObject $meta ): void
+	{
+		$order->allows( 'update_meta_data' )->andReturnUsing(
+			static function ( $key, $value ) use ( $meta ): void {
+				$meta[ $key ] = $value;
+			}
+		);
+		$order->allows( 'save_meta_data' )->andReturnUsing(
+			static function () use ( $meta ): void {
+				$meta['saved_meta_count'] = ( $meta['saved_meta_count'] ?? 0 ) + 1;
+			}
+		);
+	}
+
+	private function allow_payment_handling( WC_Order $order ): void
+	{
+		$order->allows( 'payment_complete' );
+		$order->allows( 'update_status' );
+		$order->allows( 'set_transaction_id' );
 	}
 }
