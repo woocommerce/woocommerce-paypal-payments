@@ -26,6 +26,7 @@ import { paypalOrderToWcAddresses } from './address';
 import { prefillFromPayPalOrder } from './prefillAddresses';
 import { buildBlocksShippingHandlers } from './blocksShippingHandlers';
 import { V6ButtonContainer } from './V6ButtonContainer';
+import { savePendingAddress } from './pendingAddress';
 import { amountFromBilling } from '../utils/amount';
 import { isFreeTrialCart } from '../utils/freeTrial';
 
@@ -351,10 +352,14 @@ export function V6ExpressComponent( {
 		session,
 		styles,
 		// Free trial starts the save session with a setup token instead of an
-		// order; both resolve to the shape session.start() expects.
+		// order; both resolve to the shape session.start() expects. The order
+		// is priced from the server's cart, so it waits for an address edit.
 		createOrderFn: isFreeTrial
 			? () => createVaultSetupToken( config )
-			: () => createOrder( config, context, fundingSource ),
+			: async () => {
+					await savePendingAddress();
+					return createOrder( config, context, fundingSource );
+				},
 		payLaterDetails: eligibility?.payLaterDetails,
 		onClick,
 	} );
