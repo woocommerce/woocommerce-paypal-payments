@@ -1,6 +1,7 @@
 <?php
 
-declare (strict_types=1);
+declare(strict_types=1);
+
 namespace WooCommerce\PayPalCommerce\Vendor\Inpsyde\Modularity\Properties;
 
 class PluginProperties extends \WooCommerce\PayPalCommerce\Vendor\Inpsyde\Modularity\Properties\BaseProperties
@@ -8,6 +9,7 @@ class PluginProperties extends \WooCommerce\PayPalCommerce\Vendor\Inpsyde\Modula
     // Custom properties for Plugins
     public const PROP_NETWORK = 'network';
     public const PROP_REQUIRES_PLUGINS = 'requiresPlugins';
+
     /**
      * @see https://developer.wordpress.org/reference/functions/get_plugin_data/
      */
@@ -22,15 +24,18 @@ class PluginProperties extends \WooCommerce\PayPalCommerce\Vendor\Inpsyde\Modula
         self::PROP_VERSION => 'Version',
         self::PROP_REQUIRES_WP => 'RequiresWP',
         self::PROP_REQUIRES_PHP => 'RequiresPHP',
+
         // additional headers
         self::PROP_NETWORK => 'Network',
         self::PROP_REQUIRES_PLUGINS => 'RequiresPlugins',
     ];
+
     private string $pluginMainFile;
     private string $pluginBaseName;
     protected ?bool $isMu = null;
     protected ?bool $isActive = null;
     protected ?bool $isNetworkActive = null;
+
     /**
      * @param string $pluginMainFile
      * @return PluginProperties
@@ -39,6 +44,7 @@ class PluginProperties extends \WooCommerce\PayPalCommerce\Vendor\Inpsyde\Modula
     {
         return new self($pluginMainFile);
     }
+
     /**
      * @param string $pluginMainFile
      */
@@ -47,12 +53,14 @@ class PluginProperties extends \WooCommerce\PayPalCommerce\Vendor\Inpsyde\Modula
         if (!function_exists('get_plugin_data')) {
             require_once ABSPATH . 'wp-admin/includes/plugin.php';
         }
+
         // $markup = false, to avoid an incorrect early wptexturize call.
         // $translate = false, to avoid loading translations too early
         // @see https://core.trac.wordpress.org/ticket/49965
         // @see https://core.trac.wordpress.org/ticket/34114
-        $pluginData = (array) get_plugin_data($pluginMainFile, \false, \false);
+        $pluginData = (array) get_plugin_data($pluginMainFile, false, false);
         $properties = \WooCommerce\PayPalCommerce\Vendor\Inpsyde\Modularity\Properties\Properties::DEFAULT_PROPERTIES;
+
         // Map pluginData to internal structure.
         foreach (self::HEADERS as $key => $pluginDataKey) {
             $properties[$key] = $pluginData[$pluginDataKey] ?? '';
@@ -60,12 +68,21 @@ class PluginProperties extends \WooCommerce\PayPalCommerce\Vendor\Inpsyde\Modula
         }
         /** @var array<string, mixed> $properties */
         $properties = array_merge($properties, $pluginData);
+
         $this->pluginMainFile = wp_normalize_path($pluginMainFile);
+
         $this->pluginBaseName = plugin_basename($pluginMainFile);
         $basePath = plugin_dir_path($pluginMainFile);
         $baseUrl = plugins_url('/', $pluginMainFile);
-        parent::__construct($this->pluginBaseName, $basePath, $baseUrl, $properties);
+
+        parent::__construct(
+            $this->pluginBaseName,
+            $basePath,
+            $baseUrl,
+            $properties
+        );
     }
+
     /**
      * @return string
      */
@@ -73,21 +90,25 @@ class PluginProperties extends \WooCommerce\PayPalCommerce\Vendor\Inpsyde\Modula
     {
         return $this->pluginMainFile;
     }
+
     /**
      * @return bool
      */
     public function network(): bool
     {
-        return (bool) $this->get(self::PROP_NETWORK, \false);
+        return (bool) $this->get(self::PROP_NETWORK, false);
     }
+
     /**
      * @return string[]
      */
     public function requiresPlugins(): array
     {
         $value = $this->get(self::PROP_REQUIRES_PLUGINS);
+
         return $value && is_string($value) ? explode(',', $value) : [];
     }
+
     /**
      * @return bool
      */
@@ -99,8 +120,10 @@ class PluginProperties extends \WooCommerce\PayPalCommerce\Vendor\Inpsyde\Modula
             }
             $this->isActive = is_plugin_active($this->pluginBaseName);
         }
+
         return $this->isActive;
     }
+
     /**
      * @return bool
      */
@@ -112,8 +135,10 @@ class PluginProperties extends \WooCommerce\PayPalCommerce\Vendor\Inpsyde\Modula
             }
             $this->isNetworkActive = is_plugin_active_for_network($this->pluginBaseName);
         }
+
         return $this->isNetworkActive;
     }
+
     /**
      * @return bool
      */
@@ -123,6 +148,7 @@ class PluginProperties extends \WooCommerce\PayPalCommerce\Vendor\Inpsyde\Modula
             $muPluginDir = wp_normalize_path(WPMU_PLUGIN_DIR);
             $this->isMu = strpos($this->pluginMainFile, $muPluginDir) === 0;
         }
+
         return $this->isMu;
     }
 }

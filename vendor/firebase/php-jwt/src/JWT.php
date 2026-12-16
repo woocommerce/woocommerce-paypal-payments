@@ -11,6 +11,7 @@ use OpenSSLAsymmetricKey;
 use OpenSSLCertificate;
 use stdClass;
 use UnexpectedValueException;
+
 /**
  * JSON Web Token implementation, based on this spec:
  * https://tools.ietf.org/html/rfc7519
@@ -26,9 +27,10 @@ use UnexpectedValueException;
  */
 class JWT
 {
-    private const ASN1_INTEGER = 0x2;
+    private const ASN1_INTEGER = 0x02;
     private const ASN1_SEQUENCE = 0x10;
-    private const ASN1_BIT_STRING = 0x3;
+    private const ASN1_BIT_STRING = 0x03;
+
     /**
      * When checking nbf, iat or expiration times,
      * we want to provide some extra leeway time to
@@ -37,6 +39,7 @@ class JWT
      * @var int
      */
     public static $leeway = 0;
+
     /**
      * Allow the current timestamp to be specified.
      * Useful for fixing a value within unit testing.
@@ -45,10 +48,23 @@ class JWT
      * @var ?int
      */
     public static $timestamp = null;
+
     /**
      * @var array<string, string[]>
      */
-    public static $supported_algs = ['ES384' => ['openssl', 'SHA384'], 'ES256' => ['openssl', 'SHA256'], 'ES256K' => ['openssl', 'SHA256'], 'HS256' => ['hash_hmac', 'SHA256'], 'HS384' => ['hash_hmac', 'SHA384'], 'HS512' => ['hash_hmac', 'SHA512'], 'RS256' => ['openssl', 'SHA256'], 'RS384' => ['openssl', 'SHA384'], 'RS512' => ['openssl', 'SHA512'], 'EdDSA' => ['sodium_crypto', 'EdDSA']];
+    public static $supported_algs = [
+        'ES384' => ['openssl', 'SHA384'],
+        'ES256' => ['openssl', 'SHA256'],
+        'ES256K' => ['openssl', 'SHA256'],
+        'HS256' => ['hash_hmac', 'SHA256'],
+        'HS384' => ['hash_hmac', 'SHA384'],
+        'HS512' => ['hash_hmac', 'SHA512'],
+        'RS256' => ['openssl', 'SHA256'],
+        'RS384' => ['openssl', 'SHA384'],
+        'RS512' => ['openssl', 'SHA512'],
+        'EdDSA' => ['sodium_crypto', 'EdDSA'],
+    ];
+
     /**
      * Decodes a JWT string into a PHP object.
      *
@@ -77,10 +93,14 @@ class JWT
      * @uses jsonDecode
      * @uses urlsafeB64Decode
      */
-    public static function decode(string $jwt, $keyOrKeyArray, stdClass &$headers = null): stdClass
-    {
+    public static function decode(
+        string $jwt,
+        $keyOrKeyArray,
+        stdClass &$headers = null
+    ): stdClass {
         // Validate JWT
         $timestamp = \is_null(static::$timestamp) ? \time() : static::$timestamp;
+
         if (empty($keyOrKeyArray)) {
             throw new InvalidArgumentException('Key may not be empty');
         }
@@ -90,14 +110,14 @@ class JWT
         }
         list($headb64, $bodyb64, $cryptob64) = $tks;
         $headerRaw = static::urlsafeB64Decode($headb64);
-        if (null === $header = static::jsonDecode($headerRaw)) {
+        if (null === ($header = static::jsonDecode($headerRaw))) {
             throw new UnexpectedValueException('Invalid header encoding');
         }
         if ($headers !== null) {
             $headers = $header;
         }
         $payloadRaw = static::urlsafeB64Decode($bodyb64);
-        if (null === $payload = static::jsonDecode($payloadRaw)) {
+        if (null === ($payload = static::jsonDecode($payloadRaw))) {
             throw new UnexpectedValueException('Invalid claims encoding');
         }
         if (\is_array($payload)) {
@@ -114,42 +134,53 @@ class JWT
         if (empty(static::$supported_algs[$header->alg])) {
             throw new UnexpectedValueException('Algorithm not supported');
         }
+
         $key = self::getKey($keyOrKeyArray, property_exists($header, 'kid') ? $header->kid : null);
+
         // Check the algorithm
         if (!self::constantTimeEquals($key->getAlgorithm(), $header->alg)) {
             // See issue #351
             throw new UnexpectedValueException('Incorrect key for this algorithm');
         }
-        if (\in_array($header->alg, ['ES256', 'ES256K', 'ES384'], \true)) {
+        if (\in_array($header->alg, ['ES256', 'ES256K', 'ES384'], true)) {
             // OpenSSL expects an ASN.1 DER sequence for ES256/ES256K/ES384 signatures
             $sig = self::signatureToDER($sig);
         }
         if (!self::verify("{$headb64}.{$bodyb64}", $sig, $key->getKeyMaterial(), $header->alg)) {
             throw new \Firebase\JWT\SignatureInvalidException('Signature verification failed');
         }
+
         // Check the nbf if it is defined. This is the time that the
         // token can actually be used. If it's not yet that time, abort.
-        if (isset($payload->nbf) && floor($payload->nbf) > $timestamp + static::$leeway) {
-            $ex = new \Firebase\JWT\BeforeValidException('Cannot handle token with nbf prior to ' . \date(DateTime::ISO8601, (int) $payload->nbf));
+        if (isset($payload->nbf) && floor($payload->nbf) > ($timestamp + static::$leeway)) {
+            $ex = new \Firebase\JWT\BeforeValidException(
+                'Cannot handle token with nbf prior to ' . \date(DateTime::ISO8601, (int) $payload->nbf)
+            );
             $ex->setPayload($payload);
             throw $ex;
         }
+
         // Check that this token has been created before 'now'. This prevents
         // using tokens that have been created for later use (and haven't
         // correctly used the nbf claim).
-        if (!isset($payload->nbf) && isset($payload->iat) && floor($payload->iat) > $timestamp + static::$leeway) {
-            $ex = new \Firebase\JWT\BeforeValidException('Cannot handle token with iat prior to ' . \date(DateTime::ISO8601, (int) $payload->iat));
+        if (!isset($payload->nbf) && isset($payload->iat) && floor($payload->iat) > ($timestamp + static::$leeway)) {
+            $ex = new \Firebase\JWT\BeforeValidException(
+                'Cannot handle token with iat prior to ' . \date(DateTime::ISO8601, (int) $payload->iat)
+            );
             $ex->setPayload($payload);
             throw $ex;
         }
+
         // Check if this token has expired.
-        if (isset($payload->exp) && $timestamp - static::$leeway >= $payload->exp) {
+        if (isset($payload->exp) && ($timestamp - static::$leeway) >= $payload->exp) {
             $ex = new \Firebase\JWT\ExpiredException('Expired token');
             $ex->setPayload($payload);
             throw $ex;
         }
+
         return $payload;
     }
+
     /**
      * Converts and signs a PHP array into a JWT string.
      *
@@ -165,8 +196,13 @@ class JWT
      * @uses jsonEncode
      * @uses urlsafeB64Encode
      */
-    public static function encode(array $payload, $key, string $alg, string $keyId = null, array $head = null): string
-    {
+    public static function encode(
+        array $payload,
+        $key,
+        string $alg,
+        string $keyId = null,
+        array $head = null
+    ): string {
         $header = ['typ' => 'JWT'];
         if (isset($head) && \is_array($head)) {
             $header = \array_merge($header, $head);
@@ -179,10 +215,13 @@ class JWT
         $segments[] = static::urlsafeB64Encode((string) static::jsonEncode($header));
         $segments[] = static::urlsafeB64Encode((string) static::jsonEncode($payload));
         $signing_input = \implode('.', $segments);
+
         $signature = static::sign($signing_input, $key, $alg);
         $segments[] = static::urlsafeB64Encode($signature);
+
         return \implode('.', $segments);
     }
+
     /**
      * Sign a string with a given key and algorithm.
      *
@@ -195,8 +234,11 @@ class JWT
      *
      * @throws DomainException Unsupported algorithm or bad key was specified
      */
-    public static function sign(string $msg, $key, string $alg): string
-    {
+    public static function sign(
+        string $msg,
+        $key,
+        string $alg
+    ): string {
         if (empty(static::$supported_algs[$alg])) {
             throw new DomainException('Algorithm not supported');
         }
@@ -206,11 +248,10 @@ class JWT
                 if (!\is_string($key)) {
                     throw new InvalidArgumentException('key must be a string when using hmac');
                 }
-                return \hash_hmac($algorithm, $msg, $key, \true);
+                return \hash_hmac($algorithm, $msg, $key, true);
             case 'openssl':
                 $signature = '';
-                $success = \openssl_sign($msg, $signature, $key, $algorithm);
-                // @phpstan-ignore-line
+                $success = \openssl_sign($msg, $signature, $key, $algorithm); // @phpstan-ignore-line
                 if (!$success) {
                     throw new DomainException('OpenSSL unable to sign data');
                 }
@@ -239,8 +280,10 @@ class JWT
                     throw new DomainException($e->getMessage(), 0, $e);
                 }
         }
+
         throw new DomainException('Algorithm not supported');
     }
+
     /**
      * Verify a signature with the message, key and method. Not all methods
      * are symmetric, so we must have a separate verify and sign method.
@@ -254,24 +297,30 @@ class JWT
      *
      * @throws DomainException Invalid Algorithm, bad key, or OpenSSL failure
      */
-    private static function verify(string $msg, string $signature, $keyMaterial, string $alg): bool
-    {
+    private static function verify(
+        string $msg,
+        string $signature,
+        $keyMaterial,
+        string $alg
+    ): bool {
         if (empty(static::$supported_algs[$alg])) {
             throw new DomainException('Algorithm not supported');
         }
+
         list($function, $algorithm) = static::$supported_algs[$alg];
         switch ($function) {
             case 'openssl':
-                $success = \openssl_verify($msg, $signature, $keyMaterial, $algorithm);
-                // @phpstan-ignore-line
+                $success = \openssl_verify($msg, $signature, $keyMaterial, $algorithm); // @phpstan-ignore-line
                 if ($success === 1) {
-                    return \true;
+                    return true;
                 }
                 if ($success === 0) {
-                    return \false;
+                    return false;
                 }
                 // returns 1 on success, 0 on failure, -1 on error.
-                throw new DomainException('OpenSSL error: ' . \openssl_error_string());
+                throw new DomainException(
+                    'OpenSSL error: ' . \openssl_error_string()
+                );
             case 'sodium_crypto':
                 if (!\function_exists('sodium_crypto_sign_verify_detached')) {
                     throw new DomainException('libsodium is not available');
@@ -298,10 +347,11 @@ class JWT
                 if (!\is_string($keyMaterial)) {
                     throw new InvalidArgumentException('key must be a string when using hmac');
                 }
-                $hash = \hash_hmac($algorithm, $msg, $keyMaterial, \true);
+                $hash = \hash_hmac($algorithm, $msg, $keyMaterial, true);
                 return self::constantTimeEquals($hash, $signature);
         }
     }
+
     /**
      * Decode a JSON string into a PHP object.
      *
@@ -313,7 +363,8 @@ class JWT
      */
     public static function jsonDecode(string $input)
     {
-        $obj = \json_decode($input, \false, 512, \JSON_BIGINT_AS_STRING);
+        $obj = \json_decode($input, false, 512, JSON_BIGINT_AS_STRING);
+
         if ($errno = \json_last_error()) {
             self::handleJsonError($errno);
         } elseif ($obj === null && $input !== 'null') {
@@ -321,6 +372,7 @@ class JWT
         }
         return $obj;
     }
+
     /**
      * Encode a PHP array into a JSON string.
      *
@@ -332,7 +384,7 @@ class JWT
      */
     public static function jsonEncode(array $input): string
     {
-        if (\PHP_VERSION_ID >= 50400) {
+        if (PHP_VERSION_ID >= 50400) {
             $json = \json_encode($input, \JSON_UNESCAPED_SLASHES);
         } else {
             // PHP 5.3 only
@@ -343,11 +395,12 @@ class JWT
         } elseif ($json === 'null') {
             throw new DomainException('Null result with non-null input');
         }
-        if ($json === \false) {
+        if ($json === false) {
             throw new DomainException('Provided object could not be encoded to valid JSON');
         }
         return $json;
     }
+
     /**
      * Decode a string with URL-safe Base64.
      *
@@ -361,6 +414,7 @@ class JWT
     {
         return \base64_decode(self::convertBase64UrlToBase64($input));
     }
+
     /**
      * Convert a string in the base64url (URL-safe Base64) encoding to standard base64.
      *
@@ -380,6 +434,7 @@ class JWT
         }
         return \strtr($input, '-_', '+/');
     }
+
     /**
      * Encode a string with URL-safe Base64.
      *
@@ -391,6 +446,8 @@ class JWT
     {
         return \str_replace('=', '', \strtr(\base64_encode($input), '+/', '-_'));
     }
+
+
     /**
      * Determine if an algorithm has been provided for each Key
      *
@@ -401,23 +458,30 @@ class JWT
      *
      * @return Key
      */
-    private static function getKey($keyOrKeyArray, ?string $kid): \Firebase\JWT\Key
-    {
+    private static function getKey(
+        $keyOrKeyArray,
+        ?string $kid
+    ): \Firebase\JWT\Key {
         if ($keyOrKeyArray instanceof \Firebase\JWT\Key) {
             return $keyOrKeyArray;
         }
+
         if (empty($kid) && $kid !== '0') {
             throw new UnexpectedValueException('"kid" empty, unable to lookup correct key');
         }
+
         if ($keyOrKeyArray instanceof \Firebase\JWT\CachedKeySet) {
             // Skip "isset" check, as this will automatically refresh if not set
             return $keyOrKeyArray[$kid];
         }
+
         if (!isset($keyOrKeyArray[$kid])) {
             throw new UnexpectedValueException('"kid" invalid, unable to lookup correct key');
         }
+
         return $keyOrKeyArray[$kid];
     }
+
     /**
      * @param string $left  The string of known length to compare against
      * @param string $right The user-supplied string
@@ -429,13 +493,16 @@ class JWT
             return \hash_equals($left, $right);
         }
         $len = \min(self::safeStrlen($left), self::safeStrlen($right));
+
         $status = 0;
         for ($i = 0; $i < $len; $i++) {
-            $status |= \ord($left[$i]) ^ \ord($right[$i]);
+            $status |= (\ord($left[$i]) ^ \ord($right[$i]));
         }
-        $status |= self::safeStrlen($left) ^ self::safeStrlen($right);
-        return $status === 0;
+        $status |= (self::safeStrlen($left) ^ self::safeStrlen($right));
+
+        return ($status === 0);
     }
+
     /**
      * Helper method to create a JSON error.
      *
@@ -447,9 +514,20 @@ class JWT
      */
     private static function handleJsonError(int $errno): void
     {
-        $messages = [\JSON_ERROR_DEPTH => 'Maximum stack depth exceeded', \JSON_ERROR_STATE_MISMATCH => 'Invalid or malformed JSON', \JSON_ERROR_CTRL_CHAR => 'Unexpected control character found', \JSON_ERROR_SYNTAX => 'Syntax error, malformed JSON', \JSON_ERROR_UTF8 => 'Malformed UTF-8 characters'];
-        throw new DomainException(isset($messages[$errno]) ? $messages[$errno] : 'Unknown JSON error: ' . $errno);
+        $messages = [
+            JSON_ERROR_DEPTH => 'Maximum stack depth exceeded',
+            JSON_ERROR_STATE_MISMATCH => 'Invalid or malformed JSON',
+            JSON_ERROR_CTRL_CHAR => 'Unexpected control character found',
+            JSON_ERROR_SYNTAX => 'Syntax error, malformed JSON',
+            JSON_ERROR_UTF8 => 'Malformed UTF-8 characters' //PHP >= 5.3.3
+        ];
+        throw new DomainException(
+            isset($messages[$errno])
+            ? $messages[$errno]
+            : 'Unknown JSON error: ' . $errno
+        );
     }
+
     /**
      * Get the number of bytes in cryptographic strings.
      *
@@ -464,6 +542,7 @@ class JWT
         }
         return \strlen($str);
     }
+
     /**
      * Convert an ECDSA signature to an ASN.1 DER sequence
      *
@@ -475,9 +554,11 @@ class JWT
         // Separate the signature into r-value and s-value
         $length = max(1, (int) (\strlen($sig) / 2));
         list($r, $s) = \str_split($sig, $length);
+
         // Trim leading zeros
         $r = \ltrim($r, "\x00");
         $s = \ltrim($s, "\x00");
+
         // Convert r-value and s-value from unsigned big-endian integers to
         // signed two's complement
         if (\ord($r[0]) > 0x7f) {
@@ -486,8 +567,14 @@ class JWT
         if (\ord($s[0]) > 0x7f) {
             $s = "\x00" . $s;
         }
-        return self::encodeDER(self::ASN1_SEQUENCE, self::encodeDER(self::ASN1_INTEGER, $r) . self::encodeDER(self::ASN1_INTEGER, $s));
+
+        return self::encodeDER(
+            self::ASN1_SEQUENCE,
+            self::encodeDER(self::ASN1_INTEGER, $r) .
+            self::encodeDER(self::ASN1_INTEGER, $s)
+        );
     }
+
     /**
      * Encodes a value into a DER object.
      *
@@ -502,12 +589,16 @@ class JWT
         if ($type === self::ASN1_SEQUENCE) {
             $tag_header |= 0x20;
         }
+
         // Type
         $der = \chr($tag_header | $type);
+
         // Length
         $der .= \chr(\strlen($value));
+
         return $der . $value;
     }
+
     /**
      * Encodes signature from a DER object.
      *
@@ -522,15 +613,19 @@ class JWT
         list($offset, $_) = self::readDER($der);
         list($offset, $r) = self::readDER($der, $offset);
         list($offset, $s) = self::readDER($der, $offset);
+
         // Convert r-value and s-value from signed two's compliment to unsigned
         // big-endian integers
         $r = \ltrim($r, "\x00");
         $s = \ltrim($s, "\x00");
+
         // Pad out r and s so that they are $keySize bits long
-        $r = \str_pad($r, $keySize / 8, "\x00", \STR_PAD_LEFT);
-        $s = \str_pad($s, $keySize / 8, "\x00", \STR_PAD_LEFT);
+        $r = \str_pad($r, $keySize / 8, "\x00", STR_PAD_LEFT);
+        $s = \str_pad($s, $keySize / 8, "\x00", STR_PAD_LEFT);
+
         return $r . $s;
     }
+
     /**
      * Reads binary DER-encoded data and decodes into a single object
      *
@@ -544,21 +639,22 @@ class JWT
     {
         $pos = $offset;
         $size = \strlen($der);
-        $constructed = \ord($der[$pos]) >> 5 & 0x1;
+        $constructed = (\ord($der[$pos]) >> 5) & 0x01;
         $type = \ord($der[$pos++]) & 0x1f;
+
         // Length
         $len = \ord($der[$pos++]);
         if ($len & 0x80) {
             $n = $len & 0x1f;
             $len = 0;
             while ($n-- && $pos < $size) {
-                $len = $len << 8 | \ord($der[$pos++]);
+                $len = ($len << 8) | \ord($der[$pos++]);
             }
         }
+
         // Value
         if ($type === self::ASN1_BIT_STRING) {
-            $pos++;
-            // Skip the first contents octet (padding indicator)
+            $pos++; // Skip the first contents octet (padding indicator)
             $data = \substr($der, $pos, $len - 1);
             $pos += $len - 1;
         } elseif (!$constructed) {
@@ -567,6 +663,7 @@ class JWT
         } else {
             $data = null;
         }
+
         return [$pos, $data];
     }
 }

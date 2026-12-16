@@ -16,6 +16,7 @@ use WC_Subscriptions_Product;
 use WooCommerce\PayPalCommerce\ApiClient\Endpoint\BillingSubscriptions;
 use WooCommerce\PayPalCommerce\ApiClient\Exception\PayPalApiException;
 use WooCommerce\PayPalCommerce\ApiClient\Exception\RuntimeException;
+use WooCommerce\PayPalCommerce\ApiClient\Helper\LockHelper;
 use WooCommerce\PayPalCommerce\Assets\AssetGetter;
 use WooCommerce\PayPalCommerce\WcGateway\Helper\Environment;
 use WooCommerce\PayPalCommerce\Vendor\Inpsyde\Modularity\Module\ExecutableModule;
@@ -26,7 +27,6 @@ use WooCommerce\PayPalCommerce\Settings\Data\SettingsProvider;
 use WooCommerce\PayPalCommerce\WcGateway\Gateway\PayPalGateway;
 use WooCommerce\PayPalCommerce\WcGateway\Settings\Settings;
 use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
-use WooCommerce\PayPalCommerce\Button\Endpoint\ApproveSubscriptionEndpoint;
 use WooCommerce\PayPalCommerce\WcSubscriptions\Helper\SubscriptionHelper;
 use WP_Post;
 /**
@@ -57,10 +57,10 @@ class PayPalSubscriptionsModule implements ServiceModule, ExecutableModule
         $subscriptions_helper = $c->get('wc-subscriptions.helper');
         assert($subscriptions_helper instanceof SubscriptionHelper);
         if (!$subscriptions_helper->plugin_is_active()) {
-            return \true;
+            return true;
         }
         add_filter('woocommerce_subscription_payment_gateway_supports', function (bool $payment_gateway_supports, string $payment_gateway_feature, \WC_Subscription $wc_order): bool {
-            if (!in_array($payment_gateway_feature, array('gateway_scheduled_payments', 'subscription_date_changes', 'subscription_amount_changes', 'subscription_payment_method_change', 'subscription_payment_method_change_customer', 'subscription_payment_method_change_admin'), \true)) {
+            if (!in_array($payment_gateway_feature, array('gateway_scheduled_payments', 'subscription_date_changes', 'subscription_amount_changes', 'subscription_payment_method_change', 'subscription_payment_method_change_customer', 'subscription_payment_method_change_admin'), true)) {
                 return $payment_gateway_supports;
             }
             $subscription = wcs_get_subscription($wc_order->get_id());
@@ -72,21 +72,21 @@ class PayPalSubscriptionsModule implements ServiceModule, ExecutableModule
                 return $payment_gateway_supports;
             }
             if ($payment_gateway_feature === 'gateway_scheduled_payments') {
-                return \true;
+                return true;
             }
-            return \false;
+            return false;
         }, 100, 3);
         add_filter('woocommerce_can_subscription_be_updated_to_active', function (bool $can_be_updated, \WC_Subscription $subscription) {
             $subscription_id = $subscription->get_meta('ppcp_subscription') ?? '';
             if ($subscription_id && $subscription->get_status() === 'pending-cancel') {
-                return \true;
+                return true;
             }
             return $can_be_updated;
         }, 10, 2);
         add_filter('woocommerce_can_subscription_be_updated_to_new-payment-method', function (bool $can_be_updated, \WC_Subscription $subscription) {
             $subscription_id = $subscription->get_meta('ppcp_subscription') ?? '';
             if ($subscription_id) {
-                return \false;
+                return false;
             }
             return $can_be_updated;
         }, 10, 2);
@@ -137,25 +137,25 @@ class PayPalSubscriptionsModule implements ServiceModule, ExecutableModule
                 $product = wc_get_product($product_id);
                 if (!$product instanceof WC_Product) {
                     wc_add_notice(__('Cannot add this product to cart (invalid product).', 'woocommerce-paypal-payments'), 'error');
-                    return \false;
+                    return false;
                 }
                 $subscriptions_mode = $this->get_subscriptions_mode($c);
                 $is_paypal_subscription = static function ($product) use ($subscriptions_mode): bool {
-                    return $product && in_array($product->get_type(), array('subscription', 'variable-subscription'), \true) && 'subscriptions_api' === $subscriptions_mode && $product->get_meta('_ppcp_enable_subscription_product', \true) === 'yes';
+                    return $product && in_array($product->get_type(), array('subscription', 'variable-subscription'), true) && 'subscriptions_api' === $subscriptions_mode && $product->get_meta('_ppcp_enable_subscription_product', true) === 'yes';
                 };
                 if ($is_paypal_subscription($product)) {
                     if (!$product->get_sold_individually()) {
-                        $product->set_sold_individually(\true);
+                        $product->set_sold_individually(true);
                         $product->save();
                     }
                     wc_add_notice(__('You cannot add a PayPal Subscription product to a cart with other items.', 'woocommerce-paypal-payments'), 'error');
-                    return \false;
+                    return false;
                 }
                 foreach (WC()->cart->get_cart() as $cart_item) {
                     $cart_product = wc_get_product($cart_item['product_id']);
                     if ($is_paypal_subscription($cart_product)) {
                         wc_add_notice(__('You can only have one PayPal Subscription product in your cart.', 'woocommerce-paypal-payments'), 'error');
-                        return \false;
+                        return false;
                     }
                 }
                 return $passed_validation;
@@ -198,7 +198,7 @@ class PayPalSubscriptionsModule implements ServiceModule, ExecutableModule
              */
             function ($id) use ($c) {
                 $subscription = wcs_get_subscription($id);
-                if ($subscription === \false) {
+                if ($subscription === false) {
                     return;
                 }
                 $subscription_id = $subscription->get_meta('ppcp_subscription') ?? '';
@@ -376,12 +376,12 @@ class PayPalSubscriptionsModule implements ServiceModule, ExecutableModule
                     return;
                 }
                 $subscription_mode = $this->get_subscriptions_mode($c);
-                if (!in_array($hook, array('post.php', 'post-new.php'), \true) || $subscription_mode !== 'subscriptions_api') {
+                if (!in_array($hook, array('post.php', 'post-new.php'), true) || $subscription_mode !== 'subscriptions_api') {
                     return;
                 }
                 $asset_getter = $c->get('paypal-subscriptions.asset_getter');
                 assert($asset_getter instanceof AssetGetter);
-                wp_enqueue_script('ppcp-paypal-subscription', $asset_getter->get_asset_url('paypal-subscription.js'), array('jquery'), $c->get('ppcp.asset-version'), \true);
+                wp_enqueue_script('ppcp-paypal-subscription', $asset_getter->get_asset_url('paypal-subscription.js'), array('jquery'), $c->get('ppcp.asset-version'), true);
                 wp_set_script_translations('ppcp-paypal-subscription', 'woocommerce-paypal-payments');
                 $product = wc_get_product();
                 if (!$product) {
@@ -421,17 +421,39 @@ class PayPalSubscriptionsModule implements ServiceModule, ExecutableModule
             30,
             2
         );
-        return \true;
+        return true;
     }
     /**
-     * @throws RuntimeException When subscription status is not valid.
+     * @throws RuntimeException When the PayPal subscription does not pay for its plan.
      */
-    private function validate_subscription_status(BillingSubscriptions $subscriptions_endpoint, string $paypal_subscription_id): void
+    private function validate_subscription_status(BillingSubscriptions $subscriptions_endpoint, string $paypal_subscription_id): \stdClass
     {
         $subscription = $subscriptions_endpoint->subscription($paypal_subscription_id);
-        $status = $subscription->status ?? '';
-        if (!in_array($status, ApproveSubscriptionEndpoint::VALID_SUBSCRIPTION_STATUSES, \true)) {
-            throw new RuntimeException("PayPal subscription {$paypal_subscription_id} has invalid status: {$status}");
+        $subscriptions_helper = $this->container->get('wc-subscriptions.helper');
+        assert($subscriptions_helper instanceof SubscriptionHelper);
+        if (!$subscriptions_helper->paypal_subscription_pays_for_plan($subscription)) {
+            $status = (string) ($subscription->status ?? '');
+            throw new RuntimeException("PayPal subscription {$paypal_subscription_id} does not pay for its plan (status: {$status})");
+        }
+        return $subscription;
+    }
+    /**
+     * The order must hold exactly one unit of the product linked to the subscription's plan,
+     * because the PayPal subscription pays for that product only.
+     *
+     * @throws RuntimeException When the order does not hold exactly one unit of the product linked to the plan.
+     */
+    private function validate_order_matches_plan(\WC_Order $wc_order, string $plan_id): void
+    {
+        $items = $wc_order->get_items();
+        $item = reset($items);
+        if (count($items) !== 1 || !$item instanceof \WC_Order_Item_Product || (float) $item->get_quantity() !== 1.0) {
+            throw new RuntimeException("WC order {$wc_order->get_id()} does not hold a single subscription product");
+        }
+        $product = $item->get_product();
+        $plan_meta = $product instanceof WC_Product ? $product->get_meta('ppcp_subscription_plan') : null;
+        if ('' === $plan_id || !is_array($plan_meta) || ($plan_meta['id'] ?? '') !== $plan_id) {
+            throw new RuntimeException("PayPal plan {$plan_id} does not belong to the product of WC order {$wc_order->get_id()}");
         }
     }
     /**
@@ -466,31 +488,51 @@ class PayPalSubscriptionsModule implements ServiceModule, ExecutableModule
         $subscriptions_endpoint = $this->container->get('api.endpoint.billing-subscriptions');
         assert($subscriptions_endpoint instanceof BillingSubscriptions);
         try {
-            $this->validate_subscription_status($subscriptions_endpoint, $paypal_subscription_id);
+            $subscription = $this->validate_subscription_status($subscriptions_endpoint, $paypal_subscription_id);
+            $this->validate_order_matches_plan($wc_order, (string) ($subscription->plan_id ?? ''));
         } catch (Exception $exception) {
             $logger = $this->container->get('woocommerce.logger.woocommerce');
             assert($logger instanceof LoggerInterface);
             $logger->error('Subscription validation failed during payment: ' . $exception->getMessage());
             throw new RuntimeException('Subscription could not be validated. Please approve the payment again.');
         }
-        $order = $this->container->get('session.handler')->order();
-        $gateway->add_paypal_meta($wc_order, $order, $this->container->get('settings.environment'));
-        $subscriptions = function_exists('wcs_get_subscriptions_for_order') ? wcs_get_subscriptions_for_order($wc_order) : array();
-        foreach ($subscriptions as $subscription) {
-            $subscription->update_meta_data('ppcp_subscription', $paypal_subscription_id);
-            $subscription->save();
-            // translators: %s PayPal Subscription id.
-            $subscription->add_order_note(sprintf(__('PayPal subscription %s added.', 'woocommerce-paypal-payments'), $paypal_subscription_id));
+        $subscriptions_helper = $this->container->get('wc-subscriptions.helper');
+        assert($subscriptions_helper instanceof SubscriptionHelper);
+        $lock = $this->container->get('api.helper.lock');
+        assert($lock instanceof LockHelper);
+        // The linked check and the ppcp_subscription meta write below must not interleave
+        // across requests, so only one request at a time turns a PayPal subscription into a paid order.
+        $lock_name = 'paypal_subscription_' . $paypal_subscription_id;
+        if (!$lock->acquire($lock_name)) {
+            throw new RuntimeException('Subscription is being processed. Please approve the payment again.');
         }
-        $transaction_id = $gateway->get_paypal_order_transaction_id($order);
-        if ($transaction_id) {
-            $gateway->update_transaction_id($transaction_id, $wc_order, $this->container->get('woocommerce.logger.woocommerce'));
+        try {
+            // Reject if the PayPal subscription already paid for another order. Covers the checkout
+            // path that does not go through Pay Now, and a session armed before the first order completed.
+            if ($subscriptions_helper->paypal_subscription_is_linked($paypal_subscription_id)) {
+                throw new RuntimeException('Subscription was already used for an order. Please approve the payment again.');
+            }
+            $order = $this->container->get('session.handler')->order();
+            $gateway->add_paypal_meta($wc_order, $order, $this->container->get('settings.environment'));
+            $subscriptions = function_exists('wcs_get_subscriptions_for_order') ? wcs_get_subscriptions_for_order($wc_order) : array();
+            foreach ($subscriptions as $subscription) {
+                $subscription->update_meta_data('ppcp_subscription', $paypal_subscription_id);
+                $subscription->save();
+                // translators: %s PayPal Subscription id.
+                $subscription->add_order_note(sprintf(__('PayPal subscription %s added.', 'woocommerce-paypal-payments'), $paypal_subscription_id));
+            }
+            $transaction_id = $gateway->get_paypal_order_transaction_id($order);
+            if ($transaction_id) {
+                $gateway->update_transaction_id($transaction_id, $wc_order, $this->container->get('woocommerce.logger.woocommerce'));
+            }
+            $wc_order->payment_complete();
+            // Clear the subscription session entries once the order is paid.
+            \WC()->session->set('ppcp_subscription_id', null);
+            \WC()->session->set('ppcp_subscription_cart_hash', null);
+        } finally {
+            $lock->release($lock_name);
         }
-        $wc_order->payment_complete();
-        // Single-use: clear session entries so this approval cannot be replayed.
-        \WC()->session->set('ppcp_subscription_id', null);
-        \WC()->session->set('ppcp_subscription_cart_hash', null);
-        return \false;
+        return false;
     }
     /**
      * Clears ppcp_subscription_id and ppcp_subscription_cart_hash from session on cart change.
@@ -523,9 +565,15 @@ class PayPalSubscriptionsModule implements ServiceModule, ExecutableModule
             return;
         }
         if (!$product->get_sold_individually()) {
-            $product->set_sold_individually(\true);
+            $product->set_sold_individually(true);
         }
         $product->save();
+        // WooCommerce reads "sold individually" of a variation from its parent product.
+        $parent = $product->get_type() === 'subscription_variation' ? wc_get_product($product->get_parent_id()) : null;
+        if ($parent instanceof WC_Product && !$parent->get_sold_individually()) {
+            $parent->set_sold_individually(true);
+            $parent->save();
+        }
         if ($product->get_type() === 'subscription' || $product->get_type() === 'subscription_variation') {
             if ($product->meta_exists('ppcp_subscription_product') && $product->meta_exists('ppcp_subscription_plan')) {
                 $subscriptions_api_handler->update_product($product);
@@ -569,7 +617,7 @@ class PayPalSubscriptionsModule implements ServiceModule, ExecutableModule
             '</label>'
         );
         $plan_id = $subscription_plan['id'] ?? '';
-        echo '<input type="checkbox" id="ppcp_enable_subscription_product-' . esc_attr((string) $product->get_id()) . '" data-subs-plan="' . esc_attr((string) $plan_id) . '" name="_ppcp_enable_subscription_product" value="yes" ' . checked($enable_subscription_product, 'yes', \false) . '/>';
+        echo '<input type="checkbox" id="ppcp_enable_subscription_product-' . esc_attr((string) $product->get_id()) . '" data-subs-plan="' . esc_attr((string) $plan_id) . '" name="_ppcp_enable_subscription_product" value="yes" ' . checked($enable_subscription_product, 'yes', false) . '/>';
         echo sprintf(
             // translators: %1$s and %2$s are label open and close tags.
             esc_html__('%1$sConnect Product to PayPal Subscriptions Plan%2$s', 'woocommerce-paypal-payments'),
