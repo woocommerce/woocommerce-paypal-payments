@@ -85,6 +85,17 @@ class VaultComponentModule implements ServiceModule, ExecutableModule {
 				if ( $free_trial_helper->is_free_trial_cart() ) {
 					return $html;
 				}
+
+				// The v6 saved method builds its order from the cart, so it renders on
+				// checkout only. The order-pay page (pay for order, change payment
+				// method) keeps the native label.
+				if ( is_checkout_pay_page() && $c->has( 'sdk-v6.owns-current-page' ) ) {
+					$v6_owns_current_page = $c->get( 'sdk-v6.owns-current-page' );
+					assert( is_callable( $v6_owns_current_page ) );
+					if ( $v6_owns_current_page() ) {
+						return $html;
+					}
+				}
 				$vault_injected = true;
 				$html           = preg_replace( '/<label\b/', '<label style="display:none"', $html, 1 ) ?? $html;
 				return str_replace( '</li>', '<div id="ppcp-vault-component"></div></li>', $html );
