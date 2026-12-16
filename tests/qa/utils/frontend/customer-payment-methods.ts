@@ -118,6 +118,15 @@ export class CustomerPaymentMethods extends CustomerPaymentMethodsBase {
 
 	// Assertions
 
+	// Opens My Account > Payment methods and asserts nothing is saved
+	assertNoSavedMethods = async () => {
+		await this.visit();
+		await expect(
+			this.noSavedMethodsMessage(),
+			'Assert no saved payment methods'
+		).toBeVisible();
+	};
+
 	// Asserts the method is listed exactly once (not saved again)
 	assertSavedOnce = async ( payment: Pcp.Payment ) => {
 		await this.assertIsSavedPaymentMethod( payment );

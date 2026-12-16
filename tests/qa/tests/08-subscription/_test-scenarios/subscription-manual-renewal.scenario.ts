@@ -11,7 +11,6 @@ import {
 	assertGuestAccountCreated,
 	Checkout,
 	ClassicCheckout,
-	CustomerPaymentMethods,
 	CustomerSubscriptions,
 	expect,
 	getTestTitle,
@@ -248,7 +247,7 @@ export const testManualRenewalFirstOrder = (
 					subscriptionId
 				);
 
-				await assertNoSavedMethods( customerPaymentMethods );
+				await customerPaymentMethods.assertNoSavedMethods();
 			}
 		);
 	} );
@@ -306,7 +305,7 @@ export const testManualRenewal = ( testOrder: ShopOrder ) => {
 						await orderReceived.getSubscriptionNumber();
 				} );
 
-				await assertNoSavedMethods( customerPaymentMethods );
+				await customerPaymentMethods.assertNoSavedMethods();
 
 				await assertSubscriptionRenewsManually(
 					wooCommerceApi,
@@ -400,7 +399,7 @@ export const testManualRenewal = ( testOrder: ShopOrder ) => {
 					).toBe( 'active' );
 				} );
 
-				await assertNoSavedMethods( customerPaymentMethods );
+				await customerPaymentMethods.assertNoSavedMethods();
 			}
 		);
 	} );
@@ -431,17 +430,5 @@ const assertSubscriptionRenewsManually = async (
 			customerSubscriptions.paymentMethod(),
 			'Assert subscription renews manually'
 		).toHaveAttribute( 'data-is_manual', 'yes' );
-	} );
-};
-
-const assertNoSavedMethods = async (
-	customerPaymentMethods: CustomerPaymentMethods
-) => {
-	await test.step( 'Assert no payment method is saved', async () => {
-		await customerPaymentMethods.visit();
-		await expect(
-			customerPaymentMethods.noSavedMethodsMessage(),
-			'Assert no saved payment methods'
-		).toBeVisible();
 	} );
 };
