@@ -7,6 +7,7 @@ import { subscriptionManualRenewal } from './_test-data';
 import {
 	testManualRenewal,
 	testManualRenewalFirstOrder,
+	testRenewNow,
 	configureManualRenewalShop,
 } from './_test-scenarios';
 
@@ -21,6 +22,7 @@ const {
 	checkoutExpressPayNowOffData,
 	checkoutGatewayData,
 	renewalData,
+	renewNowData,
 } = subscriptionManualRenewal;
 
 // Classic page rows are in subscription-manual-renewal-classic.spec.ts (same shard, so one Xray import per key)
@@ -69,6 +71,13 @@ for ( const testOrder of checkoutGatewayData ) {
 
 for ( const testOrder of renewalData ) {
 	testManualRenewal( testOrder );
+}
+
+for ( const testOrder of renewNowData ) {
+	testRenewNow( testOrder, {
+		isClassicCheckout: false,
+		isManualRenewal: true,
+	} );
 }
 
 // Pay Now off: the buyer reviews and places the order on checkout

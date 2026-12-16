@@ -42,7 +42,12 @@ const titlePcp7289 =
 
 // Dataset columns: paymentMethod (pays the renewal order; the parent order is paid with PayPal on Checkout)
 const titlePcp6843 =
-	'PCP-6843 | WC subscription - Transaction - Customer - Manual renewal';
+	'PCP-6843 | WC subscription - Transaction - Customer - Manual renewal from My Account';
+
+// Dataset columns: paymentMethod, page (pays the early renewal; the parent order is paid with PayPal)
+// TODO: PayPal Subscriptions mode shows no "Renew now" button (negative test, after the PayPal Subscriptions mode rework)
+const titlePcp2586 =
+	'PCP-2586 | WC subscription - Transaction - Customer - Renew now from My Account';
 
 /**
  * Block pages
@@ -256,9 +261,43 @@ const renewalData: ShopOrder[] = [
 	},
 ];
 
+const renewNowData: ShopOrder[] = [
+	{
+		title: titlePcp2586,
+		testParameters: { paymentMethod: 'PayPal', page: 'Checkout' },
+		...subscriptionOrder,
+		payment: payments.payPalSubscription,
+		customer,
+	},
+	{
+		title: titlePcp2586,
+		testParameters: { paymentMethod: 'ACDC', page: 'Checkout' },
+		...subscriptionOrder,
+		payment: payments.acdc,
+		customer,
+	},
+];
+
 /**
  * Classic pages
  */
+
+const classicRenewNowData: ShopOrder[] = [
+	{
+		title: titlePcp2586,
+		testParameters: { paymentMethod: 'PayPal', page: 'Classic checkout' },
+		...subscriptionOrder,
+		payment: payments.payPalSubscription,
+		customer,
+	},
+	{
+		title: titlePcp2586,
+		testParameters: { paymentMethod: 'ACDC', page: 'Classic checkout' },
+		...subscriptionOrder,
+		payment: payments.acdc,
+		customer,
+	},
+];
 
 const classicCartPayNowOnData: ShopOrder[] = [
 	{
@@ -354,7 +393,9 @@ export const subscriptionManualRenewal = {
 	checkoutExpressPayNowOffData,
 	checkoutGatewayData,
 	renewalData,
+	renewNowData,
 	classicCartPayNowOnData,
 	classicCartPayNowOffData,
 	classicCheckoutGatewayData,
+	classicRenewNowData,
 };

@@ -88,6 +88,57 @@ const payPalFreeTrialRenewal: ShopOrder[] = [
 	},
 ];
 
+// Dataset columns: paymentMethod, page. "Renew now" pays with the saved method of the parent order
+const titlePcp6987 =
+	'PCP-6987 | Vaulting subscription - Transaction - Customer - Renew now from My Account';
+
+// TODO: cover "Use another payment method" on the Renew now checkout (vaulting on)
+const vaultingRenewNow: ShopOrder[] = [
+	{
+		title: titlePcp6987,
+		testParameters: { paymentMethod: 'PayPal', page: 'Checkout' },
+		...orders.default,
+		payment: payments.payPalSubscription,
+		merchant,
+		customer,
+		products: [ products.subscription100 ],
+		currency,
+	},
+	{
+		title: titlePcp6987,
+		testParameters: { paymentMethod: 'ACDC', page: 'Checkout' },
+		...orders.default,
+		payment: payments.acdc,
+		merchant,
+		customer,
+		products: [ products.subscription100 ],
+		currency,
+	},
+];
+
+const vaultingRenewNowClassic: ShopOrder[] = [
+	{
+		title: titlePcp6987,
+		testParameters: { paymentMethod: 'PayPal', page: 'Classic checkout' },
+		...orders.default,
+		payment: payments.payPalSubscription,
+		merchant,
+		customer,
+		products: [ products.subscription100 ],
+		currency,
+	},
+	{
+		title: titlePcp6987,
+		testParameters: { paymentMethod: 'ACDC', page: 'Classic checkout' },
+		...orders.default,
+		payment: payments.acdc,
+		merchant,
+		customer,
+		products: [ products.subscription100 ],
+		currency,
+	},
+];
+
 // TODO: create Xray test case
 const payPalDuplicateWebhook: ShopOrder[] = [
 	{
@@ -111,4 +162,6 @@ export const subscriptionRenewal = {
 	payPalRenewal,
 	payPalFreeTrialRenewal,
 	payPalDuplicateWebhook,
+	vaultingRenewNow,
+	vaultingRenewNowClassic,
 };
