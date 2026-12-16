@@ -24,9 +24,13 @@ const subscriptionOrder = {
 	currency: process.env.WC_DEFAULT_CURRENCY,
 };
 
-// Dataset columns: page, customerType
+// Dataset columns: page
 const titlePcp7287 =
-	'PCP-7287 | WC subscription - Transaction - Express - Pay Now Enabled - Manual renewals enabled';
+	'PCP-7287 | WC subscription - Transaction - Express - Pay Now Enabled - Manual renewals enabled - Customer';
+
+// Dataset columns: page. A guest has no account before payment, so the order is placed on Checkout
+const titlePcp6848 =
+	'PCP-6848 | WC subscription - Transaction - Express - Pay Now Enabled - Manual renewals enabled - Guest';
 
 // Dataset columns: page, customerType
 const titlePcp7288 =
@@ -46,15 +50,15 @@ const titlePcp6843 =
 
 const productPayNowOnData: ShopOrder[] = [
 	{
-		title: titlePcp7287,
-		testParameters: { page: 'Product', customerType: 'Guest' },
+		title: titlePcp6848,
+		testParameters: { page: 'Product' },
 		...subscriptionOrder,
 		payment: payments.payPalSubscription,
 		customer: guest,
 	},
 	{
 		title: titlePcp7287,
-		testParameters: { page: 'Product', customerType: 'Customer' },
+		testParameters: { page: 'Product' },
 		...subscriptionOrder,
 		payment: payments.payPalSubscription,
 		customer,
@@ -63,15 +67,15 @@ const productPayNowOnData: ShopOrder[] = [
 
 const cartPayNowOnData: ShopOrder[] = [
 	{
-		title: titlePcp7287,
-		testParameters: { page: 'Cart', customerType: 'Guest' },
+		title: titlePcp6848,
+		testParameters: { page: 'Cart' },
 		...subscriptionOrder,
 		payment: payments.payPalSubscription,
 		customer: guest,
 	},
 	{
 		title: titlePcp7287,
-		testParameters: { page: 'Cart', customerType: 'Customer' },
+		testParameters: { page: 'Cart' },
 		...subscriptionOrder,
 		payment: payments.payPalSubscription,
 		customer,
@@ -80,15 +84,15 @@ const cartPayNowOnData: ShopOrder[] = [
 
 const miniCartPayNowOnData: ShopOrder[] = [
 	{
-		title: titlePcp7287,
-		testParameters: { page: 'Mini cart', customerType: 'Guest' },
+		title: titlePcp6848,
+		testParameters: { page: 'Mini cart' },
 		...subscriptionOrder,
 		payment: payments.payPalSubscription,
 		customer: guest,
 	},
 	{
 		title: titlePcp7287,
-		testParameters: { page: 'Mini cart', customerType: 'Customer' },
+		testParameters: { page: 'Mini cart' },
 		...subscriptionOrder,
 		payment: payments.payPalSubscription,
 		customer,
@@ -97,15 +101,15 @@ const miniCartPayNowOnData: ShopOrder[] = [
 
 const checkoutExpressPayNowOnData: ShopOrder[] = [
 	{
-		title: titlePcp7287,
-		testParameters: { page: 'Checkout', customerType: 'Guest' },
+		title: titlePcp6848,
+		testParameters: { page: 'Checkout' },
 		...subscriptionOrder,
 		payment: payments.payPalSubscription,
 		customer: guest,
 	},
 	{
 		title: titlePcp7287,
-		testParameters: { page: 'Checkout', customerType: 'Customer' },
+		testParameters: { page: 'Checkout' },
 		...subscriptionOrder,
 		payment: payments.payPalSubscription,
 		customer,
@@ -258,15 +262,15 @@ const renewalData: ShopOrder[] = [
 
 const classicCartPayNowOnData: ShopOrder[] = [
 	{
-		title: titlePcp7287,
-		testParameters: { page: 'Classic cart', customerType: 'Guest' },
+		title: titlePcp6848,
+		testParameters: { page: 'Classic cart' },
 		...subscriptionOrder,
 		payment: payments.payPalSubscription,
 		customer: guest,
 	},
 	{
 		title: titlePcp7287,
-		testParameters: { page: 'Classic cart', customerType: 'Customer' },
+		testParameters: { page: 'Classic cart' },
 		...subscriptionOrder,
 		payment: payments.payPalSubscription,
 		customer,
