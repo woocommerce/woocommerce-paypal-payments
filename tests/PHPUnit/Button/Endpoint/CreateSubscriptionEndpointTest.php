@@ -71,47 +71,25 @@ class CreateSubscriptionEndpointTest extends TestCase
 	}
 
 	/**
-	 * GIVEN a cart holding a subscription variation with its own plan
+	 * GIVEN a cart holding exactly one unit of a subscription product with a PayPal plan
 	 * WHEN the shopper starts the PayPal subscription
-	 * THEN the subscription is created with the variation plan, bound to the shopper session
+	 * THEN the subscription is created with the cart's plan, bound to the shopper session
 	 * AND the response carries the new subscription id
 	 */
-	public function test_cart_variation_plan_is_used_to_create_session_bound_subscription(): void
+	public function test_cart_plan_is_used_to_create_session_bound_subscription(): void
 	{
 		$this->request_data->allows( 'read_request' )->andReturn( array() );
-		$this->subscription_helper->allows( 'paypal_subscription_variation_from_cart' )->andReturn( 'PLAN-VARIATION' );
-		$this->subscription_helper->allows( 'paypal_subscription_id' )->andReturn( 'PLAN-PRODUCT' );
+		$this->subscription_helper->allows( 'paypal_plan_id_of_only_cart_item' )->andReturn( 'PLAN-CART' );
 		$this->mock_wc_session( 'shopper-session' );
 		$this->billing_subscriptions->shouldReceive( 'create' )
 			->once()
-			->with( 'PLAN-VARIATION', 'pcp_customer_shopper-session' )
+			->with( 'PLAN-CART', 'pcp_customer_shopper-session' )
 			->andReturn( (object) array( 'id' => 'SUB-1' ) );
 
 		$this->sut()->handle_request();
 
 		$this->assertSame( array( array( 'subscription_id' => 'SUB-1' ) ), $this->success_responses );
 		$this->assertSame( array(), $this->error_responses );
-	}
-
-	/**
-	 * GIVEN a cart whose subscription has no variation plan
-	 * WHEN the shopper starts the PayPal subscription
-	 * THEN the plan of the cart's subscription product is used
-	 */
-	public function test_cart_without_variation_plan_falls_back_to_product_plan(): void
-	{
-		$this->request_data->allows( 'read_request' )->andReturn( array() );
-		$this->subscription_helper->allows( 'paypal_subscription_variation_from_cart' )->andReturn( '' );
-		$this->subscription_helper->allows( 'paypal_subscription_id' )->andReturn( 'PLAN-PRODUCT' );
-		$this->mock_wc_session( 'shopper-session' );
-		$this->billing_subscriptions->shouldReceive( 'create' )
-			->once()
-			->with( 'PLAN-PRODUCT', 'pcp_customer_shopper-session' )
-			->andReturn( (object) array( 'id' => 'SUB-2' ) );
-
-		$this->sut()->handle_request();
-
-		$this->assertSame( array( array( 'subscription_id' => 'SUB-2' ) ), $this->success_responses );
 	}
 
 	/**
@@ -122,8 +100,7 @@ class CreateSubscriptionEndpointTest extends TestCase
 	public function test_single_simple_product_plan_is_used(): void
 	{
 		$this->request_data->allows( 'read_request' )->andReturn( array( 'product_id' => 10 ) );
-		$this->subscription_helper->shouldReceive( 'paypal_subscription_variation_from_cart' )->never();
-		$this->subscription_helper->shouldReceive( 'paypal_subscription_id' )->never();
+		$this->subscription_helper->shouldReceive( 'paypal_plan_id_of_only_cart_item' )->never();
 		when( 'wc_get_product' )->justReturn( $this->product( array( 'id' => 'PLAN-SIMPLE' ) ) );
 		$this->mock_wc_session( 'shopper-session' );
 		$this->billing_subscriptions->shouldReceive( 'create' )
@@ -205,8 +182,7 @@ class CreateSubscriptionEndpointTest extends TestCase
 	{
 		$this->mode = $mode;
 		$this->request_data->allows( 'read_request' )->andReturn( array() );
-		$this->subscription_helper->allows( 'paypal_subscription_variation_from_cart' )->andReturn( 'PLAN-VARIATION' );
-		$this->subscription_helper->allows( 'paypal_subscription_id' )->andReturn( 'PLAN-PRODUCT' );
+		$this->subscription_helper->allows( 'paypal_plan_id_of_only_cart_item' )->andReturn( 'PLAN-CART' );
 		$this->mock_wc_session( 'shopper-session' );
 		$this->billing_subscriptions->shouldReceive( 'create' )->never();
 
@@ -224,7 +200,7 @@ class CreateSubscriptionEndpointTest extends TestCase
 	}
 
 	/**
-	 * GIVEN neither the cart nor the product provides a plan
+	 * GIVEN the cart does not hold exactly one unit of one subscription product with a plan, or the product provides no plan
 	 * WHEN the shopper starts a PayPal subscription
 	 * THEN no subscription is created and an error is returned
 	 *
@@ -233,8 +209,7 @@ class CreateSubscriptionEndpointTest extends TestCase
 	public function test_missing_plan_is_rejected( array $request, ?array $product_plan ): void
 	{
 		$this->request_data->allows( 'read_request' )->andReturn( $request );
-		$this->subscription_helper->allows( 'paypal_subscription_variation_from_cart' )->andReturn( '' );
-		$this->subscription_helper->allows( 'paypal_subscription_id' )->andReturn( '' );
+		$this->subscription_helper->allows( 'paypal_plan_id_of_only_cart_item' )->andReturn( '' );
 		when( 'wc_get_product' )->justReturn( $this->product( $product_plan ?? '' ) );
 		$this->mock_wc_session( 'shopper-session' );
 		$this->billing_subscriptions->shouldReceive( 'create' )->never();
@@ -247,7 +222,7 @@ class CreateSubscriptionEndpointTest extends TestCase
 	public function missing_plan_provider(): array
 	{
 		return array(
-			'cart has no plan'                  => array( array(), null ),
+			'cart is not exactly one unit of one product' => array( array(), null ),
 			'product has no plan meta'          => array( array( 'product_id' => 10 ), null ),
 			'product plan meta has no plan id'  => array( array( 'product_id' => 10 ), array( 'name' => 'x' ) ),
 		);
@@ -262,7 +237,7 @@ class CreateSubscriptionEndpointTest extends TestCase
 	public function test_paypal_api_failure_is_returned_as_error(): void
 	{
 		$this->request_data->allows( 'read_request' )->andReturn( array() );
-		$this->subscription_helper->allows( 'paypal_subscription_variation_from_cart' )->andReturn( 'PLAN-VARIATION' );
+		$this->subscription_helper->allows( 'paypal_plan_id_of_only_cart_item' )->andReturn( 'PLAN-CART' );
 		$this->mock_wc_session( 'shopper-session' );
 		$this->billing_subscriptions->allows( 'create' )->andThrow(
 			new PayPalApiException(
@@ -308,13 +283,13 @@ class CreateSubscriptionEndpointTest extends TestCase
 	public function test_subscription_is_created_without_custom_id_when_no_session_exists(): void
 	{
 		$this->request_data->allows( 'read_request' )->andReturn( array() );
-		$this->subscription_helper->allows( 'paypal_subscription_variation_from_cart' )->andReturn( 'PLAN-VARIATION' );
+		$this->subscription_helper->allows( 'paypal_plan_id_of_only_cart_item' )->andReturn( 'PLAN-CART' );
 		$wc          = new stdClass();
 		$wc->session = null;
 		when( 'WC' )->justReturn( $wc );
 		$this->billing_subscriptions->shouldReceive( 'create' )
 			->once()
-			->with( 'PLAN-VARIATION', '' )
+			->with( 'PLAN-CART', '' )
 			->andReturn( (object) array( 'id' => 'SUB-5' ) );
 
 		$this->sut()->handle_request();

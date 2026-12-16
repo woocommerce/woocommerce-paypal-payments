@@ -25,8 +25,6 @@ class ProductStatusTest extends TestCase {
 		$this->result_cache         = Mockery::mock( ProductStatusResultCache::class );
 
 		when( 'wc_string_to_bool' )->alias( static fn( $value ) => 'yes' === strtolower( $value ) );
-
-		defined( 'MINUTE_IN_SECONDS' ) || define( 'MINUTE_IN_SECONDS', 60 );
 	}
 
 	private function create_test_product_status( bool $is_connected = true ): TestProductStatus {

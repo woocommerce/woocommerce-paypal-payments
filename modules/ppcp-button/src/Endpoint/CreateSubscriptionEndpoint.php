@@ -110,8 +110,8 @@ class CreateSubscriptionEndpoint implements EndpointInterface {
 	}
 
 	/**
-	 * Resolves the plan in the same order ApproveSubscriptionEndpoint expects it,
-	 * so a subscription created here passes its plan check.
+	 * Resolves the cart's plan as ApproveSubscriptionEndpoint does, so the buyer
+	 * never approves a subscription that the approval then rejects.
 	 *
 	 * @param array $data The request data.
 	 */
@@ -121,12 +121,7 @@ class CreateSubscriptionEndpoint implements EndpointInterface {
 			return $this->product_plan_id( $product_id, absint( $data['variation_id'] ?? 0 ) );
 		}
 
-		$plan_id = $this->subscription_helper->paypal_subscription_variation_from_cart();
-		if ( ! $plan_id ) {
-			$plan_id = $this->subscription_helper->paypal_subscription_id();
-		}
-
-		return $plan_id;
+		return $this->subscription_helper->paypal_plan_id_of_only_cart_item();
 	}
 
 	/**

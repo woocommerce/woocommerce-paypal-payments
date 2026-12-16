@@ -7,6 +7,7 @@ namespace WooCommerce\PayPalCommerce\WcGateway\Endpoint;
 use Psr\Log\LoggerInterface;
 use RuntimeException;
 use WC_AJAX;
+use WP_Http;
 use WC_Order;
 use WooCommerce\PayPalCommerce\ApiClient\Authentication\Bearer;
 use WooCommerce\PayPalCommerce\ApiClient\Endpoint\RequestTrait;
@@ -101,7 +102,7 @@ class CaptureCardPayment {
 				'ppcp_resume_wc_order' => $wc_order->get_id(),
 				'ppcp_resume_nonce'    => $resume_nonce,
 			),
-			home_url( WC_AJAX::get_endpoint( ReturnUrlEndpoint::ENDPOINT ) )
+			WP_Http::make_absolute_url( WC_AJAX::get_endpoint( ReturnUrlEndpoint::ENDPOINT ), home_url() )
 		);
 
 		$card = array(
@@ -160,6 +161,7 @@ class CaptureCardPayment {
 				'Authorization'     => 'Bearer ' . $bearer->token(),
 				'Content-Type'      => 'application/json',
 				'PayPal-Request-Id' => uniqid( 'ppcp-', true ),
+				'Prefer'            => 'return=representation',
 			),
 			'body'    => wp_json_encode( $data ),
 		);

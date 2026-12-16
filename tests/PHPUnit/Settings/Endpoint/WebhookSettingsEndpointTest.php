@@ -12,7 +12,6 @@ use WooCommerce\PayPalCommerce\Settings\Endpoint\WebhookSettingsEndpoint;
 use WooCommerce\PayPalCommerce\TestCase;
 use WooCommerce\PayPalCommerce\Webhooks\IncomingWebhookEndpoint;
 use WooCommerce\PayPalCommerce\Webhooks\OwnWebhookResolver;
-use WooCommerce\PayPalCommerce\Webhooks\Status\WebhookSimulation;
 use WooCommerce\PayPalCommerce\Webhooks\WebhookRegistrar;
 use function Brain\Monkey\Functions\when;
 
@@ -27,9 +26,6 @@ class WebhookSettingsEndpointTest extends TestCase {
 	/** @var WebhookRegistrar&Mockery\MockInterface */
 	private $webhook_registrar;
 
-	/** @var WebhookSimulation&Mockery\MockInterface */
-	private $webhook_simulation;
-
 	/** @var IncomingWebhookEndpoint&Mockery\MockInterface */
 	private $incoming_webhook_endpoint;
 
@@ -42,7 +38,6 @@ class WebhookSettingsEndpointTest extends TestCase {
 
 		$this->webhook_endpoint          = Mockery::mock( WebhookEndpoint::class );
 		$this->webhook_registrar         = Mockery::mock( WebhookRegistrar::class );
-		$this->webhook_simulation        = Mockery::mock( WebhookSimulation::class );
 		$this->incoming_webhook_endpoint = Mockery::mock( IncomingWebhookEndpoint::class );
 
 		$this->incoming_webhook_endpoint->shouldReceive( 'url' )
@@ -53,7 +48,6 @@ class WebhookSettingsEndpointTest extends TestCase {
 		return new WebhookSettingsEndpoint(
 			$this->webhook_endpoint,
 			$this->webhook_registrar,
-			$this->webhook_simulation,
 			new OwnWebhookResolver( $this->incoming_webhook_endpoint )
 		);
 	}

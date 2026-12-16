@@ -119,7 +119,6 @@ class AxoManager {
 		};
 
 		if (
-			this.axoConfig?.insights?.enabled &&
 			this.axoConfig?.insights?.client_id &&
 			this.axoConfig?.insights?.session_id
 		) {
@@ -1270,6 +1269,11 @@ class AxoManager {
 								500
 							);
 						}
+
+						// Same event WooCommerce fires for a failed checkout, e.g. so reCAPTCHA falls back to v2.
+						this.$( document.body ).trigger( 'checkout_error', [
+							responseData.messages,
+						] );
 
 						log(
 							`Error sending checkout form. ${ responseData }`,

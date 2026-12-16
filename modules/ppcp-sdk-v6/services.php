@@ -180,6 +180,7 @@ return array(
 			$container->get( 'sdk-v6.card-field-styles' ),
 			$container->get( 'button.helper.disabled-funding-sources' ),
 			$container->get( 'order-endpoints.pay-now-contexts' ),
+			$container->get( 'api.helper.partner-attribution' ),
 			$container->get( 'button.early-wc-checkout-validation-enabled' )
 		);
 	},
@@ -200,13 +201,14 @@ return array(
 				&& $container->get( 'save-payment-methods.eligible' )
 				&& $settings_provider->save_card_details(),
 			$settings_provider,
-			$container->get( 'sdk-v6.card-field-styles' )
+			$container->get( 'sdk-v6.card-field-styles' ),
+			$container->get( 'api.helper.partner-attribution' ),
+			$container->get( 'wc-subscriptions.helper' )
 		);
 	},
 
 	'sdk-v6.endpoint.client-token'      => static function ( ContainerInterface $container ): ClientTokenEndpoint {
 		return new ClientTokenEndpoint(
-			$container->get( 'order-endpoints.request-data' ),
 			$container->get( 'woocommerce.logger.woocommerce' ),
 			$container->get( 'api.sdk-client-token' )
 		);

@@ -39,13 +39,8 @@ const useStoreData = () => {
 
 const useHooks = () => {
 	const { useTransient, usePersistent, dispatch, select } = useStoreData();
-	const {
-		persist,
-		authenticateWithCredentials,
-		authenticateWithOAuth,
-		startWebhookSimulation,
-		checkWebhookSimulationState,
-	} = dispatch;
+	const { persist, authenticateWithCredentials, authenticateWithOAuth } =
+		dispatch;
 
 	// Transient accessors.
 	const [ activeModal, setActiveModal ] = useTransient( 'activeModal' );
@@ -68,8 +63,6 @@ const useHooks = () => {
 		wooSettings,
 		features,
 		webhooks,
-		startWebhookSimulation,
-		checkWebhookSimulationState,
 	};
 };
 
@@ -149,19 +142,11 @@ export const useWooSettings = () => {
 };
 
 export const useWebhooks = () => {
-	const {
-		webhooks,
-		setWebhooks,
-		registerWebhooks,
-		startWebhookSimulation,
-		checkWebhookSimulationState,
-	} = useHooks();
+	const { webhooks, setWebhooks, registerWebhooks } = useHooks();
 	return {
 		webhooks,
 		setWebhooks,
 		registerWebhooks,
-		startWebhookSimulation,
-		checkWebhookSimulationState,
 	};
 };
 

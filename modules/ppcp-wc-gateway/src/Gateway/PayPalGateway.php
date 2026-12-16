@@ -14,13 +14,13 @@ use Psr\Log\LoggerInterface;
 use WC_Order;
 use WooCommerce\PayPalCommerce\ApiClient\Endpoint\OrderEndpoint;
 use WooCommerce\PayPalCommerce\ApiClient\Endpoint\PaymentTokensEndpoint;
-use WooCommerce\PayPalCommerce\ApiClient\Entity\Order;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\OrderStatus;
 use WooCommerce\PayPalCommerce\ApiClient\Exception\PayPalApiException;
 use WooCommerce\PayPalCommerce\Assets\AssetGetter;
 use WooCommerce\PayPalCommerce\Button\Helper\Context;
 use WooCommerce\PayPalCommerce\WcGateway\Helper\Environment;
 use WooCommerce\PayPalCommerce\Session\SessionHandler;
+use WooCommerce\PayPalCommerce\WcPaymentTokens\VaultCustomerOwnership;
 use WooCommerce\PayPalCommerce\WcPaymentTokens\WooCommercePaymentTokens;
 use WooCommerce\PayPalCommerce\WcSubscriptions\FreeTrialHandlerTrait;
 use WooCommerce\PayPalCommerce\WcSubscriptions\Helper\SubscriptionHelper;
@@ -46,6 +46,7 @@ use WooCommerce\PayPalCommerce\Settings\Data\SettingsProvider;
 class PayPalGateway extends \WC_Payment_Gateway {
 
 	use ProcessPaymentTrait;
+	use CaptureRetryTrait;
 	use FreeTrialHandlerTrait;
 	use OrderMetaTrait;
 	use TransactionIdHandlingTrait;
@@ -114,6 +115,8 @@ class PayPalGateway extends \WC_Payment_Gateway {
 	private PaymentTokensEndpoint $payment_tokens_endpoint;
 
 	private WooCommercePaymentTokens $wc_payment_tokens;
+
+	private VaultCustomerOwnership $vault_customer_ownership;
 
 	private bool $admin_settings_enabled;
 
@@ -207,6 +210,7 @@ class PayPalGateway extends \WC_Payment_Gateway {
 	 * @param CapturePayPalPayment     $capture_paypal_payment The PayPal vault payment capture endpoint.
 	 * @param OrderEndpoint            $order_endpoint The order endpoint.
 	 * @param Context                  $context The context helper.
+	 * @param VaultCustomerOwnership   $vault_customer_ownership The vault customer ownership.
 	 */
 	public function __construct(
 		FundingSourceRenderer $funding_source_renderer,
@@ -227,7 +231,8 @@ class PayPalGateway extends \WC_Payment_Gateway {
 		bool $admin_settings_enabled,
 		CapturePayPalPayment $capture_paypal_payment,
 		OrderEndpoint $order_endpoint,
-		Context $context
+		Context $context,
+		VaultCustomerOwnership $vault_customer_ownership
 	) {
 		$this->id                          = self::ID;
 		$this->funding_source_renderer     = $funding_source_renderer;
@@ -249,6 +254,7 @@ class PayPalGateway extends \WC_Payment_Gateway {
 		$this->capture_paypal_payment      = $capture_paypal_payment;
 		$this->order_endpoint              = $order_endpoint;
 		$this->context                     = $context;
+		$this->vault_customer_ownership    = $vault_customer_ownership;
 
 		$default_support = array(
 			'products',
@@ -508,13 +514,20 @@ class PayPalGateway extends \WC_Payment_Gateway {
 		if (
 			'card' !== $funding_source
 			&& $this->is_free_trial_order( $wc_order )
-			&& ! $this->subscription_helper->paypal_subscription_id()
+			&& ! $this->subscription_helper->paypal_plan_id_from_cart()
 		) {
 			$ppcp_guest_payment_for_free_trial = WC()->session->get( 'ppcp_guest_payment_for_free_trial' ) ?? null;
 			if ( is_object( $ppcp_guest_payment_for_free_trial ) ) {
-				$customer_id = $ppcp_guest_payment_for_free_trial->customer->id ?? '';
-				if ( $customer_id ) {
-					update_user_meta( $wc_order->get_customer_id(), '_ppcp_target_customer_id', $customer_id );
+				$customer_id = (string) ( $ppcp_guest_payment_for_free_trial->customer->id ?? '' );
+				try {
+					$this->vault_customer_ownership->assign_for_order( $wc_order, $customer_id );
+				} catch ( \RuntimeException $exception ) {
+					WC()->session->set( 'ppcp_guest_payment_for_free_trial', null );
+
+					return $this->handle_payment_failure(
+						$wc_order,
+						new Exception( __( 'Could not save your PayPal account for this order.', 'woocommerce-paypal-payments' ) )
+					);
 				}
 
 				if ( isset( $ppcp_guest_payment_for_free_trial->payment_source->paypal ) ) {
@@ -635,57 +648,9 @@ class PayPalGateway extends \WC_Payment_Gateway {
 				return $wallet_failure;
 			}
 
-			$retry_keys_messages = array(
-				'INSTRUMENT_DECLINED'   => __( 'Instrument declined.', 'woocommerce-paypal-payments' ),
-				'PAYER_ACTION_REQUIRED' => __( 'Payer action required, possibly overcharge.', 'woocommerce-paypal-payments' ),
-			);
-			$retry_errors        = array_values(
-				array_filter(
-					array_keys( $retry_keys_messages ),
-					function ( string $key ) use ( $error ): bool {
-						return $error->has_detail( $key );
-					}
-				)
-			);
-
-			if ( $retry_errors ) {
-				$retry_error_key = $retry_errors[0];
-				$retry_message   = $retry_keys_messages[ $retry_error_key ] . ' ' . ( $error->details()[0]->description ?? '' );
-
-				$this->session_handler->increment_insufficient_funding_tries();
-				if ( $this->session_handler->insufficient_funding_tries() >= 3 ) {
-					$wc_order->update_status( 'failed', $retry_message );
-
-					return $this->handle_payment_failure(
-						null,
-						new Exception(
-							__( 'Please use a different payment method.', 'woocommerce-paypal-payments' ),
-							$error->getCode(),
-							$error
-						)
-					);
-				}
-
-				$session_order = $this->session_handler->order();
-				if ( ! ( $session_order instanceof Order ) ) {
-					$wc_order->update_status( 'failed', $retry_message );
-
-					return $this->handle_payment_failure(
-						null,
-						new Exception( __( 'Payment session expired. Please try again.', 'woocommerce-paypal-payments' ) )
-					);
-				}
-
-				// The payer action or retry is still possible, so keep the order
-				// in its current status instead of failing it prematurely - only
-				// note the reason and send the customer back to complete it.
-				$wc_order->add_order_note( $retry_message );
-				$this->session_handler->replace_payer_action_order_id( $session_order->id() );
-
-				return array(
-					'result'   => 'success',
-					'redirect' => ( $this->paypal_checkout_url_factory )( $session_order->id() ),
-				);
+			$retry_response = $this->handle_capture_retry( $wc_order, $error );
+			if ( $retry_response ) {
+				return $retry_response;
 			}
 
 			return $this->handle_payment_failure(
