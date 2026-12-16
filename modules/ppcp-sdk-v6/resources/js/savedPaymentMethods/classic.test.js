@@ -44,7 +44,7 @@ const CHECKOUT_DOM = `
 function createFakeJQuery() {
 	const handlers = {};
 
-	const fakeJQuery = () => ( {
+	const fakeJQuery = ( element ) => ( {
 		on: ( eventNames, ...rest ) => {
 			const handler = rest[ rest.length - 1 ];
 			eventNames.split( /\s+/ ).forEach( ( name ) => {
@@ -52,6 +52,11 @@ function createFakeJQuery() {
 				handlers[ name ].push( handler );
 			} );
 		},
+		prop: ( name, value ) => {
+			element[ name ] = value;
+			return fakeJQuery( element );
+		},
+		trigger: ( name ) => fakeJQuery.fire( name ),
 	} );
 
 	fakeJQuery.fire = ( name ) =>
@@ -158,14 +163,17 @@ describe( 'initSavedPaymentMethod', () => {
 			expect( mockMountSavedMethod ).not.toHaveBeenCalled();
 		} );
 
-		test( 'does not mount when the selected token is not the one the config names', async () => {
-			init(
-				baseConfig( { saved_payment_methods: { wc_token_id: '7' } } )
-			);
-			await flush();
+		test.each( [ '42', 'new' ] )(
+			'mounts when the %s token radio is checked, so the row never shows up empty',
+			async ( value ) => {
+				selectToken( value );
 
-			expect( mockMountSavedMethod ).not.toHaveBeenCalled();
-		} );
+				init( baseConfig() );
+				await flush();
+
+				expect( mockMountSavedMethod ).toHaveBeenCalledTimes( 1 );
+			}
+		);
 
 		test( 'does not mount when the page has no container', async () => {
 			document.getElementById( 'ppcp-vault-component' ).remove();
@@ -176,16 +184,28 @@ describe( 'initSavedPaymentMethod', () => {
 			expect( mockMountSavedMethod ).not.toHaveBeenCalled();
 		} );
 
-		test( 'mounts once the buyer selects the saved token', async () => {
-			selectToken( 'new' );
+		test( 'mounts once the buyer selects the PayPal gateway', async () => {
+			selectGateway( 'cod' );
 			init( baseConfig() );
 			await flush();
 			expect( mockMountSavedMethod ).not.toHaveBeenCalled();
 
+			selectGateway( 'ppcp-gateway' );
+			await flush();
+
+			expect( mockMountSavedMethod ).toHaveBeenCalledTimes( 1 );
+		} );
+
+		test( 'stays mounted when the buyer switches between the saved token and a new method', async () => {
+			init( baseConfig() );
+			await flush();
+
+			selectToken( 'new' );
 			selectToken( '42' );
 			await flush();
 
 			expect( mockMountSavedMethod ).toHaveBeenCalledTimes( 1 );
+			expect( destroy ).not.toHaveBeenCalled();
 		} );
 
 		test( 'does not mount a second time while the same container stays mounted', async () => {
@@ -217,29 +237,17 @@ describe( 'initSavedPaymentMethod', () => {
 	} );
 
 	describe( 'unmounting', () => {
-		test.each( [
-			[
-				'the buyer switches to a new payment token',
-				() => selectToken( 'new' ),
-			],
-			[
-				'the buyer switches to another gateway',
-				() => selectGateway( 'cod' ),
-			],
-		] )(
-			'destroys the session and clears the order id when %s',
-			async ( label, act ) => {
-				init( baseConfig() );
-				await flush();
-				sessionHandlers.onApprove( 'ORDER-1' );
-				expect( orderIdInput() ).not.toBeNull();
+		test( 'destroys the session and clears the order id when the buyer switches to another gateway', async () => {
+			init( baseConfig() );
+			await flush();
+			sessionHandlers.onApprove( 'ORDER-1' );
+			expect( orderIdInput() ).not.toBeNull();
 
-				act();
+			selectGateway( 'cod' );
 
-				expect( destroy ).toHaveBeenCalledTimes( 1 );
-				expect( orderIdInput() ).toBeNull();
-			}
-		);
+			expect( destroy ).toHaveBeenCalledTimes( 1 );
+			expect( orderIdInput() ).toBeNull();
+		} );
 
 		test( 'discards a mount that resolves after the buyer moved on', async () => {
 			let resolveMount;
@@ -251,7 +259,7 @@ describe( 'initSavedPaymentMethod', () => {
 			);
 			init( baseConfig() );
 
-			selectToken( 'new' );
+			selectGateway( 'cod' );
 			resolveMount( { destroy } );
 			await flush();
 
@@ -300,6 +308,60 @@ describe( 'initSavedPaymentMethod', () => {
 			).not.toBeNull();
 		} );
 
+		test( 'onApprove selects the saved token radio when a new method was checked, and keeps the order id', async () => {
+			init( baseConfig() );
+			await flush();
+			selectToken( 'new' );
+
+			sessionHandlers.onApprove( 'ORDER-1' );
+
+			expect(
+				document.querySelector(
+					'input[name="wc-ppcp-gateway-payment-token"][value="42"]'
+				).checked
+			).toBe( true );
+			expect( orderIdInput().value ).toBe( 'ORDER-1' );
+		} );
+
+		test( 'selecting a new method clears the order id but keeps the component mounted', async () => {
+			init( baseConfig() );
+			await flush();
+			sessionHandlers.onApprove( 'ORDER-1' );
+
+			selectToken( 'new' );
+
+			expect( orderIdInput() ).toBeNull();
+			expect( destroy ).not.toHaveBeenCalled();
+		} );
+
+		test( 'a stale order id is cleared on load when the saved token is not selected', () => {
+			selectToken( 'new' );
+			document
+				.querySelector( 'form.checkout' )
+				.insertAdjacentHTML(
+					'beforeend',
+					'<input type="hidden" name="paypal_order_id" value="OLD" />'
+				);
+
+			init( baseConfig() );
+
+			expect( orderIdInput() ).toBeNull();
+		} );
+
+		test( 'clicking the component selects the saved token radio', async () => {
+			selectToken( 'new' );
+			init( baseConfig() );
+			await flush();
+
+			global.jQuery.fire( 'click' );
+
+			expect(
+				document.querySelector(
+					'input[name="wc-ppcp-gateway-payment-token"][value="42"]'
+				).checked
+			).toBe( true );
+		} );
+
 		test( 'onCancel removes it', async () => {
 			init( baseConfig() );
 			await flush();
@@ -346,7 +408,7 @@ describe( 'initSavedPaymentMethod', () => {
 			const label = document.querySelector( 'li label' );
 			init( baseConfig() );
 
-			selectToken( 'new' );
+			selectGateway( 'cod' );
 			rejectMount( new Error( 'sdk down' ) );
 			await flush();
 

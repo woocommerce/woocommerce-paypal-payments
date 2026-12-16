@@ -35,6 +35,8 @@ import {
  */
 function brandingElements( doc ) {
 	const mark = doc.createElement( 'paypal-monogram' );
+	// Without a color class the SDK draws the monogram in black.
+	mark.className = 'paypal-white';
 
 	const label = doc.createElement( 'strong' );
 	label.className = 'ppcp-saved-payment-method__label';

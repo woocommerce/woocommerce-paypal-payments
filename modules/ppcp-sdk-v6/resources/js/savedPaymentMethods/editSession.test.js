@@ -53,6 +53,10 @@ describe( 'mountSavedMethod', () => {
 		await mountSavedMethod( container, config, handlers );
 
 		expect( container.querySelector( 'paypal-monogram' ) ).not.toBeNull();
+		// Without this class the SDK draws a black monogram.
+		expect(
+			container.querySelector( 'paypal-monogram' ).className
+		).toBe( 'paypal-white' );
 		expect(
 			container.querySelector( '.ppcp-saved-payment-method__label' )
 				.textContent

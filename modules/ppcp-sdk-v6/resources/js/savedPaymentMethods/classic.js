@@ -3,8 +3,10 @@
  *
  * The server prints the container into the saved-token row of the buyer's
  * primary PayPal token, and leaves it out for carts that are not paid now
- * (free trials). It renders while that token is selected; an approved order id
- * travels with the checkout form as `paypal_order_id`.
+ * (free trials). It renders while the PayPal gateway is selected, also when the
+ * buyer picks a new payment method, so the row never shows up empty. An
+ * approved order id travels with the checkout form as `paypal_order_id`, and
+ * only while the saved token is selected.
  *
  * @package
  */
@@ -73,23 +75,46 @@ function revealTokenLabel( container ) {
 }
 
 /**
- * @param {Object}      config    - The wc_ppcp_sdk_v6 config object.
  * @param {HTMLElement} container - The component's container.
- * @return {boolean} Whether the buyer pays with the token the container is for.
+ * @return {boolean} Whether the buyer pays with the PayPal gateway.
  */
-function isTokenSelected( config, container ) {
+function isGatewaySelected( container ) {
 	const method = document.querySelector(
 		'input[name="payment_method"]:checked'
 	)?.value;
+
+	return method === PAYPAL_GATEWAY_ID && container.isConnected;
+}
+
+/**
+ * @param {Object} config - The wc_ppcp_sdk_v6 config object.
+ * @return {boolean} Whether the buyer's saved PayPal token is selected.
+ */
+function isTokenSelected( config ) {
 	const token = document.querySelector(
 		`${ TOKEN_INPUT_SELECTOR }:checked`
 	)?.value;
 
-	return (
-		method === PAYPAL_GATEWAY_ID &&
-		token === config.saved_payment_methods.wc_token_id &&
-		container.isConnected
+	return token === config.saved_payment_methods.wc_token_id;
+}
+
+/**
+ * Editing the saved method means paying with it, so its radio gets selected.
+ *
+ * @param {Object} config - The wc_ppcp_sdk_v6 config object.
+ */
+function selectToken( config ) {
+	if ( isTokenSelected( config ) ) {
+		return;
+	}
+
+	const radio = document.querySelector(
+		`${ TOKEN_INPUT_SELECTOR }[value="${ config.saved_payment_methods.wc_token_id }"]`
 	);
+	if ( radio ) {
+		// WooCommerce toggles the new-method fields on this change event.
+		jQuery( radio ).prop( 'checked', true ).trigger( 'change' );
+	}
 }
 
 function unmount() {
@@ -110,7 +135,10 @@ async function mount( config, container ) {
 
 	try {
 		const method = await mountSavedMethod( container, config, {
-			onApprove: setOrderId,
+			onApprove: ( orderId ) => {
+				selectToken( config );
+				setOrderId( orderId );
+			},
 			onCancel: clearOrderId,
 			onError: ( error ) => {
 				clearOrderId();
@@ -140,7 +168,12 @@ async function mount( config, container ) {
  */
 function sync( config ) {
 	const container = document.querySelector( CONTAINER_SELECTOR );
-	const show = !! container && isTokenSelected( config, container );
+	const show = !! container && isGatewaySelected( container );
+
+	// An approved order belongs to the saved token; a new method ignores it.
+	if ( ! isTokenSelected( config ) ) {
+		clearOrderId();
+	}
 
 	if ( mountedContainer && ( ! show || mountedContainer !== container ) ) {
 		unmount();
@@ -167,6 +200,9 @@ export function initSavedPaymentMethod( config ) {
 		onChange
 	);
 	jQuery( document ).on( 'change', TOKEN_INPUT_SELECTOR, onChange );
+	jQuery( document ).on( 'click', CONTAINER_SELECTOR, () =>
+		selectToken( config )
+	);
 
 	sync( config );
 }
