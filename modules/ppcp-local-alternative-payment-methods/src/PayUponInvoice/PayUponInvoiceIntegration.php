@@ -10,7 +10,7 @@ declare(strict_types=1);
 namespace WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\PayUponInvoice;
 
 use Automattic\WooCommerce\Internal\DataStores\Orders\CustomOrdersTableController;
-use Psr\Log\LoggerInterface;
+use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
 use WC_Email;
 use WC_Order;
 use WooCommerce\PayPalCommerce\ApiClient\Endpoint\PayUponInvoiceOrderEndpoint;
@@ -35,9 +35,9 @@ class PayUponInvoiceIntegration {
 
 	protected bool $is_connected;
 
-	protected PayUponInvoiceProductStatus $pui_product_status;
+	protected \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\PayUponInvoice\PayUponInvoiceProductStatus $pui_product_status;
 
-	protected PayUponInvoiceHelper $pui_helper;
+	protected \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\PayUponInvoice\PayUponInvoiceHelper $pui_helper;
 
 	protected CheckoutHelper $checkout_helper;
 
@@ -60,8 +60,8 @@ class PayUponInvoiceIntegration {
 	public function __construct(
 		PayUponInvoiceOrderEndpoint $pui_order_endpoint,
 		LoggerInterface $logger,
-		PayUponInvoiceProductStatus $pui_product_status,
-		PayUponInvoiceHelper $pui_helper,
+		\WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\PayUponInvoice\PayUponInvoiceProductStatus $pui_product_status,
+		\WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\PayUponInvoice\PayUponInvoiceHelper $pui_helper,
 		CheckoutHelper $checkout_helper,
 		CaptureFactory $capture_factory,
 		PaymentSettings $payment_settings,
@@ -85,7 +85,7 @@ class PayUponInvoiceIntegration {
 			'woocommerce_paypal_payments_payment_capture_completed_webhook_handler',
 			function ( WC_Order $wc_order, string $order_id ) {
 				try {
-					if ( $wc_order->get_payment_method() !== PayUponInvoiceGateway::ID ) {
+					if ( $wc_order->get_payment_method() !== \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\PayUponInvoice\PayUponInvoiceGateway::ID ) {
 						return;
 					}
 
@@ -139,7 +139,7 @@ class PayUponInvoiceIntegration {
 			function ( WC_Order $order, bool $sent_to_admin, bool $plain_text, $email ) {
 				if (
 					! $sent_to_admin
-					&& PayUponInvoiceGateway::ID === $order->get_payment_method()
+					&& \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\PayUponInvoice\PayUponInvoiceGateway::ID === $order->get_payment_method()
 					&& $order->has_status( 'processing' )
 					&& $email instanceof WC_Email && $email->id === 'customer_processing_order'
 				) {
@@ -209,7 +209,7 @@ class PayUponInvoiceIntegration {
 					return $description;
 				}
 
-				if ( PayUponInvoiceGateway::ID === $id ) {
+				if ( \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\PayUponInvoice\PayUponInvoiceGateway::ID === $id ) {
 					ob_start();
 
 					$site_country_code = explode( '-', get_bloginfo( 'language' ) )[0] ?? '';
@@ -231,7 +231,7 @@ class PayUponInvoiceIntegration {
 					$checkout_phone_required = $checkout_fields['billing']['billing_phone']['required'] ?? false;
 					if ( ! array_key_exists( 'billing_phone', $checkout_fields['billing'] ) || $checkout_phone_required === false ) {
 						woocommerce_form_field(
-							PayUponInvoiceGateway::PHONE_FIELD_ID,
+							\WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\PayUponInvoice\PayUponInvoiceGateway::PHONE_FIELD_ID,
 							array(
 								// phpcs:ignore WordPress.WP.I18n.TextDomainMismatch
 								'label'        => __( 'Phone', 'woocommerce' ),
@@ -283,7 +283,7 @@ class PayUponInvoiceIntegration {
 
 				// phpcs:ignore WordPress.Security.NonceVerification.Missing
 				$payment_method = wc_clean( wp_unslash( $_POST['payment_method'] ?? '' ) );
-				if ( PayUponInvoiceGateway::ID !== $payment_method ) {
+				if ( \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\PayUponInvoice\PayUponInvoiceGateway::ID !== $payment_method ) {
 					return;
 				}
 
@@ -297,7 +297,7 @@ class PayUponInvoiceIntegration {
 					$errors->add( 'validation', __( 'Invalid birth date.', 'woocommerce-paypal-payments' ) );
 				}
 
-				$national_number = $this->checkout_helper->submitted_phone( PayUponInvoiceGateway::PHONE_FIELD_ID, 'billing_phone' );
+				$national_number = $this->checkout_helper->submitted_phone( \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\PayUponInvoice\PayUponInvoiceGateway::PHONE_FIELD_ID, 'billing_phone' );
 				if ( ! $national_number ) {
 					$errors->add( 'validation', __( 'Phone field cannot be empty.', 'woocommerce-paypal-payments' ) );
 				}
@@ -333,7 +333,7 @@ class PayUponInvoiceIntegration {
 					! $this->pui_product_status->is_active()
 					|| ! $this->pui_helper->is_checkout_ready_for_pui()
 				) {
-					unset( $methods[ PayUponInvoiceGateway::ID ] );
+					unset( $methods[ \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\PayUponInvoice\PayUponInvoiceGateway::ID ] );
 				}
 
 				if (
@@ -341,7 +341,7 @@ class PayUponInvoiceIntegration {
 					isset( $_GET['pay_for_order'] ) && $_GET['pay_for_order'] === 'true'
 					&& ! $this->pui_helper->is_pay_for_order_ready_for_pui()
 				) {
-					unset( $methods[ PayUponInvoiceGateway::ID ] );
+					unset( $methods[ \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\PayUponInvoice\PayUponInvoiceGateway::ID ] );
 				}
 
 				return $methods;
@@ -351,7 +351,7 @@ class PayUponInvoiceIntegration {
 		add_action(
 			'woocommerce_update_options_checkout_ppcp-pay-upon-invoice-gateway',
 			function () {
-				$gateway = WC()->payment_gateways()->payment_gateways()[ PayUponInvoiceGateway::ID ];
+				$gateway = WC()->payment_gateways()->payment_gateways()[ \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\PayUponInvoice\PayUponInvoiceGateway::ID ];
 				if ( $gateway && $gateway->get_option( 'customer_service_instructions' ) === '' ) {
 					$gateway->update_option( 'enabled', 'no' );
 				}
@@ -375,7 +375,7 @@ class PayUponInvoiceIntegration {
 					// phpcs:ignore WordPress.Security.NonceVerification.Recommended
 					$post_id = wc_clean( wp_unslash( $_GET['id'] ?? $_GET['post'] ?? '' ) );
 					$order   = wc_get_order( $post_id );
-					if ( $order instanceof WC_Order && $order->get_payment_method() === PayUponInvoiceGateway::ID ) {
+					if ( $order instanceof WC_Order && $order->get_payment_method() === \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\PayUponInvoice\PayUponInvoiceGateway::ID ) {
 						$instructions = $order->get_meta( 'ppcp_ratepay_payment_instructions_payment_reference' );
 						if ( $instructions ) {
 							add_meta_box(

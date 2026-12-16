@@ -269,7 +269,7 @@ class PayLaterWCBlocksModule implements ServiceModule, ExecutableModule {
 					$path_to_module_js_folder . 'CartPayLaterMessagesBlock',
 					array(
 						'render_callback' => function ( array $attributes ) use ( $c ) {
-							return PayLaterWCBlocksUtils::render_paylater_block(
+							return \WooCommerce\PayPalCommerce\PayLaterWCBlocks\PayLaterWCBlocksUtils::render_paylater_block(
 								$attributes['blockId'] ?? 'woocommerce-paypal-payments/cart-paylater-messages',
 								$attributes['ppcpId'] ?? 'ppcp-cart-paylater-messages',
 								'cart',
@@ -283,7 +283,7 @@ class PayLaterWCBlocksModule implements ServiceModule, ExecutableModule {
 					$path_to_module_js_folder . 'CheckoutPayLaterMessagesBlock',
 					array(
 						'render_callback' => function ( array $attributes ) use ( $c ) {
-							return PayLaterWCBlocksUtils::render_paylater_block(
+							return \WooCommerce\PayPalCommerce\PayLaterWCBlocks\PayLaterWCBlocksUtils::render_paylater_block(
 								$attributes['blockId'] ?? 'woocommerce-paypal-payments/checkout-paylater-messages',
 								$attributes['ppcpId'] ?? 'ppcp-checkout-paylater-messages',
 								'checkout',
@@ -303,7 +303,7 @@ class PayLaterWCBlocksModule implements ServiceModule, ExecutableModule {
 			'render_block_woocommerce/cart-totals-block',
 			function ( string $block_content ) use ( $c ) {
 				if ( false === strpos( $block_content, 'woocommerce-paypal-payments/cart-paylater-messages' ) ) {
-					return PayLaterWCBlocksUtils::render_and_insert_paylater_block(
+					return \WooCommerce\PayPalCommerce\PayLaterWCBlocks\PayLaterWCBlocksUtils::render_and_insert_paylater_block(
 						$block_content,
 						'woocommerce-paypal-payments/cart-paylater-messages',
 						'ppcp-cart-paylater-messages',
@@ -324,7 +324,7 @@ class PayLaterWCBlocksModule implements ServiceModule, ExecutableModule {
 			'render_block_woocommerce/checkout-totals-block',
 			function ( string $block_content ) use ( $c ) {
 				if ( false === strpos( $block_content, 'woocommerce-paypal-payments/checkout-paylater-messages' ) ) {
-					return PayLaterWCBlocksUtils::render_and_insert_paylater_block(
+					return \WooCommerce\PayPalCommerce\PayLaterWCBlocks\PayLaterWCBlocksUtils::render_and_insert_paylater_block(
 						$block_content,
 						'woocommerce-paypal-payments/checkout-paylater-messages',
 						'ppcp-checkout-paylater-messages',

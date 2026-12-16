@@ -24,7 +24,7 @@ class AgenticSessionHandler {
 	 */
 	private const SESSION_KEY = 'ppcp_agentic';
 
-	private AgenticWcSession $session;
+	private \WooCommerce\PayPalCommerce\StoreSync\Session\AgenticWcSession $session;
 
 	public function __construct() {
 		// Include required WC files for REST context.
@@ -35,7 +35,7 @@ class AgenticSessionHandler {
 			include_once WC_ABSPATH . 'includes/wc-notice-functions.php';
 		}
 
-		$this->session = new AgenticWcSession();
+		$this->session = new \WooCommerce\PayPalCommerce\StoreSync\Session\AgenticWcSession();
 	}
 
 	/**

@@ -9,7 +9,7 @@ declare(strict_types=1);
 
 namespace WooCommerce\PayPalCommerce\Webhooks\Handler;
 
-use Psr\Log\LoggerInterface;
+use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
 use WC_Payment_Tokens;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -17,8 +17,8 @@ use WP_REST_Response;
 /**
  * Class VaultPaymentTokenDeleted
  */
-class VaultPaymentTokenDeleted implements RequestHandler {
-	use RequestHandlerTrait;
+class VaultPaymentTokenDeleted implements \WooCommerce\PayPalCommerce\Webhooks\Handler\RequestHandler {
+	use \WooCommerce\PayPalCommerce\Webhooks\Handler\RequestHandlerTrait;
 
 	/**
 	 * The logger.

@@ -73,7 +73,7 @@ class ExperienceContextBuilder {
 	public function with_default_paypal_config(
 		string $shipping_preference = ExperienceContext::SHIPPING_PREFERENCE_NO_SHIPPING,
 		string $user_action = ExperienceContext::USER_ACTION_CONTINUE
-	): ExperienceContextBuilder {
+	): \WooCommerce\PayPalCommerce\ApiClient\Factory\ExperienceContextBuilder {
 		$builder = clone $this;
 
 		$builder = $builder
@@ -93,7 +93,7 @@ class ExperienceContextBuilder {
 	/**
 	 * Uses the ReturnUrlEndpoint return URL.
 	 */
-	public function with_endpoint_return_urls(): ExperienceContextBuilder {
+	public function with_endpoint_return_urls(): \WooCommerce\PayPalCommerce\ApiClient\Factory\ExperienceContextBuilder {
 		$builder = clone $this;
 
 		$return_url = WP_Http::make_absolute_url( WC_AJAX::get_endpoint( ReturnUrlEndpoint::ENDPOINT ), home_url() );
@@ -125,7 +125,7 @@ class ExperienceContextBuilder {
 	 *
 	 * @param WC_Order $wc_order The WC order.
 	 */
-	public function with_order_return_urls( WC_Order $wc_order ): ExperienceContextBuilder {
+	public function with_order_return_urls( WC_Order $wc_order ): \WooCommerce\PayPalCommerce\ApiClient\Factory\ExperienceContextBuilder {
 		$builder = clone $this;
 
 		$url = $wc_order->get_checkout_order_received_url();
@@ -142,7 +142,7 @@ class ExperienceContextBuilder {
 	 *
 	 * @param  string $url The return URL.
 	 */
-	public function with_custom_return_url( string $url ): ExperienceContextBuilder {
+	public function with_custom_return_url( string $url ): \WooCommerce\PayPalCommerce\ApiClient\Factory\ExperienceContextBuilder {
 		$builder = clone $this;
 
 		// This URL replaces the endpoint return URL, so the secret that URL carried
@@ -166,7 +166,7 @@ class ExperienceContextBuilder {
 	 *
 	 * @param  string $url The cancel URL.
 	 */
-	public function with_custom_cancel_url( string $url ): ExperienceContextBuilder {
+	public function with_custom_cancel_url( string $url ): \WooCommerce\PayPalCommerce\ApiClient\Factory\ExperienceContextBuilder {
 		$builder = clone $this;
 
 		$builder->experience_context = $builder->experience_context
@@ -178,7 +178,7 @@ class ExperienceContextBuilder {
 	/**
 	 * Uses the current brand name from the settings.
 	 */
-	public function with_current_brand_name(): ExperienceContextBuilder {
+	public function with_current_brand_name(): \WooCommerce\PayPalCommerce\ApiClient\Factory\ExperienceContextBuilder {
 		$builder = clone $this;
 
 		$brand_name = $this->settings->brand_name();
@@ -195,7 +195,7 @@ class ExperienceContextBuilder {
 	/**
 	 * Uses the current user locale.
 	 */
-	public function with_current_locale(): ExperienceContextBuilder {
+	public function with_current_locale(): \WooCommerce\PayPalCommerce\ApiClient\Factory\ExperienceContextBuilder {
 		$builder = clone $this;
 
 		$builder->experience_context = $builder->experience_context
@@ -207,7 +207,7 @@ class ExperienceContextBuilder {
 	/**
 	 * Uses the current landing page from the settings.
 	 */
-	public function with_current_landing_page(): ExperienceContextBuilder {
+	public function with_current_landing_page(): \WooCommerce\PayPalCommerce\ApiClient\Factory\ExperienceContextBuilder {
 		$builder = clone $this;
 
 		$landing_page = $this->settings->landing_page_enum();
@@ -226,7 +226,7 @@ class ExperienceContextBuilder {
 	 *
 	 * @param string $landing_page An ExperienceContext::LANDING_PAGE_* value.
 	 */
-	public function with_landing_page( string $landing_page ): ExperienceContextBuilder {
+	public function with_landing_page( string $landing_page ): \WooCommerce\PayPalCommerce\ApiClient\Factory\ExperienceContextBuilder {
 		$builder = clone $this;
 
 		$builder->experience_context = $builder->experience_context
@@ -238,7 +238,7 @@ class ExperienceContextBuilder {
 	/**
 	 * Uses the payment method preference from the settings.
 	 */
-	public function with_current_payment_method_preference(): ExperienceContextBuilder {
+	public function with_current_payment_method_preference(): \WooCommerce\PayPalCommerce\ApiClient\Factory\ExperienceContextBuilder {
 		$builder = clone $this;
 
 		$builder->experience_context = $builder->experience_context
@@ -254,7 +254,7 @@ class ExperienceContextBuilder {
 	/**
 	 * Uses the server-side shipping callback configuration.
 	 */
-	public function with_shipping_callback(): ExperienceContextBuilder {
+	public function with_shipping_callback(): \WooCommerce\PayPalCommerce\ApiClient\Factory\ExperienceContextBuilder {
 		$builder = clone $this;
 
 		$builder->experience_context = $builder->experience_context
@@ -273,7 +273,7 @@ class ExperienceContextBuilder {
 	 *
 	 * @param string|null $preference The new preference to apply.
 	 */
-	public function with_contact_preference( ?string $preference = null ): ExperienceContextBuilder {
+	public function with_contact_preference( ?string $preference = null ): \WooCommerce\PayPalCommerce\ApiClient\Factory\ExperienceContextBuilder {
 		$builder = clone $this;
 
 		$builder->experience_context = $builder->experience_context

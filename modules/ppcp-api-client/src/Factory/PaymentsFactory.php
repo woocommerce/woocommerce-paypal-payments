@@ -48,9 +48,9 @@ class PaymentsFactory {
 	 * @param RefundFactory        $refund_factory The Refund factory.
 	 */
 	public function __construct(
-		AuthorizationFactory $authorization_factory,
-		CaptureFactory $capture_factory,
-		RefundFactory $refund_factory
+		\WooCommerce\PayPalCommerce\ApiClient\Factory\AuthorizationFactory $authorization_factory,
+		\WooCommerce\PayPalCommerce\ApiClient\Factory\CaptureFactory $capture_factory,
+		\WooCommerce\PayPalCommerce\ApiClient\Factory\RefundFactory $refund_factory
 	) {
 
 		$this->authorization_factory = $authorization_factory;

@@ -38,5 +38,5 @@ interface ShipmentFactoryInterface {
 		string $carrier,
 		string $carrier_name_other,
 		array $line_items
-	): ShipmentInterface;
+	): \WooCommerce\PayPalCommerce\OrderTracking\Shipment\ShipmentInterface;
 }

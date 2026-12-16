@@ -10,7 +10,7 @@ declare( strict_types = 1 );
 
 namespace WooCommerce\PayPalCommerce\OrderEndpoints\Endpoint;
 
-use Psr\Log\LoggerInterface;
+use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
 use WooCommerce\PayPalCommerce\Button\Endpoint\EndpointInterface;
 use WooCommerce\PayPalCommerce\Button\Exception\NonceValidationException;
 
@@ -22,10 +22,10 @@ class FrontendLogEndpoint implements EndpointInterface {
 
 	private const LEVELS = array( 'debug', 'info', 'warning', 'error' );
 
-	private RequestData $request_data;
+	private \WooCommerce\PayPalCommerce\OrderEndpoints\Endpoint\RequestData $request_data;
 	private LoggerInterface $logger;
 
-	public function __construct( RequestData $request_data, LoggerInterface $logger ) {
+	public function __construct( \WooCommerce\PayPalCommerce\OrderEndpoints\Endpoint\RequestData $request_data, LoggerInterface $logger ) {
 		$this->request_data = $request_data;
 		$this->logger       = $logger;
 	}

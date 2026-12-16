@@ -34,7 +34,7 @@ class FailureRegistry {
 	 *
 	 * @param Cache $cache The Cache.
 	 */
-	public function __construct( Cache $cache ) {
+	public function __construct( \WooCommerce\PayPalCommerce\ApiClient\Helper\Cache $cache ) {
 		$this->cache = $cache;
 	}
 

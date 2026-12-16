@@ -95,9 +95,9 @@ class Order {
 	public function __construct(
 		string $id,
 		array $purchase_units,
-		OrderStatus $order_status,
-		?PaymentSource $payment_source = null,
-		?Payer $payer = null,
+		\WooCommerce\PayPalCommerce\ApiClient\Entity\OrderStatus $order_status,
+		?\WooCommerce\PayPalCommerce\ApiClient\Entity\PaymentSource $payment_source = null,
+		?\WooCommerce\PayPalCommerce\ApiClient\Entity\Payer $payer = null,
 		string $intent = 'CAPTURE',
 		?DateTime $create_time = null,
 		?DateTime $update_time = null,
@@ -208,7 +208,7 @@ class Order {
 			'intent'         => $this->intent(),
 			'status'         => $this->status()->name(),
 			'purchase_units' => array_map(
-				static function ( PurchaseUnit $unit ): array {
+				static function ( \WooCommerce\PayPalCommerce\ApiClient\Entity\PurchaseUnit $unit ): array {
 					return $unit->to_array();
 				},
 				$this->purchase_units()

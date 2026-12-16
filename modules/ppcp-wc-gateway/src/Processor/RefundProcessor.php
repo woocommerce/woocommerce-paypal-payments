@@ -10,7 +10,7 @@ declare( strict_types=1 );
 namespace WooCommerce\PayPalCommerce\WcGateway\Processor;
 
 use Exception;
-use Psr\Log\LoggerInterface;
+use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
 use WC_Order;
 use WooCommerce\PayPalCommerce\ApiClient\Endpoint\OrderEndpoint;
 use WooCommerce\PayPalCommerce\ApiClient\Endpoint\PaymentsEndpoint;
@@ -31,7 +31,7 @@ use WooCommerce\PayPalCommerce\WcGateway\Helper\RefundFeesUpdater;
  * Class RefundProcessor
  */
 class RefundProcessor {
-	use RefundMetaTrait;
+	use \WooCommerce\PayPalCommerce\WcGateway\Processor\RefundMetaTrait;
 
 	public const REFUND_MODE_REFUND  = 'refund';
 	public const REFUND_MODE_VOID    = 'void';

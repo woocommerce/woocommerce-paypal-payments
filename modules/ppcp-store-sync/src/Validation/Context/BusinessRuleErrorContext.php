@@ -11,7 +11,7 @@ use WooCommerce\PayPalCommerce\StoreSync\Enums\ContextBusinessRuleIssue;
  *
  * All props are optional and included in to_array() only when set.
  */
-class BusinessRuleErrorContext extends IssueContext {
+class BusinessRuleErrorContext extends \WooCommerce\PayPalCommerce\StoreSync\Validation\Context\IssueContext {
 
 	public static function create_minimum_order_not_met(): self {
 		return new self( ContextBusinessRuleIssue::MINIMUM_ORDER_NOT_MET );

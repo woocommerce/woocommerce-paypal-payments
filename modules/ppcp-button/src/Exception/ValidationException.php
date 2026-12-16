@@ -12,7 +12,7 @@ namespace WooCommerce\PayPalCommerce\Button\Exception;
 /**
  * Class ValidationException
  */
-class ValidationException extends RuntimeException {
+class ValidationException extends \WooCommerce\PayPalCommerce\Button\Exception\RuntimeException {
 	/**
 	 * The error messages.
 	 *

@@ -55,10 +55,10 @@ class WebhookModule implements ServiceModule, FactoryModule, ExecutableModule {
 		);
 
 		add_action(
-			WebhookRegistrar::EVENT_HOOK,
+			\WooCommerce\PayPalCommerce\Webhooks\WebhookRegistrar::EVENT_HOOK,
 			static function () use ( $container ) {
 				$registrar = $container->get( 'webhook.registrar' );
-				assert( $registrar instanceof WebhookRegistrar );
+				assert( $registrar instanceof \WooCommerce\PayPalCommerce\Webhooks\WebhookRegistrar );
 				$registrar->register();
 			}
 		);
@@ -67,7 +67,7 @@ class WebhookModule implements ServiceModule, FactoryModule, ExecutableModule {
 			'woocommerce_paypal_payments_gateway_deactivate',
 			static function () use ( $container ) {
 				$registrar = $container->get( 'webhook.registrar' );
-				assert( $registrar instanceof WebhookRegistrar );
+				assert( $registrar instanceof \WooCommerce\PayPalCommerce\Webhooks\WebhookRegistrar );
 				$registrar->unregister();
 			}
 		);
@@ -95,7 +95,7 @@ class WebhookModule implements ServiceModule, FactoryModule, ExecutableModule {
 				set_transient( $throttle_key, true, 5 * MINUTE_IN_SECONDS );
 
 				$registrar = $container->get( 'webhook.registrar' );
-				assert( $registrar instanceof WebhookRegistrar );
+				assert( $registrar instanceof \WooCommerce\PayPalCommerce\Webhooks\WebhookRegistrar );
 				$registrar->register();
 			}
 		);
@@ -124,7 +124,7 @@ class WebhookModule implements ServiceModule, FactoryModule, ExecutableModule {
 					return;
 				}
 
-				delete_option( WebhookRegistrar::KEY );
+				delete_option( \WooCommerce\PayPalCommerce\Webhooks\WebhookRegistrar::KEY );
 			}
 		);
 
