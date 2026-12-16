@@ -158,6 +158,24 @@ class PaymentSaleCompletedTest extends TestCase
 	}
 
 	/**
+	 * GIVEN a completed USD sale whose total has fewer decimals than the currency (total "10", fee "0.59")
+	 * WHEN the webhook is handled
+	 * THEN the net amount keeps the currency precision and is 9.41, not rounded to 9
+	 */
+	public function test_whole_number_total_keeps_cents_in_net_amount(): void
+	{
+		when( 'wcs_get_subscriptions' )->justReturn( array( new stdClass() ) );
+		$received = $this->capture_process_args();
+
+		$this->sut->handle_request( $this->make_request( $this->sale_resource( '10', 'USD', '0.59', 'USD' ) ) );
+
+		$this->assertSame(
+			array( 'currency_code' => 'USD', 'value' => '9.41' ),
+			$received['breakdown']->to_array()['net_amount']
+		);
+	}
+
+	/**
 	 * GIVEN a completed sale whose fee data is missing or inconsistent
 	 * WHEN the webhook is handled
 	 * THEN the renewal handler still receives the transaction id and the sale amount, but no breakdown
