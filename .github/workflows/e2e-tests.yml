@@ -24,6 +24,7 @@ on:
           - shard:transaction-germany
           - shard:refund
           - shard:vaulting
+          - shard:vaulting-express
           - shard:subscription
           - shard:subscription-express
           - shard:subscription-manual-renewal
@@ -89,6 +90,7 @@ jobs:
             transaction-germany
             refund
             vaulting
+            vaulting-express
             subscription
             subscription-express
             subscription-manual-renewal

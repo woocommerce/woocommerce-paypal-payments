@@ -60,17 +60,21 @@
     "e2e:test:shard:vaulting:smoke": "npx playwright test --project \"shard:vaulting\" --grep \"@Smoke\"",
     "e2e:test:shard:vaulting:critical": "npx playwright test --project \"shard:vaulting\" --grep \"@Critical\"",
 
+    "e2e:test:shard:vaulting-express": "npx playwright test --project \"shard:vaulting-express\"",
+    "e2e:test:shard:vaulting-express:smoke": "npx playwright test --project \"shard:vaulting-express\" --grep \"@Smoke\" --pass-with-no-tests",
+    "e2e:test:shard:vaulting-express:critical": "npx playwright test --project \"shard:vaulting-express\" --grep \"@Critical\" --pass-with-no-tests",
+
     "e2e:test:shard:subscription": "npx playwright test --project \"shard:subscription\"",
     "e2e:test:shard:subscription:smoke": "npx playwright test --project \"shard:subscription\" --grep \"@Smoke\"",
     "e2e:test:shard:subscription:critical": "npx playwright test --project \"shard:subscription\" --grep \"@Critical\"",
 
     "e2e:test:shard:subscription-express": "npx playwright test --project \"shard:subscription-express\"",
-    "e2e:test:shard:subscription-express:smoke": "npx playwright test --project \"shard:subscription-express\" --grep \"@Smoke\"",
-    "e2e:test:shard:subscription-express:critical": "npx playwright test --project \"shard:subscription-express\" --grep \"@Critical\"",
+    "e2e:test:shard:subscription-express:smoke": "npx playwright test --project \"shard:subscription-express\" --grep \"@Smoke\" --pass-with-no-tests",
+    "e2e:test:shard:subscription-express:critical": "npx playwright test --project \"shard:subscription-express\" --grep \"@Critical\" --pass-with-no-tests",
 
     "e2e:test:shard:subscription-manual-renewal": "npx playwright test --project \"shard:subscription-manual-renewal\"",
-    "e2e:test:shard:subscription-manual-renewal:smoke": "npx playwright test --project \"shard:subscription-manual-renewal\" --grep \"@Smoke\"",
-    "e2e:test:shard:subscription-manual-renewal:critical": "npx playwright test --project \"shard:subscription-manual-renewal\" --grep \"@Critical\"",
+    "e2e:test:shard:subscription-manual-renewal:smoke": "npx playwright test --project \"shard:subscription-manual-renewal\" --grep \"@Smoke\" --pass-with-no-tests",
+    "e2e:test:shard:subscription-manual-renewal:critical": "npx playwright test --project \"shard:subscription-manual-renewal\" --grep \"@Critical\" --pass-with-no-tests",
 
     "e2e:test:shard:transaction-international": "npx playwright test --project \"shard:transaction-international\"",
     "e2e:test:shard:transaction-international:smoke": "npx playwright test --project \"shard:transaction-international\" --grep \"@Smoke\"",

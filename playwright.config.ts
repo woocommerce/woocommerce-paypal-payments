@@ -231,6 +231,15 @@ export default defineConfig< BaseExtend >( {
 			name: 'shard:vaulting',
 			dependencies: [ 'setup-vaulting' ],
 			testMatch: /07-vaulting\/.*\.spec\.ts/,
+			// Own shard for the Pay Now (express) tests below
+			grepInvert: /Pay Now (Enabled|Disabled)/,
+		},
+		{
+			// Split by title, not by file: the express keys have rows in several vaulting specs, and each key must stay in one shard (one Xray import)
+			name: 'shard:vaulting-express',
+			dependencies: [ 'setup-vaulting' ],
+			testMatch: /07-vaulting\/.*\.spec\.ts/,
+			grep: /Pay Now (Enabled|Disabled)/,
 		},
 		{
 			name: 'shard:subscription',
@@ -243,7 +252,8 @@ export default defineConfig< BaseExtend >( {
 		{
 			name: 'shard:subscription-express',
 			dependencies: [ 'setup-subscription' ],
-			testMatch: /08-subscription\/subscription-express(-classic)?\.spec\.ts/,
+			testMatch:
+				/08-subscription\/subscription-express(-classic)?\.spec\.ts/,
 		},
 		{
 			// Changes global settings (manual renewals on, vaulting off), so it runs on its own site in CI
