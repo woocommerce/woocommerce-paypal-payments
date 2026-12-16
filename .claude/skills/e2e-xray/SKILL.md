@@ -28,3 +28,15 @@ The Atlassian connector gives only Jira fields. For Xray data (steps, folders, d
 ## Changes
 
 Xray and Jira are read-only. Change a test only when the user asks for that change in this task. Otherwise draft it and ask.
+
+When the user asks for a new or reworked manual test:
+
+- Add the steps and the dataset, set status In progress, keep `Manual_Test`, and assign the test to the QA analyst.
+- Add a comment that asks for a review and names anything not checked yet. Automate the test only after the review.
+- A one-row automated run replaces all iterations of that key. Always run all automated rows of a test together.
+
+When the user asks to close a finished test:
+
+- Automated test (import check passed): replace `Manual_Test` with `Automated_Test`, and remove `Automation_Pending`.
+- Manual test (review done): keep `Manual_Test`. Add `Automation_Pending` when the test should be automated later.
+- Both: set the Assignee to null and the status to Development Done. The PCP Test workflow has no direct To be Done to Development Done transition: go to In progress first (transition id 11), then Development Done.
