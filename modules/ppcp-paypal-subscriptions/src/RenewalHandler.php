@@ -18,6 +18,8 @@ use WC_Product;
 use WC_Subscription;
 use WooCommerce\PayPalCommerce\ApiClient\Endpoint\BillingSubscriptions;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\Money;
+use WooCommerce\PayPalCommerce\ApiClient\Entity\SellerReceivableBreakdown;
+use WooCommerce\PayPalCommerce\WcGateway\Processor\FeesMetaTrait;
 use WooCommerce\PayPalCommerce\WcGateway\Processor\TransactionIdHandlingTrait;
 
 /**
@@ -26,6 +28,7 @@ use WooCommerce\PayPalCommerce\WcGateway\Processor\TransactionIdHandlingTrait;
 class RenewalHandler {
 
 	use TransactionIdHandlingTrait;
+	use FeesMetaTrait;
 
 	/**
 	 * The logger.
@@ -50,13 +53,14 @@ class RenewalHandler {
 	/**
 	 * Process subscription renewal.
 	 *
-	 * @param WC_Subscription[] $subscriptions WC Subscriptions.
-	 * @param string            $transaction_id PayPal transaction ID.
-	 * @param Money             $sale_amount The amount PayPal collected with this transaction.
+	 * @param WC_Subscription[]              $subscriptions WC Subscriptions.
+	 * @param string                         $transaction_id PayPal transaction ID.
+	 * @param Money                          $sale_amount The amount PayPal collected with this transaction.
+	 * @param SellerReceivableBreakdown|null $breakdown The sale's fee breakdown, stored on the order it is booked to.
 	 * @return void
 	 * @throws WC_Data_Exception If something goes wrong while setting payment method.
 	 */
-	public function process( array $subscriptions, string $transaction_id, Money $sale_amount ): void {
+	public function process( array $subscriptions, string $transaction_id, Money $sale_amount, ?SellerReceivableBreakdown $breakdown = null ): void {
 		foreach ( $subscriptions as $subscription ) {
 			if ( $this->is_for_renewal_order( $subscription ) ) {
 				$subscription->update_status( 'on-hold' );
@@ -95,6 +99,9 @@ class RenewalHandler {
 						);
 					}
 					$this->update_transaction_id( $transaction_id, $renewal_order, $this->logger );
+					if ( $breakdown ) {
+						$this->store_paypal_fees( $renewal_order, $breakdown );
+					}
 					break;
 				}
 			}
@@ -112,6 +119,9 @@ class RenewalHandler {
 				$subscription->update_meta_data( '_ppcp_is_subscription_renewal', 'true' );
 				$subscription->save_meta_data();
 				$this->update_transaction_id( $transaction_id, $parent_order, $this->logger );
+				if ( $breakdown ) {
+					$this->store_paypal_fees( $parent_order, $breakdown );
+				}
 			}
 		}
 	}
