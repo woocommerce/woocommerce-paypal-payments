@@ -13,7 +13,10 @@ use Exception;
 use WC_Order;
 use WooCommerce\PayPalCommerce\ApiClient\Endpoint\OrderEndpoint;
 use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
+use WooCommerce\PayPalCommerce\ApiClient\Exception\RuntimeException;
+use WooCommerce\PayPalCommerce\ApiClient\Factory\SellerReceivableBreakdownFactory;
 use WooCommerce\PayPalCommerce\WcGateway\Processor\AuthorizedPaymentsProcessor;
+use WooCommerce\PayPalCommerce\WcGateway\Processor\FeesMetaTrait;
 use WooCommerce\PayPalCommerce\WcGateway\Processor\OrderProcessingLock;
 use WooCommerce\PayPalCommerce\WcGateway\Processor\TransactionIdHandlingTrait;
 use WP_REST_Response;
@@ -25,6 +28,7 @@ class PaymentCaptureCompleted implements \WooCommerce\PayPalCommerce\Webhooks\Ha
 
 	use TransactionIdHandlingTrait;
 	use \WooCommerce\PayPalCommerce\Webhooks\Handler\RequestHandlerTrait;
+	use FeesMetaTrait;
 
 	private LoggerInterface $logger;
 
@@ -32,14 +36,18 @@ class PaymentCaptureCompleted implements \WooCommerce\PayPalCommerce\Webhooks\Ha
 
 	private OrderProcessingLock $processing_lock;
 
+	private SellerReceivableBreakdownFactory $breakdown_factory;
+
 	public function __construct(
 		LoggerInterface $logger,
 		OrderEndpoint $order_endpoint,
-		OrderProcessingLock $processing_lock
+		OrderProcessingLock $processing_lock,
+		SellerReceivableBreakdownFactory $breakdown_factory
 	) {
-		$this->logger          = $logger;
-		$this->order_endpoint  = $order_endpoint;
-		$this->processing_lock = $processing_lock;
+		$this->logger            = $logger;
+		$this->order_endpoint    = $order_endpoint;
+		$this->processing_lock   = $processing_lock;
+		$this->breakdown_factory = $breakdown_factory;
 	}
 
 	/**
@@ -129,6 +137,7 @@ class PaymentCaptureCompleted implements \WooCommerce\PayPalCommerce\Webhooks\Ha
 		$wc_order->payment_complete();
 		$wc_order->update_meta_data( AuthorizedPaymentsProcessor::CAPTURED_META_KEY, 'true' );
 		$wc_order->save();
+		$this->store_fees( $resource['seller_receivable_breakdown'] ?? null, $wc_order );
 		$this->logger->info(
 			sprintf(
 				'Order %s has been updated through PayPal',
@@ -150,6 +159,37 @@ class PaymentCaptureCompleted implements \WooCommerce\PayPalCommerce\Webhooks\Ha
 		}
 
 		return $this->success_response();
+	}
+
+	/**
+	 * Stores the fees from the capture's seller_receivable_breakdown on the order.
+	 *
+	 * @param mixed $breakdown_data The seller_receivable_breakdown from the webhook resource.
+	 */
+	private function store_fees( $breakdown_data, WC_Order $wc_order ): void {
+		if ( ! is_array( $breakdown_data ) ) {
+			return;
+		}
+
+		$breakdown_object = json_decode( (string) wp_json_encode( $breakdown_data ) );
+		if ( ! $breakdown_object instanceof \stdClass ) {
+			return;
+		}
+
+		try {
+			$breakdown = $this->breakdown_factory->from_paypal_response( $breakdown_object );
+		} catch ( RuntimeException $exception ) {
+			$this->logger->warning(
+				sprintf(
+					'Could not read the PayPal fees of WC order %1$d: %2$s',
+					$wc_order->get_id(),
+					$exception->getMessage()
+				)
+			);
+			return;
+		}
+
+		$this->store_paypal_fees( $wc_order, $breakdown );
 	}
 
 	/**

@@ -33,6 +33,7 @@ trait FeesMetaTrait {
 			$wc_order->update_meta_data( 'PayPal Transaction Fee', (string) $paypal_fee->value() );
 		}
 
-		$wc_order->save_meta_data();
+		// Not save_meta_data(): it does not trigger the HPOS compatibility sync.
+		$wc_order->save();
 	}
 }

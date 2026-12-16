@@ -107,7 +107,7 @@ return array(
 			new CheckoutPaymentApprovalReversed( $logger ),
 			new PaymentCaptureRefunded( $logger, $refund_fees_updater, $order_endpoint ),
 			new PaymentCaptureReversed( $logger, $order_endpoint ),
-			new PaymentCaptureCompleted( $logger, $order_endpoint, $processing_lock ),
+			new PaymentCaptureCompleted( $logger, $order_endpoint, $processing_lock, $container->get( 'api.factory.seller-receivable-breakdown' ) ),
 			new VaultPaymentTokenDeleted( $logger ),
 			new PaymentCapturePending( $logger, $order_endpoint ),
 			new PaymentSaleCompleted( $logger, $container->get( 'paypal-subscriptions.renewal-handler' ), $container->get( 'api.factory.seller-receivable-breakdown' ) ),
