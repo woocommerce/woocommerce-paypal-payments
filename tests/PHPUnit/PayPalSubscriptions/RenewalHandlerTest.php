@@ -174,7 +174,7 @@ class RenewalHandlerTest extends TestCase
 
 		$this->assertSame( $breakdown->to_array(), $renewal_meta[ PayPalGateway::FEES_META_KEY ] );
 		$this->assertSame( '3.18', $renewal_meta['PayPal Transaction Fee'] );
-		$this->assertSame( 1, $renewal_meta['saved_meta_count'] ?? 0 );
+		$this->assertTrue( $renewal_meta['saved_with_fees'] ?? false );
 		$this->assertSame( array(), $parent_meta->getArrayCopy() );
 	}
 
@@ -214,7 +214,7 @@ class RenewalHandlerTest extends TestCase
 
 		$this->assertSame( $breakdown->to_array(), $parent_meta[ PayPalGateway::FEES_META_KEY ] );
 		$this->assertSame( '3.18', $parent_meta['PayPal Transaction Fee'] );
-		$this->assertSame( 1, $parent_meta['saved_meta_count'] ?? 0 );
+		$this->assertTrue( $parent_meta['saved_with_fees'] ?? false );
 	}
 
 	/**
@@ -321,14 +321,13 @@ class RenewalHandlerTest extends TestCase
 	}
 
 	/**
-	 * @param ArrayObject|null $meta Receives written meta; 'saved_meta_count' counts save_meta_data() calls.
+	 * @param ArrayObject|null $meta Receives written meta; 'saved_with_fees' is set when save() runs after the fee meta was written.
 	 */
 	private function renewal_order( ?ArrayObject $meta = null ): WC_Order
 	{
 		$renewal_order = Mockery::mock( WC_Order::class );
 		$renewal_order->allows( 'get_id' )->andReturn( 99 );
 		$renewal_order->allows( 'set_payment_method' );
-		$renewal_order->allows( 'save' );
 		$renewal_order->allows( 'add_order_note' );
 		$this->store_meta_in( $renewal_order, $meta ?? new ArrayObject() );
 		when( 'wcs_create_renewal_order' )->justReturn( $renewal_order );
@@ -340,7 +339,6 @@ class RenewalHandlerTest extends TestCase
 	{
 		$parent_order = Mockery::mock( WC_Order::class );
 		$parent_order->allows( 'get_id' )->andReturn( 77 );
-		$parent_order->allows( 'save' );
 		$parent_order->allows( 'add_order_note' );
 		$this->store_meta_in( $parent_order, $meta );
 
@@ -354,9 +352,13 @@ class RenewalHandlerTest extends TestCase
 				$meta[ $key ] = $value;
 			}
 		);
-		$order->allows( 'save_meta_data' )->andReturnUsing(
-			static function () use ( $meta ): void {
-				$meta['saved_meta_count'] = ( $meta['saved_meta_count'] ?? 0 ) + 1;
+		$order->allows( 'save' )->andReturnUsing(
+			static function () use ( $meta ): int {
+				if ( isset( $meta[ PayPalGateway::FEES_META_KEY ] ) ) {
+					$meta['saved_with_fees'] = true;
+				}
+
+				return 1;
 			}
 		);
 	}

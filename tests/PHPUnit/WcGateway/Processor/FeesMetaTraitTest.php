@@ -81,9 +81,10 @@ class FeesMetaTraitTest extends TestCase
 				$meta[ $key ] = $value;
 			}
 		);
-		$order->allows( 'save_meta_data' )->andReturnUsing(
-			static function () use ( $meta ): void {
+		$order->allows( 'save' )->andReturnUsing(
+			static function () use ( $meta ): int {
 				$meta['saved'] = true;
+				return 1;
 			}
 		);
 

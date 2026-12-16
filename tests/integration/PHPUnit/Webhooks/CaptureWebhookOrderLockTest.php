@@ -51,7 +51,8 @@ class CaptureWebhookOrderLockTest extends IntegrationMockedTestCase
 		$this->capture_handler = new PaymentCaptureCompleted(
 			$container->get('woocommerce.logger.woocommerce'),
 			$order_endpoint,
-			$this->lock
+			$this->lock,
+			$container->get('api.factory.seller-receivable-breakdown')
 		);
 
 		add_action('woocommerce_payment_complete', [$this, 'count_payment_complete']);

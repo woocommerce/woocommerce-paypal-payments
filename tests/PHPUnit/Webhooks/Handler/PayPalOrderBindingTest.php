@@ -15,6 +15,7 @@ use WooCommerce\PayPalCommerce\ApiClient\Entity\CaptureStatus;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\Order;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\Payments;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\PurchaseUnit;
+use WooCommerce\PayPalCommerce\ApiClient\Factory\SellerReceivableBreakdownFactory;
 use WooCommerce\PayPalCommerce\Session\SessionHandler;
 use WooCommerce\PayPalCommerce\TestCase;
 use WooCommerce\PayPalCommerce\WcGateway\FundingSource\FundingSourceRenderer;
@@ -376,7 +377,8 @@ class PayPalOrderBindingTest extends TestCase
 
 		switch ( $class ) {
 			case PaymentCaptureCompleted::class:
-				return new $class( $logger, $this->order_endpoint, $this->make_lock() );
+				$breakdown_factory = Mockery::mock( SellerReceivableBreakdownFactory::class )->shouldIgnoreMissing();
+				return new $class( $logger, $this->order_endpoint, $this->make_lock(), $breakdown_factory );
 			case PaymentCapturePending::class:
 			case PaymentCaptureReversed::class:
 				return new $class( $logger, $this->order_endpoint );

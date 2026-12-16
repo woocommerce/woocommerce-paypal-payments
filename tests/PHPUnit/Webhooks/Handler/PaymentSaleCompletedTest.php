@@ -200,10 +200,14 @@ class PaymentSaleCompletedTest extends TestCase
 		$without_fee = $this->sale_resource( '77.00', 'USD', '3.18', 'USD' );
 		unset( $without_fee['transaction_fee'] );
 
+		$without_fee_currency = $this->sale_resource( '77.00', 'USD', '3.18', 'USD' );
+		unset( $without_fee_currency['transaction_fee']['currency'] );
+
 		return array(
-			'fee is missing'       => array( $without_fee ),
-			'fee is not numeric'   => array( $this->sale_resource( '77.00', 'USD', 'n/a', 'USD' ) ),
-			'fee currency differs' => array( $this->sale_resource( '77.00', 'USD', '3.18', 'EUR' ) ),
+			'fee is missing'          => array( $without_fee ),
+			'fee is not numeric'      => array( $this->sale_resource( '77.00', 'USD', 'n/a', 'USD' ) ),
+			'fee currency differs'    => array( $this->sale_resource( '77.00', 'USD', '3.18', 'EUR' ) ),
+			'fee currency is missing' => array( $without_fee_currency ),
 		);
 	}
 

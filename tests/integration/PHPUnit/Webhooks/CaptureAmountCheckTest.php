@@ -35,7 +35,12 @@ class CaptureAmountCheckTest extends IntegrationMockedTestCase
 
 		$lock = $container->get('wcgateway.order-processing-lock');
 
-		$this->capture_handler = new PaymentCaptureCompleted($logger, $order_endpoint, $lock);
+		$this->capture_handler = new PaymentCaptureCompleted(
+			$logger,
+			$order_endpoint,
+			$lock,
+			$container->get('api.factory.seller-receivable-breakdown')
+		);
 		$this->order_handler = new CheckoutOrderCompleted($logger, $lock);
 
 		$this->product = new WC_Product_Simple();

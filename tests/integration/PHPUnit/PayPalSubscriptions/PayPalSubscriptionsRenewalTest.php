@@ -6,7 +6,9 @@ use Psr\Log\LoggerInterface;
 use WC_Product_Simple;
 use WooCommerce\PayPalCommerce\ApiClient\Endpoint\BillingSubscriptions;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\Money;
+use WooCommerce\PayPalCommerce\ApiClient\Entity\SellerReceivableBreakdown;
 use WooCommerce\PayPalCommerce\PayPalSubscriptions\RenewalHandler;
+use WooCommerce\PayPalCommerce\WcGateway\Gateway\PayPalGateway;
 use WooCommerce\PayPalCommerce\Tests\Integration\TestCase;
 
 /**
@@ -414,6 +416,68 @@ class PayPalSubscriptionsRenewalTest extends TestCase
 		// Test is successful if no exceptions are thrown
 		// and the mock expectations are met (logger not called)
 		$this->assertTrue(true, 'No exceptions were thrown when processing an empty array of subscriptions');
+	}
+
+	/**
+	 * GIVEN a subscription created 9 hours ago
+	 * WHEN the process method is called with a fee breakdown of the sale
+	 * THEN the renewal order stores the PayPal fee breakdown
+	 * AND the renewal order stores the PayPal transaction fee
+	 */
+	public function test_renewal_order_stores_fee_meta_when_breakdown_is_given()
+	{
+		$handler = $this->createHandler();
+		$subscription = $this->createSubscription('-9 hour');
+		$breakdown = $this->createBreakdown(10.00, 0.64);
+
+		$handler->process([$subscription], 'TRANSACTION-ID', $this->sale(), $breakdown);
+
+		$renewal_order = $this->getRenewalOrder($subscription);
+		$this->assertEquals($breakdown->to_array(), $renewal_order->get_meta(PayPalGateway::FEES_META_KEY));
+		$this->assertSame('0.64', $renewal_order->get_meta('PayPal Transaction Fee'));
+	}
+
+	/**
+	 * GIVEN a subscription created 9 hours ago
+	 * WHEN the process method is called without a fee breakdown
+	 * THEN the renewal order stores no PayPal fee meta
+	 */
+	public function test_renewal_order_has_no_fee_meta_when_no_breakdown_is_given()
+	{
+		$handler = $this->createHandler();
+		$subscription = $this->createSubscription('-9 hour');
+
+		$handler->process([$subscription], 'TRANSACTION-ID', $this->sale());
+
+		$renewal_order = $this->getRenewalOrder($subscription);
+		$this->assertSame('', $renewal_order->get_meta(PayPalGateway::FEES_META_KEY));
+		$this->assertSame('', $renewal_order->get_meta('PayPal Transaction Fee'));
+	}
+
+	private function createHandler(): RenewalHandler
+	{
+		return new RenewalHandler($this->getContainer()->get('woocommerce.logger.woocommerce'), $this->billingSubscriptions());
+	}
+
+	private function createBreakdown(float $gross, float $fee): SellerReceivableBreakdown
+	{
+		return new SellerReceivableBreakdown(
+			new Money($gross, 'USD'),
+			new Money($fee, 'USD'),
+			null,
+			new Money(round($gross - $fee, 2), 'USD'),
+			null,
+			null,
+			[]
+		);
+	}
+
+	private function getRenewalOrder(\WC_Subscription $subscription): \WC_Order
+	{
+		$renewal_ids = $subscription->get_related_orders('ids', array('renewal'));
+		$this->assertCount(1, $renewal_ids);
+
+		return wc_get_order(reset($renewal_ids));
 	}
 
 	private function sale(): Money
