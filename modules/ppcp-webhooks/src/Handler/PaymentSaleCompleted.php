@@ -163,10 +163,7 @@ class PaymentSaleCompleted implements \WooCommerce\PayPalCommerce\Webhooks\Handl
 			return null;
 		}
 
-		// The net amount keeps the gross amount's precision, so zero-decimal
-		// currencies stay whole.
-		$decimals = strlen( (string) substr( (string) strrchr( (string) $total, '.' ), 1 ) );
-		$net      = number_format( (float) $total - (float) $fee, $decimals, '.', '' );
+		$net = new Money( (float) $total - (float) $fee, $currency );
 
 		try {
 			return $this->breakdown_factory->from_paypal_response(
@@ -180,7 +177,7 @@ class PaymentSaleCompleted implements \WooCommerce\PayPalCommerce\Webhooks\Handl
 						'currency_code' => $currency,
 					),
 					'net_amount'   => (object) array(
-						'value'         => $net,
+						'value'         => $net->value_str(),
 						'currency_code' => $currency,
 					),
 				)
