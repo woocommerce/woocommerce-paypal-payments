@@ -105,11 +105,17 @@ export const testManualRenewalFirstOrder = (
 				const gatewayTitle = payment.gateway.title;
 				const isAcdc = payment.gateway.shortcut === 'acdc';
 
-				// Pay Now off: the express flow ends on checkout, where the order is placed
-				const placeOrderIfPayNowOff = async (
+				// Pay Now off, or a guest (WC Subscriptions needs an account first): express buttons outside Checkout return to checkout, where the order is placed
+				const returnsToCheckout = ! isPayNowEnabled || isGuest;
+				// isPayNowEnabled tells the express helpers where PayPal returns the buyer
+				const expressOrder = {
+					...testOrder,
+					isPayNowEnabled: ! returnsToCheckout,
+				};
+				const placeOrderOnCheckoutIfNeeded = async (
 					reviewCheckout: Checkout | ClassicCheckout
 				) => {
-					if ( ! isPayNowEnabled ) {
+					if ( returnsToCheckout ) {
 						await reviewCheckout.completeOrderFromProduct(
 							testOrder
 						);
@@ -126,24 +132,24 @@ export const testManualRenewalFirstOrder = (
 					case 'product':
 						await test.step( `Complete payment with ${ gatewayTitle } from product page`, async () => {
 							await product.visit( products[ 0 ].slug );
-							await product.payWithExpressButton( testOrder );
-							await placeOrderIfPayNowOff( checkout );
+							await product.payWithExpressButton( expressOrder );
+							await placeOrderOnCheckoutIfNeeded( checkout );
 						} );
 						break;
 					case 'cart':
 						await test.step( `Complete payment with ${ gatewayTitle } from cart`, async () => {
 							await cart.visit();
-							await cart.payWithExpressButton( testOrder );
-							await placeOrderIfPayNowOff( checkout );
+							await cart.payWithExpressButton( expressOrder );
+							await placeOrderOnCheckoutIfNeeded( checkout );
 						} );
 						break;
 					case 'miniCart':
 						await test.step( `Complete payment with ${ gatewayTitle } from mini cart`, async () => {
 							// Shop page has no other PayPal buttons
 							await shop.visit();
-							await shop.payWithMiniCart( testOrder );
+							await shop.payWithMiniCart( expressOrder );
 							// Mini cart returns to the checkout page set in WooCommerce
-							await placeOrderIfPayNowOff(
+							await placeOrderOnCheckoutIfNeeded(
 								shop.payPalUi.isClassicCheckoutPage()
 									? classicCheckout
 									: checkout
@@ -153,8 +159,12 @@ export const testManualRenewalFirstOrder = (
 					case 'classicCart':
 						await test.step( `Complete payment with ${ gatewayTitle } from classic cart`, async () => {
 							await classicCart.visit();
-							await classicCart.payWithExpressButton( testOrder );
-							await placeOrderIfPayNowOff( classicCheckout );
+							await classicCart.payWithExpressButton(
+								expressOrder
+							);
+							await placeOrderOnCheckoutIfNeeded(
+								classicCheckout
+							);
 						} );
 						break;
 					case 'checkoutExpress':
