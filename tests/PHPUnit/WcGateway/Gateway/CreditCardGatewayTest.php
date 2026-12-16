@@ -9,9 +9,13 @@ use WC_Order;
 use WC_Payment_Token;
 use WooCommerce\PayPalCommerce\ApiClient\Endpoint\OrderEndpoint;
 use WooCommerce\PayPalCommerce\ApiClient\Endpoint\PaymentsEndpoint;
+use WooCommerce\PayPalCommerce\ApiClient\Entity\Order;
+use WooCommerce\PayPalCommerce\ApiClient\Entity\OrderStatus;
+use WooCommerce\PayPalCommerce\ApiClient\Entity\PurchaseUnit;
 use WooCommerce\PayPalCommerce\WcGateway\Helper\Environment;
 use WooCommerce\PayPalCommerce\Session\SessionHandler;
 use WooCommerce\PayPalCommerce\TestCase;
+use WooCommerce\PayPalCommerce\WcPaymentTokens\VaultCustomerOwnership;
 use WooCommerce\PayPalCommerce\WcPaymentTokens\WooCommercePaymentTokens;
 use WooCommerce\PayPalCommerce\Vendor\Psr\Container\ContainerInterface;
 use WooCommerce\PayPalCommerce\WcGateway\Endpoint\CaptureCardPayment;
@@ -34,6 +38,7 @@ class CreditCardGatewayTest extends TestCase
 	private $subscriptionHelper;
 	private $captureCardPayment;
 	private $wcPaymentTokens;
+	private $vaultCustomerOwnership;
 	private $logger;
 	private $paymentsEndpoint;
 	private $environment;
@@ -54,7 +59,8 @@ class CreditCardGatewayTest extends TestCase
 		$this->subscriptionHelper = Mockery::mock(SubscriptionHelper::class);
 		$this->captureCardPayment = Mockery::mock(CaptureCardPayment::class);
 		$this->wcPaymentTokens = Mockery::mock(WooCommercePaymentTokens::class);
-		$this->logger = Mockery::mock(LoggerInterface::class);
+		$this->vaultCustomerOwnership = Mockery::mock(VaultCustomerOwnership::class);
+		$this->logger = Mockery::mock(LoggerInterface::class)->shouldIgnoreMissing();
 		$this->paymentsEndpoint = Mockery::mock(PaymentsEndpoint::class);
 		$this->environment = Mockery::mock(Environment::class);
 		$this->orderEndpoint = Mockery::mock(OrderEndpoint::class);
@@ -82,7 +88,8 @@ class CreditCardGatewayTest extends TestCase
 			$this->orderEndpoint,
 			$this->captureCardPayment,
 			$this->wcPaymentTokens,
-			$this->logger
+			$this->logger,
+			$this->vaultCustomerOwnership
 		);
 	}
 
@@ -223,7 +230,6 @@ class CreditCardGatewayTest extends TestCase
 		});
 
 		when('wcs_get_subscriptions_for_order')->justReturn([(object) []]);
-		when('update_user_meta')->justReturn(true);
 
 		$store = [
 			'ppcp_guest_payment_for_free_trial' => (object) [
@@ -233,6 +239,7 @@ class CreditCardGatewayTest extends TestCase
 		];
 		$this->stubStatefulSession($store);
 
+		$this->vaultCustomerOwnership->allows('assign_for_order')->with($order1, 'CUST-1');
 		$this->wcPaymentTokens->shouldReceive('create_payment_token_card')->once();
 		$this->orderProcessor->shouldReceive('process')->with($order2)->once()->andReturn(true);
 		$this->sessionHandler->shouldReceive('destroy_session_data')->twice();
@@ -244,6 +251,48 @@ class CreditCardGatewayTest extends TestCase
 
 		$this->assertEquals('success', $result1['result']);
 		$this->assertEquals('success', $result2['result']);
+		$this->assertNull($store['ppcp_guest_payment_for_free_trial']);
+	}
+
+	/**
+	 * GIVEN a guest free-trial card marker whose vault customer cannot be saved for the order's customer
+	 * WHEN process_payment() runs for a zero-total free-trial order
+	 * THEN the payment fails and the order is marked failed
+	 * AND no card token is saved and the order is not marked paid
+	 * AND the marker is consumed
+	 */
+	public function testProcessPaymentFailsAndSavesNoCardTokenWhenVaultCustomerIsRefused()
+	{
+		$wc_order = Mockery::mock(WC_Order::class);
+		$wc_order->shouldReceive('get_total')->with('numeric')->andReturn(0.0);
+		$wc_order->shouldReceive('get_meta')->andReturn('');
+		$wc_order->shouldNotReceive('payment_complete');
+		$wc_order->shouldReceive('update_status')->with('failed', Mockery::any())->once();
+		when('wc_get_order')->justReturn($wc_order);
+
+		when('wcs_get_subscriptions_for_order')->justReturn([(object) []]);
+		when('is_checkout_pay_page')->justReturn(false);
+		when('wc_add_notice')->justReturn(null);
+		when('wc_get_checkout_url')->justReturn('http://example.test/checkout');
+
+		$store = [
+			'ppcp_guest_payment_for_free_trial' => (object) [
+				'customer'       => (object) ['id' => 'CUST-OTHER'],
+				'payment_source' => (object) ['card' => (object) []],
+			],
+		];
+		$this->stubStatefulSession($store);
+
+		$this->vaultCustomerOwnership->allows('assign_for_order')
+			->with($wc_order, 'CUST-OTHER')
+			->andThrow(new \RuntimeException('refused'));
+		$this->wcPaymentTokens->shouldNotReceive('create_payment_token_card');
+		$this->orderProcessor->shouldNotReceive('process');
+		$this->sessionHandler->shouldReceive('destroy_session_data');
+
+		$result = $this->freeTrialGateway()->process_payment(1);
+
+		$this->assertSame('failure', $result['result']);
 		$this->assertNull($store['ppcp_guest_payment_for_free_trial']);
 	}
 
@@ -419,6 +468,161 @@ class CreditCardGatewayTest extends TestCase
 	}
 
 	/**
+	 * GIVEN a saved-card order whose 3D Secure challenge was started for its current PayPal order
+	 * WHEN the buyer returns with the matching resume nonce
+	 * THEN the PayPal order is captured and the payment succeeds
+	 * AND both resume markers are removed from the order
+	 */
+	public function testProcessPaymentResumesThreeDsChallengeForTheChallengedPayPalOrder()
+	{
+		$wc_order = $this->threeDsResumeOrder('PP-1', 'PP-1');
+		$wc_order->shouldReceive('has_status')->andReturn(true);
+		$wc_order->shouldNotReceive('update_status');
+		$this->expectResumeMetaDeleted($wc_order);
+
+		$paypal_order = $this->paypalOrderWithCustomId('7');
+		$this->orderEndpoint->shouldReceive('order')->with('PP-1')->once()->andReturn($paypal_order);
+		$this->orderProcessor->shouldReceive('verify_paid_amount')->with($wc_order, $paypal_order)->once();
+		$this->orderEndpoint->shouldReceive('capture')->with($paypal_order)->once()->andReturn($paypal_order);
+
+		$result = $this->subscriptionChangeGateway()->process_payment(7);
+
+		$this->assertSame('success', $result['result']);
+	}
+
+	/**
+	 * GIVEN a saved-card order whose resume nonce is not bound to its current PayPal order
+	 * WHEN the buyer returns with the matching nonce
+	 * THEN the payment is refused without fetching or finalizing any PayPal order
+	 * AND the WC order status is left alone
+	 * AND both resume markers are removed from the order
+	 *
+	 * @dataProvider unbound_resume_provider
+	 */
+	public function testProcessPaymentRefusesThreeDsResumeWhenChallengedOrderIsNotTheCurrentOne(string $challenged, string $current)
+	{
+		$wc_order = $this->threeDsResumeOrder($challenged, $current);
+		$this->expectResumeMetaDeleted($wc_order);
+		$this->orderEndpoint->shouldNotReceive('order');
+		$this->orderEndpoint->shouldNotReceive('capture');
+		$this->orderEndpoint->shouldNotReceive('authorize');
+
+		$result = $this->subscriptionChangeGateway()->process_payment(7);
+
+		$this->assertSame('failure', $result['result']);
+	}
+
+	public function unbound_resume_provider(): array
+	{
+		return [
+			'challenged order was replaced by a newer attempt' => ['PP-OLD', 'PP-NEW'],
+			'nonce is bound to no PayPal order'                => ['', 'PP-NEW'],
+			'neither side names a PayPal order'                => ['', ''],
+		];
+	}
+
+	/**
+	 * GIVEN a saved-card order whose challenged PayPal order is its current one
+	 * WHEN the buyer returns and the PayPal order does not belong to this WC order
+	 * THEN the payment is refused without capturing or authorizing
+	 * AND the WC order status is left alone
+	 *
+	 * @dataProvider foreign_paypal_order_provider
+	 */
+	public function testProcessPaymentRefusesThreeDsResumeWhenPayPalOrderBelongsToAnotherWcOrder(array $custom_ids)
+	{
+		$purchase_units = array_map([$this, 'purchaseUnitWithCustomId'], $custom_ids);
+		$wc_order = $this->threeDsResumeOrder('PP-1', 'PP-1');
+		$this->expectResumeMetaDeleted($wc_order);
+
+		$paypal_order = Mockery::mock(Order::class);
+		$paypal_order->shouldReceive('purchase_units')->andReturn($purchase_units);
+		$this->orderEndpoint->shouldReceive('order')->with('PP-1')->once()->andReturn($paypal_order);
+		$this->orderEndpoint->shouldNotReceive('capture');
+		$this->orderEndpoint->shouldNotReceive('authorize');
+
+		$result = $this->subscriptionChangeGateway()->process_payment(7);
+
+		$this->assertSame('failure', $result['result']);
+	}
+
+	public function foreign_paypal_order_provider(): array
+	{
+		return [
+			'custom id names another WC order'   => [['8']],
+			'custom id is empty'                 => [['']],
+			'PayPal order has no purchase units' => [[]],
+		];
+	}
+
+	private function threeDsResumeOrder(string $challenged_order_id, string $current_order_id)
+	{
+		$_GET['ppcp_resume_nonce'] = 'nonce-123';
+
+		$metas = [
+			CreditCardGateway::THREE_DS_RESUME_META       => 'nonce-123',
+			CreditCardGateway::THREE_DS_RESUME_ORDER_META => $challenged_order_id,
+			PayPalGateway::ORDER_ID_META_KEY              => $current_order_id,
+		];
+
+		$wc_order = Mockery::mock(WC_Order::class);
+		$wc_order->shouldReceive('get_id')->andReturn(7);
+		$wc_order->shouldReceive('get_meta')->andReturnUsing(static function ($key) use ($metas) {
+			return $metas[$key] ?? '';
+		});
+		$wc_order->shouldReceive('save');
+		$wc_order->shouldReceive('get_total')->andReturn(10);
+		$wc_order->shouldNotReceive('payment_complete');
+		when('wc_get_order')->justReturn($wc_order);
+
+		$woocommerce = Mockery::mock(\WooCommerce::class);
+		$session = Mockery::mock(\WC_Session::class)->shouldIgnoreMissing();
+		$woocommerce->session = $session;
+		when('WC')->justReturn($woocommerce);
+		when('wc_add_notice')->justReturn(null);
+		when('wc_get_checkout_url')->justReturn('http://example.test/checkout');
+
+		$this->subscriptionHelper->shouldReceive('has_subscription')->andReturn(false);
+		$this->subscriptionHelper->shouldReceive('is_subscription_change_payment')->andReturn(false);
+		$this->sessionHandler->shouldReceive('destroy_session_data');
+
+		return $wc_order;
+	}
+
+	private function expectResumeMetaDeleted($wc_order): void
+	{
+		$wc_order->shouldReceive('delete_meta_data')->with(CreditCardGateway::THREE_DS_RESUME_META)->once();
+		$wc_order->shouldReceive('delete_meta_data')->with(CreditCardGateway::THREE_DS_RESUME_ORDER_META)->once();
+	}
+
+	private function purchaseUnitWithCustomId(string $custom_id)
+	{
+		$unit = Mockery::mock(PurchaseUnit::class);
+		$unit->shouldReceive('custom_id')->andReturn($custom_id);
+		$unit->shouldReceive('payments')->andReturn(null);
+
+		return $unit;
+	}
+
+	private function paypalOrderWithCustomId(string $custom_id)
+	{
+		$order = Mockery::mock(Order::class);
+		$order->shouldReceive('purchase_units')->andReturn([$this->purchaseUnitWithCustomId($custom_id)]);
+		$order->shouldReceive('intent')->andReturn('CAPTURE');
+		$order->shouldReceive('status')->andReturn(new OrderStatus(OrderStatus::CREATED));
+		$order->shouldReceive('id')->andReturn('PP-1');
+
+		return $order;
+	}
+
+	public function tearDown(): void
+	{
+		unset($_GET['ppcp_resume_nonce']);
+		unset($_POST['woocommerce_change_payment'], $_POST['wc-ppcp-credit-card-gateway-payment-token']);
+		parent::tearDown();
+	}
+
+	/**
 	 * Stubs WC()->session with a get()/set() pair backed by the given array,
 	 * so a marker written by set() is visible to a later get() in the same test.
 	 */
@@ -458,7 +662,8 @@ class CreditCardGatewayTest extends TestCase
 			$this->orderEndpoint,
 			$this->captureCardPayment,
 			$this->wcPaymentTokens,
-			$this->logger
+			$this->logger,
+			$this->vaultCustomerOwnership
 		);
 	}
 
@@ -503,7 +708,8 @@ class CreditCardGatewayTest extends TestCase
 			$this->orderEndpoint,
 			$this->captureCardPayment,
 			$this->wcPaymentTokens,
-			$this->logger
+			$this->logger,
+			$this->vaultCustomerOwnership
 		);
 	}
 

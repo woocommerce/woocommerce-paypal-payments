@@ -8,7 +8,6 @@ use Psr\Log\LoggerInterface;
 use WooCommerce\PayPalCommerce\ApiClient\Endpoint\WebhookEndpoint;
 use WooCommerce\PayPalCommerce\ApiClient\Exception\RuntimeException;
 use WooCommerce\PayPalCommerce\ApiClient\Factory\WebhookFactory;
-use WooCommerce\PayPalCommerce\Webhooks\Status\WebhookSimulation;
 
 /**
  * The WebhookRegistrar registers and unregisters webhooks with PayPal.
@@ -25,8 +24,6 @@ class WebhookRegistrar {
 
 	private WebhookEventStorage $last_webhook_event_storage;
 
-	private WebhookSimulation $webhook_simulation;
-
 	private WebhookOrchestrator $webhook_orchestrator;
 
 	private LoggerInterface $logger;
@@ -38,7 +35,6 @@ class WebhookRegistrar {
 		WebhookEndpoint $endpoint,
 		IncomingWebhookEndpoint $incoming_webhook_endpoint,
 		WebhookEventStorage $last_webhook_event_storage,
-		WebhookSimulation $webhook_simulation,
 		WebhookOrchestrator $webhook_orchestrator,
 		LoggerInterface $logger,
 		OwnWebhookResolver $own_webhook_resolver
@@ -48,7 +44,6 @@ class WebhookRegistrar {
 		$this->endpoint                   = $endpoint;
 		$this->incoming_webhook_endpoint  = $incoming_webhook_endpoint;
 		$this->last_webhook_event_storage = $last_webhook_event_storage;
-		$this->webhook_simulation         = $webhook_simulation;
 		$this->webhook_orchestrator       = $webhook_orchestrator;
 		$this->logger                     = $logger;
 		$this->own_webhook_resolver       = $own_webhook_resolver;
@@ -104,9 +99,6 @@ class WebhookRegistrar {
 			);
 
 			$this->last_webhook_event_storage->clear();
-
-			// Check whether webhooks are arriving (e.g. for the Status page).
-			$this->webhook_simulation->start( $created );
 
 			$this->logger->info( 'Webhooks subscribed.' );
 			return true;

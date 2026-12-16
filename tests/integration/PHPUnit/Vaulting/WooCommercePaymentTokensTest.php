@@ -5,7 +5,9 @@ namespace WooCommerce\PayPalCommerce\Tests\Integration\Vaulting;
 
 use Mockery;
 use Psr\Log\LoggerInterface;
+use WC_Order;
 use WC_Payment_Token_CC;
+use WooCommerce\PayPalCommerce\WcSubscriptions\Helper\SubscriptionHelper;
 use WC_Payment_Tokens;
 use WooCommerce\PayPalCommerce\ApiClient\Endpoint\PaymentTokensEndpoint;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\PaymentSource;
@@ -226,6 +228,129 @@ class WooCommercePaymentTokensTest extends IntegrationMockedTestCase {
 			}
 		}
 		$this->assertTrue( $card_found, 'Card token should be created from card source' );
+	}
+
+	private function card_details(): object {
+		return (object) [
+			'last_digits' => '4242',
+			'expiry'      => '2028-06',
+			'brand'       => 'VISA',
+		];
+	}
+
+	private function reload_order( WC_Order $order ): WC_Order {
+		wp_cache_flush();
+
+		return wc_get_order( $order->get_id() );
+	}
+
+	private function find_card_token( string $vault_id ): ?WC_Payment_Token_CC {
+		foreach ( WC_Payment_Tokens::get_customer_tokens( $this->customer_id, CreditCardGateway::ID ) as $token ) {
+			if ( $token instanceof WC_Payment_Token_CC && $token->get_token() === $vault_id ) {
+				return $token;
+			}
+		}
+
+		return null;
+	}
+
+	/**
+	 * GIVEN a customer's order and a vault ID with no saved card token
+	 * WHEN the card is saved for the order
+	 * THEN the customer has a card token with that vault ID
+	 * AND the order references that token
+	 */
+	public function test_save_card_for_order_creates_the_token_and_attaches_it_to_the_order(): void {
+		$order = $this->getConfiguredOrder( $this->customer_id, 'ppcp-credit-card-gateway', [ 'subscription' ] );
+
+		$this->sut->save_card_for_order( $order, 'VAULT-ORDER-1', $this->card_details() );
+
+		$token = $this->find_card_token( 'VAULT-ORDER-1' );
+		$this->assertNotNull( $token );
+		$this->assertSame( '2028', $token->get_expiry_year() );
+		$this->assertContains( $token->get_id(), $this->reload_order( $order )->get_payment_tokens() );
+	}
+
+	/**
+	 * GIVEN a customer who already has a card token with the vault ID
+	 * WHEN the card is saved for a new order
+	 * THEN no second token is created
+	 * AND the order references the existing token
+	 */
+	public function test_save_card_for_order_reuses_the_existing_token(): void {
+		$existing_id = $this->sut->create_payment_token_card(
+			$this->customer_id,
+			(object) [
+				'id'             => 'VAULT-ORDER-2',
+				'payment_source' => (object) [ 'card' => $this->card_details() ],
+			]
+		);
+		$order       = $this->getConfiguredOrder( $this->customer_id, 'ppcp-credit-card-gateway', [ 'subscription' ] );
+
+		$this->sut->save_card_for_order( $order, 'VAULT-ORDER-2', $this->card_details() );
+
+		$matching = array_filter(
+			WC_Payment_Tokens::get_customer_tokens( $this->customer_id, CreditCardGateway::ID ),
+			static function ( $token ): bool {
+				return $token->get_token() === 'VAULT-ORDER-2';
+			}
+		);
+		$this->assertCount( 1, $matching );
+		$this->assertSame( [ $existing_id ], array_values( $this->reload_order( $order )->get_payment_tokens() ) );
+	}
+
+	/**
+	 * GIVEN a guest order (customer ID 0)
+	 * WHEN the card is saved for the order
+	 * THEN no token is created
+	 * AND the order references no token
+	 */
+	public function test_save_card_for_order_does_nothing_for_a_guest_order(): void {
+		$order = $this->getConfiguredOrder( 0, 'ppcp-credit-card-gateway', [ 'subscription' ] );
+		$this->assertSame( 0, $order->get_customer_id() );
+
+		$this->sut->save_card_for_order( $order, 'VAULT-GUEST', $this->card_details() );
+
+		$this->assertNull( $this->find_card_token( 'VAULT-GUEST' ) );
+		$this->assertSame( [], $this->reload_order( $order )->get_payment_tokens() );
+	}
+
+	/**
+	 * GIVEN a card saved for an order at checkout
+	 * WHEN later checkout code saves the same in-memory order again
+	 * THEN the stored order still references the card token
+	 */
+	public function test_save_card_for_order_link_survives_a_later_save_of_the_order(): void {
+		$order = $this->getConfiguredOrder( $this->customer_id, 'ppcp-credit-card-gateway', [ 'subscription' ] );
+		$this->sut->save_card_for_order( $order, 'VAULT-ORDER-3', $this->card_details() );
+
+		$order->set_transaction_id( 'TXN-LATER-SAVE' );
+		$order->save();
+
+		$token = $this->find_card_token( 'VAULT-ORDER-3' );
+		$this->assertNotNull( $token );
+		$this->assertContains( $token->get_id(), $this->reload_order( $order )->get_payment_tokens() );
+	}
+
+	/**
+	 * GIVEN a subscription whose paid parent order has a transaction ID
+	 * AND the card was saved for that parent order at checkout
+	 * WHEN the first renewal order asks for the previous transaction of the vault ID
+	 * THEN the parent order's transaction ID is returned
+	 */
+	public function test_previous_transaction_finds_the_parent_order_after_the_card_is_saved_for_it(): void {
+		$subscription = $this->createSubscription( $this->customer_id );
+		$parent_order = wc_get_order( $subscription->get_parent_id() );
+		$parent_order->set_status( 'completed' );
+		$parent_order->set_transaction_id( 'TXN-PARENT-1' );
+		$parent_order->save();
+
+		$this->sut->save_card_for_order( $parent_order, 'VAULT-SUB-1', $this->card_details() );
+
+		$this->createRenewalOrder( $this->customer_id, 'ppcp-gateway', $subscription->get_id() );
+
+		$helper = new SubscriptionHelper();
+		$this->assertSame( 'TXN-PARENT-1', $helper->previous_transaction( $subscription, 'VAULT-SUB-1' ) );
 	}
 
 	private function delete_all_tokens_for_customer( int $customer_id ): void {

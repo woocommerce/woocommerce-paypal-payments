@@ -2,9 +2,9 @@
 Contributors: paypal, woocommerce, automattic, syde
 Tags: woocommerce, paypal, payments, ecommerce, credit card
 Requires at least: 6.5
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 4.2.2
+Stable tag: 4.2.3
 License: GPLv2
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -160,6 +160,17 @@ If you encounter issues with the PayPal buttons not appearing after an update, p
 ⚠️ Major Update — This release includes significant changes. Please back up your site before updating.
 
 == Changelog ==
+
+= 4.2.3 - 2026-12-07 =
+* Fix - PayPal buttons and Pay Later messaging missing on SDK v6 pages served from a full-page cache, with client token requests sent in a loop (author @TwelveNights) #4836
+* Fix - SDK v6 card payments declined with `PAYER_CANNOT_PAY` before 3D Secure when the billing postcode does not match the card #4898
+* Fix - Standard card button orders failing on a declined capture (`INSTRUMENT_DECLINED`, `PAYER_ACTION_REQUIRED`) instead of sending the buyer back to PayPal to try again #4899
+* Fix - Card payments failing with `fields_empty` on the classic checkout with SDK v6 when Germanized or another plugin moves the Place order button #4905
+* Fix - Classic checkout with SDK v6 resetting the selected WPML currency to the base currency when the language is set by URL parameter #4906
+* Fix - Guests seeing "We could not confirm this payment session" when they reload the PayPal return page after paying with SDK v6 in the block checkout #4897
+* Fix - Free-trial subscriptions not continuing on the checkout page when Pay Now is disabled #4871
+* Fix - SDK v6 Pay Later messages sending a new request on every re-render, and after the SDK fails to load #4908
+* Fix - Fastlane Insights running only on sites with `WP_DEBUG` enabled, and loading on pages without Fastlane #4858
 
 = 4.2.2 - 2026-11-09 =
 * Enhancement - Refresh the SDK v6 client token earlier, so the token served to the buyer stays valid for at least two minutes #4841

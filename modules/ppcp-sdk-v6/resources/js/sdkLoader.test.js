@@ -110,6 +110,26 @@ describe( 'loadSdkV6', () => {
 			{ fastlane: { enabled: true } },
 			[ 'paypal-payments', 'fastlane' ],
 		],
+		[
+			'a native subscription context that allows the button',
+			{ native_subscription: { checkout: true } },
+			[ 'paypal-payments', 'paypal-subscriptions' ],
+		],
+		[
+			'one allowed native subscription context among blocked ones',
+			{ native_subscription: { checkout: false, 'mini-cart': true } },
+			[ 'paypal-payments', 'paypal-subscriptions' ],
+		],
+		[
+			'native subscription contexts that all block the button',
+			{ native_subscription: { checkout: false, cart: false } },
+			[ 'paypal-payments' ],
+		],
+		[
+			'an empty native subscription map',
+			{ native_subscription: {} },
+			[ 'paypal-payments' ],
+		],
 	] )( 'requests %s', async ( label, overrides, expectedComponents ) => {
 		await loadSdkV6( baseConfig( overrides ), 'checkout' );
 
@@ -234,6 +254,34 @@ describe( 'loadSdkV6', () => {
 					'paypal-messages',
 				] ),
 			} )
+		);
+	} );
+
+	describe( 'testBuyerCountry', () => {
+		test( 'passes test_buyer_country to createInstance', async () => {
+			await loadSdkV6(
+				baseConfig( { test_buyer_country: 'US' } ),
+				'checkout'
+			);
+
+			expect( window.paypal.createInstance ).toHaveBeenCalledWith(
+				expect.objectContaining( { testBuyerCountry: 'US' } )
+			);
+		} );
+
+		// An undefined testBuyerCountry key would still be sent to the SDK.
+		test.each( [
+			[ 'an empty string', { test_buyer_country: '' } ],
+			[ 'missing', {} ],
+		] )(
+			'omits the testBuyerCountry key when test_buyer_country is %s',
+			async ( _label, overrides ) => {
+				await loadSdkV6( baseConfig( overrides ), 'checkout' );
+
+				const options =
+					window.paypal.createInstance.mock.calls[ 0 ][ 0 ];
+				expect( options ).not.toHaveProperty( 'testBuyerCountry' );
+			}
 		);
 	} );
 

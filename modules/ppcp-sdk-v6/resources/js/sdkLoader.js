@@ -11,6 +11,7 @@ import { methodSdkComponents } from './methods/methodRegistry';
 import { startTokenRefresh } from './tokenRefresh';
 import { logEvent } from './utils/diagnostics';
 import { backoffDelay, isRetryable } from './utils/retry';
+import { needsSubscriptionComponent } from './utils/nativeSubscription';
 
 const INSTANCE_KEY = '__ppcpV6InstancePromise';
 const METADATA_ID_KEY = '__ppcpV6ClientMetadataId';
@@ -247,6 +248,9 @@ async function createInstance( config, context ) {
 	}
 
 	const components = [ 'paypal-payments' ];
+	if ( needsSubscriptionComponent( config ) ) {
+		components.push( 'paypal-subscriptions' );
+	}
 	// One instance serves the page and the mini-cart.
 	if ( Object.values( config.venmo_button || {} ).some( Boolean ) ) {
 		components.push( 'venmo-payments' );
@@ -274,6 +278,10 @@ async function createInstance( config, context ) {
 		locale: config.locale,
 		clientMetadataId: clientMetadataId(),
 	};
+	// Sandbox-only: PHP sends it only in sandbox with WP_DEBUG.
+	if ( config.test_buyer_country ) {
+		instanceOptions.testBuyerCountry = config.test_buyer_country;
+	}
 	// Required: without it PayPal cannot attribute the session to this plugin.
 	if ( config.bn_code ) {
 		instanceOptions.partnerAttributionId = config.bn_code;

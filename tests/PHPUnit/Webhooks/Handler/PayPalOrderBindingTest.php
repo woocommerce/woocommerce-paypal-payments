@@ -20,8 +20,8 @@ use WooCommerce\PayPalCommerce\Session\SessionHandler;
 use WooCommerce\PayPalCommerce\TestCase;
 use WooCommerce\PayPalCommerce\WcGateway\FundingSource\FundingSourceRenderer;
 use WooCommerce\PayPalCommerce\WcGateway\Gateway\PayPalGateway;
-use WooCommerce\PayPalCommerce\WcGateway\Helper\FeesUpdater;
 use WooCommerce\PayPalCommerce\WcGateway\Helper\RefundFeesUpdater;
+use WooCommerce\PayPalCommerce\WcGateway\Processor\OrderProcessingLock;
 use WooCommerce\PayPalCommerce\WcGateway\Processor\OrderProcessor;
 use WP_REST_Request;
 use function Brain\Monkey\Functions\expect;
@@ -378,8 +378,7 @@ class PayPalOrderBindingTest extends TestCase
 		switch ( $class ) {
 			case PaymentCaptureCompleted::class:
 				$breakdown_factory = Mockery::mock( SellerReceivableBreakdownFactory::class )->shouldIgnoreMissing();
-				$fees_updater      = Mockery::mock( FeesUpdater::class )->shouldIgnoreMissing();
-				return new $class( $logger, $this->order_endpoint, $breakdown_factory, $fees_updater );
+				return new $class( $logger, $this->order_endpoint, $this->make_lock(), $breakdown_factory );
 			case PaymentCapturePending::class:
 			case PaymentCaptureReversed::class:
 				return new $class( $logger, $this->order_endpoint );
@@ -387,9 +386,23 @@ class PayPalOrderBindingTest extends TestCase
 				$refund_fees_updater = Mockery::mock( RefundFeesUpdater::class );
 				$refund_fees_updater->allows( 'update' );
 				return new $class( $logger, $refund_fees_updater, $this->order_endpoint );
+			case CheckoutOrderCompleted::class:
+				return new $class( $logger, $this->make_lock() );
 			default:
 				return new $class( $logger );
 		}
+	}
+
+	/**
+	 * @return OrderProcessingLock&\Mockery\MockInterface
+	 */
+	private function make_lock()
+	{
+		$lock = Mockery::mock( OrderProcessingLock::class );
+		$lock->allows( 'acquire' )->andReturn( true );
+		$lock->allows( 'release' );
+
+		return $lock;
 	}
 
 	/**

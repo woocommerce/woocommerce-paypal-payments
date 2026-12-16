@@ -8,7 +8,7 @@
  * @package
  */
 
-import { splitFullName } from '../utils/name';
+import { splitShippingName } from '../utils/name';
 
 /**
  * Maps a PayPal API address (snake_case Orders v2 fields) to WC fields.
@@ -61,7 +61,7 @@ function paypalOrderToWcShippingAddress( order ) {
 	}
 
 	const [ firstName, lastName ] = shipping.name?.full_name
-		? splitFullName( shipping.name.full_name )
+		? splitShippingName( shipping.name.full_name, order.payer?.name )
 		: [ '', '' ];
 
 	return {
@@ -85,6 +85,34 @@ function paypalPayerToWc( payer ) {
 		last_name: payer?.name?.surname ?? '',
 		email: payer?.email_address ?? '',
 		phone: payer?.phone?.phone_number?.national_number ?? '',
+	};
+}
+
+/**
+ * Derives WC billing and shipping addresses from a PayPal subscriber, who has
+ * one address only: it serves as both, as on v5.
+ *
+ * @param {Object} subscriber - The subscriber (Subscriptions v1 shape).
+ * @return {{billingAddress: Object, shippingAddress: Object}} WC addresses.
+ */
+export function paypalSubscriberToWcAddresses( subscriber ) {
+	const shipping = subscriber?.shipping_address;
+	const address = shipping?.address
+		? paypalAddressToWc( shipping.address )
+		: {};
+
+	const shippingAddress = {
+		...address,
+		first_name: subscriber?.name?.given_name ?? '',
+		last_name: subscriber?.name?.surname ?? '',
+	};
+
+	return {
+		billingAddress: {
+			...shippingAddress,
+			email: subscriber?.email_address ?? '',
+		},
+		shippingAddress,
 	};
 }
 

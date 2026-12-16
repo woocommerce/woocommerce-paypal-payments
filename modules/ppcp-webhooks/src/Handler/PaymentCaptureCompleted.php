@@ -15,8 +15,9 @@ use WooCommerce\PayPalCommerce\ApiClient\Endpoint\OrderEndpoint;
 use Psr\Log\LoggerInterface;
 use WooCommerce\PayPalCommerce\ApiClient\Exception\RuntimeException;
 use WooCommerce\PayPalCommerce\ApiClient\Factory\SellerReceivableBreakdownFactory;
-use WooCommerce\PayPalCommerce\WcGateway\Helper\FeesUpdater;
 use WooCommerce\PayPalCommerce\WcGateway\Processor\AuthorizedPaymentsProcessor;
+use WooCommerce\PayPalCommerce\WcGateway\Processor\FeesMetaTrait;
+use WooCommerce\PayPalCommerce\WcGateway\Processor\OrderProcessingLock;
 use WooCommerce\PayPalCommerce\WcGateway\Processor\TransactionIdHandlingTrait;
 use WP_REST_Response;
 
@@ -27,25 +28,26 @@ class PaymentCaptureCompleted implements RequestHandler {
 
 	use TransactionIdHandlingTrait;
 	use RequestHandlerTrait;
+	use FeesMetaTrait;
 
 	private LoggerInterface $logger;
 
 	private OrderEndpoint $order_endpoint;
 
-	private SellerReceivableBreakdownFactory $breakdown_factory;
+	private OrderProcessingLock $processing_lock;
 
-	private FeesUpdater $fees_updater;
+	private SellerReceivableBreakdownFactory $breakdown_factory;
 
 	public function __construct(
 		LoggerInterface $logger,
 		OrderEndpoint $order_endpoint,
-		SellerReceivableBreakdownFactory $breakdown_factory,
-		FeesUpdater $fees_updater
+		OrderProcessingLock $processing_lock,
+		SellerReceivableBreakdownFactory $breakdown_factory
 	) {
 		$this->logger            = $logger;
 		$this->order_endpoint    = $order_endpoint;
+		$this->processing_lock   = $processing_lock;
 		$this->breakdown_factory = $breakdown_factory;
-		$this->fees_updater      = $fees_updater;
 	}
 
 	/**
@@ -84,12 +86,25 @@ class PaymentCaptureCompleted implements RequestHandler {
 			return $this->failure_response( $message );
 		}
 
-		$wc_order_id = isset( $resource['custom_id'] ) ? (string) $resource['custom_id'] : 0;
-		if ( ! $wc_order_id ) {
+		$wc_order_id = (int) ( $resource['custom_id'] ?? 0 );
+		if ( $wc_order_id <= 0 ) {
 			$message = sprintf( 'No order for webhook event %s was found.', $webhook_id );
 			return $this->failure_response( $message );
 		}
 
+		// Lock before loading the order: a copy read before the lock may still show pending after another request has paid it.
+		if ( ! $this->processing_lock->acquire( $wc_order_id ) ) {
+			return $this->order_locked_response( $wc_order_id, $webhook_id );
+		}
+
+		try {
+			return $this->handle_capture( $request, $wc_order_id, $resource, $webhook_id );
+		} finally {
+			$this->processing_lock->release( $wc_order_id );
+		}
+	}
+
+	private function handle_capture( \WP_REST_Request $request, int $wc_order_id, array $resource, string $webhook_id ): WP_REST_Response {
 		$wc_order = wc_get_order( $wc_order_id );
 		if ( ! ( $wc_order instanceof WC_Order ) || ! $this->is_payment_of_wc_order( $request, $wc_order, $this->order_endpoint ) ) {
 			$message = sprintf( 'No order for webhook event %s was found.', $webhook_id );
@@ -121,8 +136,8 @@ class PaymentCaptureCompleted implements RequestHandler {
 
 		$wc_order->payment_complete();
 		$wc_order->update_meta_data( AuthorizedPaymentsProcessor::CAPTURED_META_KEY, 'true' );
-		$this->apply_fees( $resource['seller_receivable_breakdown'] ?? null, $wc_order );
 		$wc_order->save();
+		$this->store_fees( $resource['seller_receivable_breakdown'] ?? null, $wc_order );
 		$this->logger->info(
 			sprintf(
 				'Order %s has been updated through PayPal',
@@ -147,11 +162,11 @@ class PaymentCaptureCompleted implements RequestHandler {
 	}
 
 	/**
-	 * Sets the fee meta from the capture's seller_receivable_breakdown, without saving.
+	 * Stores the fees from the capture's seller_receivable_breakdown on the order.
 	 *
 	 * @param mixed $breakdown_data The seller_receivable_breakdown from the webhook resource.
 	 */
-	private function apply_fees( $breakdown_data, WC_Order $wc_order ): void {
+	private function store_fees( $breakdown_data, WC_Order $wc_order ): void {
 		if ( ! is_array( $breakdown_data ) ) {
 			return;
 		}
@@ -174,7 +189,7 @@ class PaymentCaptureCompleted implements RequestHandler {
 			return;
 		}
 
-		$this->fees_updater->apply_breakdown( $wc_order, $breakdown );
+		$this->store_paypal_fees( $wc_order, $breakdown );
 	}
 
 	/**

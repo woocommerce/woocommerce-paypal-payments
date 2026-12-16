@@ -13,6 +13,8 @@ use Psr\Log\LoggerInterface;
 use WC_Data_Exception;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\Money;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\SellerReceivableBreakdown;
+use WooCommerce\PayPalCommerce\ApiClient\Exception\RuntimeException;
+use WooCommerce\PayPalCommerce\ApiClient\Factory\SellerReceivableBreakdownFactory;
 use WooCommerce\PayPalCommerce\PayPalSubscriptions\RenewalHandler;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -38,15 +40,19 @@ class PaymentSaleCompleted implements RequestHandler {
 	 */
 	private $logger;
 
+	private SellerReceivableBreakdownFactory $breakdown_factory;
+
 	/**
 	 * PaymentSaleCompleted constructor.
 	 *
-	 * @param LoggerInterface $logger The logger.
-	 * @param RenewalHandler  $renewal_handler Renewal handler.
+	 * @param LoggerInterface                  $logger The logger.
+	 * @param RenewalHandler                   $renewal_handler Renewal handler.
+	 * @param SellerReceivableBreakdownFactory $breakdown_factory Builds the sale's fee breakdown.
 	 */
-	public function __construct( LoggerInterface $logger, RenewalHandler $renewal_handler ) {
-		$this->logger          = $logger;
-		$this->renewal_handler = $renewal_handler;
+	public function __construct( LoggerInterface $logger, RenewalHandler $renewal_handler, SellerReceivableBreakdownFactory $breakdown_factory ) {
+		$this->logger            = $logger;
+		$this->renewal_handler   = $renewal_handler;
+		$this->breakdown_factory = $breakdown_factory;
 	}
 
 	/**
@@ -95,6 +101,12 @@ class PaymentSaleCompleted implements RequestHandler {
 			return $this->failure_response( 'Could not retrieve transaction id for subscription.' );
 		}
 
+		$amount   = wc_clean( wp_unslash( $request['resource']['amount']['total'] ?? '' ) );
+		$currency = wc_clean( wp_unslash( $request['resource']['amount']['currency'] ?? '' ) );
+		if ( ! is_numeric( $amount ) || ! $currency || ! is_string( $currency ) ) {
+			return $this->failure_response( 'Could not retrieve amount for subscription.' );
+		}
+
 		$args = array(
 			// phpcs:ignore WordPress.DB.SlowDBQuery
 			'meta_query' => array(
@@ -112,7 +124,8 @@ class PaymentSaleCompleted implements RequestHandler {
 				$this->renewal_handler->process(
 					$subscriptions,
 					$transaction_id,
-					$this->sale_breakdown( $request['resource'] )
+					new Money( (float) $amount, $currency ),
+					$this->sale_breakdown( (array) $request['resource'] )
 				);
 			} catch ( WC_Data_Exception $exception ) {
 				return $this->failure_response( 'Could not update payment method.' );
@@ -123,24 +136,56 @@ class PaymentSaleCompleted implements RequestHandler {
 	}
 
 	/**
-	 * Builds the fee breakdown from a v1 Sale resource, which has no seller_receivable_breakdown.
+	 * The sale's fee breakdown, in the shape a capture's seller_receivable_breakdown
+	 * has, so FeesRenderer shows it like any other PayPal payment.
 	 *
-	 * @param mixed $sale The webhook resource.
+	 * A sale reports its gross amount and fee but no net amount, which is derived
+	 * here. Webhook data is untrusted: an incomplete or inconsistent sale yields
+	 * no breakdown, and the order is then processed without fees.
+	 *
+	 * @param array $resource The webhook's sale resource.
 	 */
-	private function sale_breakdown( $sale ): ?SellerReceivableBreakdown {
-		$total        = $sale['amount']['total'] ?? null;
-		$currency     = $sale['amount']['currency'] ?? null;
-		$fee          = $sale['transaction_fee']['value'] ?? null;
-		$fee_currency = $sale['transaction_fee']['currency'] ?? null;
+	private function sale_breakdown( array $resource ): ?SellerReceivableBreakdown {
+		$total        = $resource['amount']['total'] ?? null;
+		$currency     = $resource['amount']['currency'] ?? null;
+		$fee          = $resource['transaction_fee']['value'] ?? null;
+		$fee_currency = $resource['transaction_fee']['currency'] ?? null;
 
-		if ( ! is_numeric( $total ) || ! is_numeric( $fee ) || ! is_string( $currency ) || $currency !== $fee_currency ) {
+		if (
+			! is_numeric( $total )
+			|| ! is_numeric( $fee )
+			|| ! is_string( $currency )
+			|| '' === $currency
+			|| $fee_currency !== $currency
+		) {
+			$this->logger->debug( 'PAYMENT.SALE.COMPLETED carries no usable amount or fee; the order is processed without PayPal fees.' );
+
 			return null;
 		}
 
-		$gross      = new Money( (float) $total, $currency );
-		$paypal_fee = new Money( (float) $fee, $currency );
-		$net        = new Money( round( $gross->value() - $paypal_fee->value(), 2 ), $currency );
+		$net = new Money( (float) $total - (float) $fee, $currency );
 
-		return new SellerReceivableBreakdown( $gross, $paypal_fee, null, $net, null, null, array() );
+		try {
+			return $this->breakdown_factory->from_paypal_response(
+				(object) array(
+					'gross_amount' => (object) array(
+						'value'         => (string) $total,
+						'currency_code' => $currency,
+					),
+					'paypal_fee'   => (object) array(
+						'value'         => (string) $fee,
+						'currency_code' => $currency,
+					),
+					'net_amount'   => (object) array(
+						'value'         => $net->value_str(),
+						'currency_code' => $currency,
+					),
+				)
+			);
+		} catch ( RuntimeException $exception ) {
+			$this->logger->debug( 'Could not build the PayPal fee breakdown of a sale: ' . $exception->getMessage() );
+
+			return null;
+		}
 	}
 }

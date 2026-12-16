@@ -276,7 +276,6 @@ return array(
 		return new WebhookSettingsEndpoint(
 			$container->get( 'api.endpoint.webhook' ),
 			$container->get( 'webhook.registrar' ),
-			$container->get( 'webhook.status.simulation' ),
 			$container->get( 'webhook.own-resolver' )
 		);
 	},

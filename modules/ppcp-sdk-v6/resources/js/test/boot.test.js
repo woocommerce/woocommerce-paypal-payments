@@ -24,19 +24,32 @@ jest.mock( '../sdkLoader', () => ( {
 } ) );
 
 const mockInitCardButton = jest.fn();
+const mockCloseCardForm = jest.fn();
+const mockMarkCardFormClosed = jest.fn();
 jest.mock( '../cardButton/renderCardButton', () => ( {
 	initCardButton: ( ...args ) => mockInitCardButton( ...args ),
+	closeCardForm: ( ...args ) => mockCloseCardForm( ...args ),
+	markCardFormClosed: ( ...args ) => mockMarkCardFormClosed( ...args ),
 } ) );
 
 const mockCheckEligibility = jest.fn();
+const mockCheckSubscriptionEligibility = jest.fn();
 jest.mock( '../eligibility', () => ( {
 	checkEligibility: ( ...args ) => mockCheckEligibility( ...args ),
+	checkSubscriptionEligibility: ( ...args ) =>
+		mockCheckSubscriptionEligibility( ...args ),
+} ) );
+
+const mockCreateSubscriptionSession = jest.fn();
+jest.mock( '../sessions/subscriptionSession', () => ( {
+	createSubscriptionSession: ( ...args ) =>
+		mockCreateSubscriptionSession( ...args ),
 } ) );
 
 const mockCreateSession = jest.fn();
 jest.mock( '../sessions/createSession', () => ( {
 	createSession: ( ...args ) => mockCreateSession( ...args ),
-	SUPPORTED_METHODS: [ 'paypal', 'venmo', 'paylater' ],
+	SUPPORTED_METHODS: [ 'paypal', 'venmo', 'paylater', 'card' ],
 } ) );
 
 const mockCreateFreeTrialPayPalSession = jest.fn();
@@ -65,9 +78,11 @@ jest.mock( '../methods/methodRegistry', () => ( {
 } ) );
 
 const mockCreateOrder = jest.fn();
+const mockCreateSubscription = jest.fn();
 const mockFetchCartTotal = jest.fn();
 jest.mock( '../endpointsAdapter', () => ( {
 	createOrder: ( ...args ) => mockCreateOrder( ...args ),
+	createSubscription: ( ...args ) => mockCreateSubscription( ...args ),
 	fetchCartTotal: ( ...args ) => mockFetchCartTotal( ...args ),
 } ) );
 
@@ -194,6 +209,8 @@ beforeEach( () => {
 		payLaterDetails: null,
 	} );
 	mockCreateSession.mockReturnValue( {} );
+	mockCheckSubscriptionEligibility.mockResolvedValue( true );
+	mockCreateSubscriptionSession.mockReturnValue( {} );
 	mockRenderWallets.mockResolvedValue();
 	mockInitCardFields.mockResolvedValue();
 	mockInitMessages.mockResolvedValue( 0 );
@@ -213,6 +230,17 @@ afterEach( () => {
 } );
 
 describe( 'boot', () => {
+	test( 'checks eligibility without a countryCode so PayPal geolocates the buyer', async () => {
+		buildDom();
+		boot( baseConfig( { buyer_country: 'DE' } ) );
+		await flush();
+
+		expect( mockCheckEligibility ).toHaveBeenCalled();
+		const options = mockCheckEligibility.mock.calls[ 0 ][ 1 ];
+		expect( options ).not.toHaveProperty( 'countryCode' );
+		expect( options ).toHaveProperty( 'currencyCode', 'USD' );
+	} );
+
 	describe( 'eligibility refresh on cart/checkout events', () => {
 		/**
 		 * Regression test for the classic-checkout staleness bug: WooCommerce's
@@ -334,6 +362,109 @@ describe( 'boot', () => {
 		} );
 	} );
 
+	describe( 'card form on cart total change', () => {
+		// updated_cart_totals only runs the debounced refresh. updated_checkout
+		// also re-renders the card button directly, which would blur the counts.
+		const triggerRefresh = async () => {
+			global.jQuery.trigger( 'updated_cart_totals' );
+			await jest.advanceTimersByTimeAsync( 300 );
+		};
+
+		test( 'closes the open card form and renders the card button again when the cart total differs from the previous one', async () => {
+			const config = baseConfig();
+			buildDom();
+			boot( config );
+			await flush();
+			mockFetchCartTotal.mockResolvedValue( '120.00' );
+			await triggerRefresh();
+			const rendersBefore = mockInitCardButton.mock.calls.length;
+			mockFetchCartTotal.mockResolvedValue( '90.00' );
+			await triggerRefresh();
+
+			expect( mockCloseCardForm ).toHaveBeenCalledTimes( 1 );
+			expect( mockCloseCardForm ).toHaveBeenCalledWith( config );
+			expect( mockInitCardButton ).toHaveBeenCalledTimes(
+				rendersBefore + 1
+			);
+			// The render must follow the close, or it would see the old button.
+			expect(
+				mockInitCardButton.mock.invocationCallOrder.at( -1 )
+			).toBeGreaterThan(
+				mockCloseCardForm.mock.invocationCallOrder[ 0 ]
+			);
+		} );
+
+		test.each( [
+			[ 'the cart total is unchanged', [ '120.00', '120.00' ] ],
+			[
+				'it is the first fetched total, with nothing to compare against',
+				[ '120.00' ],
+			],
+			[
+				'the fetch returns an empty total and the previous one is kept',
+				[ '120.00', '' ],
+			],
+		] )(
+			'leaves the card form and button alone when %s',
+			async ( label, totals ) => {
+				buildDom();
+				boot( baseConfig() );
+				await flush();
+				let rendersBeforeLast = 0;
+				for ( const total of totals ) {
+					rendersBeforeLast = mockInitCardButton.mock.calls.length;
+					mockFetchCartTotal.mockResolvedValue( total );
+					await triggerRefresh();
+				}
+
+				expect( mockCloseCardForm ).not.toHaveBeenCalled();
+				expect( mockInitCardButton ).toHaveBeenCalledTimes(
+					rendersBeforeLast
+				);
+			}
+		);
+	} );
+
+	describe( 'card session handlers', () => {
+		const handlersFor = ( method ) =>
+			mockCreateSession.mock.calls.find(
+				( [ , calledMethod ] ) => calledMethod === method
+			)[ 4 ];
+
+		beforeEach( () => {
+			mockCheckEligibility.mockResolvedValue( {
+				paypal: true,
+				venmo: false,
+				paylater: false,
+				card: true,
+				payLaterDetails: null,
+			} );
+		} );
+
+		test( 'the card session learns of a form the buyer closed, which marks the card form closed', async () => {
+			buildDom();
+			boot( baseConfig( { card_button: { row: true } } ) );
+			await flush();
+
+			const handlers = handlersFor( 'card' );
+			expect( handlers ).toEqual( {
+				onCardFormClosed: expect.any( Function ),
+			} );
+
+			handlers.onCardFormClosed();
+
+			expect( mockMarkCardFormClosed ).toHaveBeenCalledTimes( 1 );
+		} );
+
+		test( 'other methods get no onCardFormClosed handler', async () => {
+			buildDom();
+			boot( baseConfig( { card_button: { row: true } } ) );
+			await flush();
+
+			expect( handlersFor( 'paypal' ) ).toEqual( {} );
+		} );
+	} );
+
 	describe( 'Venmo button visibility', () => {
 		beforeEach( () => {
 			mockCheckEligibility.mockResolvedValue( {
@@ -425,6 +556,253 @@ describe( 'boot', () => {
 			expect( renderedWrapperIds() ).toContain(
 				MINI_CART_WRAPPER_SELECTOR.slice( 1 )
 			);
+		} );
+	} );
+
+	describe( 'native PayPal Subscription', () => {
+		const subscriptionSession = { name: 'subscription-session' };
+		const pageCall = () =>
+			mockRenderButtons.mock.calls.find(
+				( [ options ] ) =>
+					options.wrapper.id === WRAPPER_SELECTOR.slice( 1 )
+			)[ 0 ];
+
+		beforeEach( () => {
+			mockCreateSubscriptionSession.mockReturnValue( subscriptionSession );
+			mockCreateFreeTrialPayPalSession.mockReturnValue( {
+				name: 'free-trial-session',
+			} );
+		} );
+
+		const miniCartCall = () =>
+			mockRenderButtons.mock.calls.find(
+				( [ options ] ) =>
+					options.wrapper.id === MINI_CART_WRAPPER_SELECTOR.slice( 1 )
+			)?.[ 0 ];
+
+		test( 'renders only the subscription session, checked for recurring eligibility', async () => {
+			buildDom();
+			boot( baseConfig( { native_subscription: { checkout: true } } ) );
+			await flush();
+
+			expect( pageCall().sessions ).toEqual( {
+				paypal: subscriptionSession,
+			} );
+			expect( mockCheckSubscriptionEligibility ).toHaveBeenCalledWith(
+				expect.anything(),
+				{ currencyCode: 'USD' }
+			);
+			expect( mockCreateSubscriptionSession ).toHaveBeenCalledWith(
+				expect.anything(),
+				expect.anything(),
+				'checkout'
+			);
+		} );
+
+		test( 'renders no PayPal button when the buyer is not eligible for a subscription', async () => {
+			mockCheckSubscriptionEligibility.mockResolvedValue( false );
+
+			buildDom();
+			boot( baseConfig( { native_subscription: { checkout: true } } ) );
+			await flush();
+
+			expect( pageCall().sessions ).toEqual( {} );
+			expect( mockCreateSubscriptionSession ).not.toHaveBeenCalled();
+		} );
+
+		test( 'renders the buttons with the subscribe type', async () => {
+			buildDom();
+			boot( baseConfig( { native_subscription: { checkout: true } } ) );
+			await flush();
+
+			expect( pageCall().buttonType ).toBe( 'subscribe' );
+		} );
+
+		test( 'creates no sessions for a native context that does not allow the button', async () => {
+			buildDom();
+			boot( baseConfig( { native_subscription: { checkout: false } } ) );
+			await flush();
+
+			expect( pageCall().sessions ).toEqual( {} );
+			expect( mockCheckSubscriptionEligibility ).not.toHaveBeenCalled();
+			expect( mockCreateSubscriptionSession ).not.toHaveBeenCalled();
+			expect( mockCreateSession ).not.toHaveBeenCalledWith(
+				expect.anything(),
+				expect.anything(),
+				expect.anything(),
+				'checkout'
+			);
+		} );
+
+		test( 'a context outside the map keeps its normal sessions and button type', async () => {
+			buildDom();
+			boot( baseConfig( { native_subscription: { cart: true } } ) );
+			await flush();
+
+			expect( pageCall().buttonType ).toBeUndefined();
+			expect( Object.keys( pageCall().sessions ) ).toEqual( [ 'paypal' ] );
+			expect( mockCreateSubscriptionSession ).not.toHaveBeenCalled();
+		} );
+
+		describe( 'mini-cart target', () => {
+			test( 'follows its own entry, not the page context: a non-native page with an allowed native mini-cart', async () => {
+				buildDom();
+				boot(
+					baseConfig( {
+						page_context: 'product',
+						wrapper: WRAPPER_SELECTOR,
+						native_subscription: { 'mini-cart': true },
+					} )
+				);
+				await flush();
+
+				expect( miniCartCall().sessions ).toEqual( {
+					paypal: subscriptionSession,
+				} );
+				expect( miniCartCall().buttonType ).toBe( 'subscribe' );
+
+				const page = mockRenderButtons.mock.calls.find(
+					( [ options ] ) =>
+						options.wrapper.id === WRAPPER_SELECTOR.slice( 1 )
+				)[ 0 ];
+				expect( page.buttonType ).toBeUndefined();
+				expect( page.sessions ).not.toEqual( {
+					paypal: subscriptionSession,
+				} );
+				expect( mockCheckEligibility ).toHaveBeenCalled();
+			} );
+
+			test( 'a native page with a non-native mini-cart gives the mini-cart normal sessions', async () => {
+				buildDom();
+				boot(
+					baseConfig( { native_subscription: { checkout: true } } )
+				);
+				await flush();
+
+				expect( pageCall().buttonType ).toBe( 'subscribe' );
+				expect( miniCartCall().buttonType ).toBeUndefined();
+				expect( miniCartCall().sessions ).not.toEqual( {
+					paypal: subscriptionSession,
+				} );
+			} );
+
+			test( 'gets no sessions when its entry does not allow the button', async () => {
+				buildDom();
+				boot(
+					baseConfig( {
+						native_subscription: { checkout: true, 'mini-cart': false },
+					} )
+				);
+				await flush();
+
+				expect( miniCartCall().sessions ).toEqual( {} );
+			} );
+		} );
+
+		test( 'leaves the button type alone when subscriptions are not native', async () => {
+			buildDom();
+			boot( baseConfig() );
+			await flush();
+
+			expect( pageCall().buttonType ).toBeUndefined();
+		} );
+
+		test( 'starts the session by creating a subscription, not an order', async () => {
+			mockCreateSubscription.mockResolvedValue( {
+				subscriptionId: 'I-SUB',
+			} );
+
+			buildDom();
+			boot( baseConfig( { native_subscription: { checkout: true } } ) );
+			await flush();
+
+			const start = pageCall().createOrderForFunding( 'paypal' );
+
+			await expect( start() ).resolves.toEqual( {
+				subscriptionId: 'I-SUB',
+			} );
+			expect( mockCreateSubscription ).toHaveBeenCalledWith(
+				expect.objectContaining( {
+					native_subscription: { checkout: true },
+				} ),
+				'checkout'
+			);
+			expect( mockCreateOrder ).not.toHaveBeenCalled();
+		} );
+
+		test( 'renders no wallet buttons for a native target', async () => {
+			buildDom();
+			boot( baseConfig( { native_subscription: { checkout: true } } ) );
+			await flush();
+
+			expect( mockRenderButtons ).toHaveBeenCalled();
+			expect( mockRenderWallets ).not.toHaveBeenCalledWith(
+				expect.objectContaining( { context: 'checkout' } )
+			);
+		} );
+
+		test( 'still renders wallets for a target that is not native', async () => {
+			buildDom();
+			boot( baseConfig( { native_subscription: { checkout: true } } ) );
+			await flush();
+
+			expect( mockRenderWallets ).toHaveBeenCalledWith(
+				expect.objectContaining( { context: 'mini-cart' } )
+			);
+		} );
+
+		test( 'skips the free-trial save flow for a native context even when the cart is a free trial', async () => {
+			buildDom();
+			boot(
+				baseConfig( {
+					native_subscription: { checkout: true, 'mini-cart': true },
+					cart_needs_vaulting: true,
+					amount: '0.00',
+				} )
+			);
+			await flush();
+
+			expect( mockCreateFreeTrialPayPalSession ).not.toHaveBeenCalled();
+			expect( pageCall().sessions ).toEqual( {
+				paypal: subscriptionSession,
+			} );
+			expect( miniCartCall().sessions ).toEqual( {
+				paypal: subscriptionSession,
+			} );
+		} );
+
+		test( 'applies the free-trial rules only to the contexts that are not native', async () => {
+			buildDom();
+			boot(
+				baseConfig( {
+					native_subscription: { 'mini-cart': true },
+					cart_needs_vaulting: true,
+					amount: '0.00',
+				} )
+			);
+			await flush();
+
+			expect( mockCreateFreeTrialPayPalSession ).toHaveBeenCalled();
+			expect( pageCall().sessions ).toEqual( {
+				paypal: { name: 'free-trial-session' },
+			} );
+			expect( miniCartCall().sessions ).toEqual( {
+				paypal: subscriptionSession,
+			} );
+		} );
+
+		test( 'still skips a non-native mini-cart on a free-trial cart', async () => {
+			buildDom();
+			boot(
+				baseConfig( {
+					native_subscription: { checkout: true },
+					cart_needs_vaulting: true,
+					amount: '0.00',
+				} )
+			);
+			await flush();
+
+			expect( miniCartCall() ).toBeUndefined();
 		} );
 	} );
 

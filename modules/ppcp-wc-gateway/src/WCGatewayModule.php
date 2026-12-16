@@ -46,7 +46,6 @@ use WooCommerce\PayPalCommerce\WcGateway\Gateway\GatewayRepository;
 use WooCommerce\PayPalCommerce\WcGateway\Gateway\PayPalGateway;
 use WooCommerce\PayPalCommerce\WcGateway\Helper\CardPaymentsConfiguration;
 use WooCommerce\PayPalCommerce\WcGateway\Helper\DCCProductStatus;
-use WooCommerce\PayPalCommerce\WcGateway\Helper\FeesUpdater;
 use WooCommerce\PayPalCommerce\WcGateway\Helper\InstallmentsProductStatus;
 use WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\PayUponInvoice\PayUponInvoiceProductStatus;
 use WooCommerce\PayPalCommerce\WcGateway\Helper\PWCProductStatus;
@@ -58,6 +57,7 @@ use WooCommerce\PayPalCommerce\WcGateway\Notice\SendOnlyCountryNotice;
 use WooCommerce\PayPalCommerce\WcGateway\Notice\UnsupportedCurrencyAdminNotice;
 use WooCommerce\PayPalCommerce\WcGateway\Processor\AuthorizedPaymentsProcessor;
 use WooCommerce\PayPalCommerce\WcGateway\Processor\CreditCardOrderInfoHandlingTrait;
+use WooCommerce\PayPalCommerce\WcGateway\Processor\FeesMetaTrait;
 use WooCommerce\PayPalCommerce\WcGateway\Settings\Settings;
 use WooCommerce\PayPalCommerce\WcGateway\WcInboxNotes\InboxNoteRegistrar;
 use WooCommerce\PayPalCommerce\WcGateway\WcTasks\Registrar\TaskRegistrarInterface;
@@ -70,6 +70,7 @@ class WCGatewayModule implements ServiceModule, ExtendingModule, ExecutableModul
 	use ModuleClassNameIdTrait;
 
 	use CreditCardOrderInfoHandlingTrait;
+	use FeesMetaTrait;
 
 	/**
 	 * {@inheritDoc}
@@ -106,11 +107,7 @@ class WCGatewayModule implements ServiceModule, ExtendingModule, ExecutableModul
 			function ( WC_Order $wc_order, Capture $capture ) use ( $c ) {
 				$breakdown = $capture->seller_receivable_breakdown();
 				if ( $breakdown ) {
-					$fees_updater = $c->get( 'wcgateway.helper.fees-updater' );
-					assert( $fees_updater instanceof FeesUpdater );
-
-					$fees_updater->apply_breakdown( $wc_order, $breakdown );
-					$wc_order->save();
+					$this->store_paypal_fees( $wc_order, $breakdown );
 				}
 
 				$order = $c->get( 'session.handler' )->order();
@@ -765,7 +762,7 @@ class WCGatewayModule implements ServiceModule, ExtendingModule, ExecutableModul
 	}
 
 	/**
-	 * Registers the PayPal Address preset to overwrite Shipping in checkout.
+	 * Registers the PayPal address preset for the checkout fields and the ship-to-different-address box.
 	 *
 	 * @param ContainerInterface $container The container.
 	 */
@@ -773,24 +770,28 @@ class WCGatewayModule implements ServiceModule, ExtendingModule, ExecutableModul
 		add_filter(
 			'woocommerce_checkout_get_value',
 			static function ( ...$args ) use ( $container ) {
-
-				/**
-				 * Its important to not instantiate the service too early as it
-				 * depends on SessionHandler and WooCommerce Session.
-				 */
-
-				/**
-				 * The CheckoutPayPalAddressPreset object.
-				 *
-				 * @var CheckoutPayPalAddressPreset $service
-				 */
-				$service = $container->get( 'wcgateway.checkout.address-preset' );
-
-				return $service->filter_checkout_field( ...$args );
+				return self::address_preset( $container )->filter_checkout_field( ...$args );
 			},
 			10,
 			2
 		);
+
+		add_filter(
+			'woocommerce_ship_to_different_address_checked',
+			static function ( $checked ) use ( $container ) {
+				return self::address_preset( $container )->filter_ship_to_different_address( $checked );
+			}
+		);
+	}
+
+	/**
+	 * Resolved per hook call, never earlier: the service needs the WooCommerce session.
+	 */
+	private static function address_preset( ContainerInterface $container ): CheckoutPayPalAddressPreset {
+		$service = $container->get( 'wcgateway.checkout.address-preset' );
+		assert( $service instanceof CheckoutPayPalAddressPreset );
+
+		return $service;
 	}
 
 	/**

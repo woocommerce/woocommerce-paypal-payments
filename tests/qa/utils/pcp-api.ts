@@ -217,6 +217,7 @@ export class PcpApi extends WooCommerceApiBase {
 
 		const billingId =
 			await this.getPayPalSubscriptionBillingId( subscriptionId );
+		const subscription = await this.getSubscription( subscriptionId );
 
 		const data = {
 			id: 'NOT-IMPORTANT',
@@ -224,6 +225,11 @@ export class PcpApi extends WooCommerceApiBase {
 			resource: {
 				billing_agreement_id: billingId,
 				id: 'NOT-IMPORTANT',
+				// Send the subscription's total and currency as the sale amount.
+				amount: {
+					total: subscription.total,
+					currency: subscription.currency,
+				},
 			},
 		};
 

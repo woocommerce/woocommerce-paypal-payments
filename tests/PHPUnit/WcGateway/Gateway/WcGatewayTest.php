@@ -16,6 +16,7 @@ use WooCommerce\PayPalCommerce\Button\Helper\Context;
 use WooCommerce\PayPalCommerce\WcGateway\Endpoint\CapturePayPalPayment;
 use WooCommerce\PayPalCommerce\WcGateway\Helper\Environment;
 use WooCommerce\PayPalCommerce\Session\SessionHandler;
+use WooCommerce\PayPalCommerce\WcPaymentTokens\VaultCustomerOwnership;
 use WooCommerce\PayPalCommerce\WcPaymentTokens\WooCommercePaymentTokens;
 use WooCommerce\PayPalCommerce\WcSubscriptions\Helper\SubscriptionHelper;
 use WooCommerce\PayPalCommerce\TestCase;
@@ -50,6 +51,7 @@ class WcGatewayTest extends TestCase
 	private $apiShopCountry;
 	private $paymentTokensEndpoint;
 	private $wcPaymentTokens;
+	private $vaultCustomerOwnership;
 	private $assetGetter;
 	private $context;
 	private $capturePayPalPayment;
@@ -101,6 +103,7 @@ class WcGatewayTest extends TestCase
 
 		$this->paymentTokensEndpoint = Mockery::mock(PaymentTokensEndpoint::class);
 		$this->wcPaymentTokens = Mockery::mock(WooCommercePaymentTokens::class);
+		$this->vaultCustomerOwnership = Mockery::mock(VaultCustomerOwnership::class);
 		$this->context = Mockery::mock(Context::class);
 		$this->capturePayPalPayment = Mockery::mock(CapturePayPalPayment::class);
 	}
@@ -126,7 +129,8 @@ class WcGatewayTest extends TestCase
 			false,
 			$this->capturePayPalPayment,
 			Mockery::mock(OrderEndpoint::class),
-			$this->context
+			$this->context,
+			$this->vaultCustomerOwnership
 		);
 	}
 
@@ -151,7 +155,8 @@ class WcGatewayTest extends TestCase
 			false,
 			$this->capturePayPalPayment,
 			Mockery::mock(OrderEndpoint::class),
-			$this->context
+			$this->context,
+			$this->vaultCustomerOwnership
 		);
 	}
 
@@ -176,7 +181,8 @@ class WcGatewayTest extends TestCase
 			false,
 			$this->capturePayPalPayment,
 			Mockery::mock(OrderEndpoint::class),
-			$this->context
+			$this->context,
+			$this->vaultCustomerOwnership
 		);
 	}
 
@@ -201,7 +207,8 @@ class WcGatewayTest extends TestCase
 			false,
 			$this->capturePayPalPayment,
 			Mockery::mock(OrderEndpoint::class),
-			$this->context
+			$this->context,
+			$this->vaultCustomerOwnership
 		);
 	}
 
@@ -1082,7 +1089,7 @@ class WcGatewayTest extends TestCase
 		when( 'get_current_user_id' )->justReturn( 1 );
 		when( 'wcs_get_subscriptions_for_order' )->justReturn( array( 'sub-1' ) );
 
-		$this->subscriptionHelper->shouldReceive( 'paypal_subscription_id' )->andReturn( '' );
+		$this->subscriptionHelper->shouldReceive( 'paypal_plan_id_from_cart' )->andReturn( '' );
 
 		$woocommerce = Mockery::mock( \WooCommerce::class );
 		$session     = Mockery::mock( \WC_Session::class );
@@ -1136,7 +1143,7 @@ class WcGatewayTest extends TestCase
 		when( 'wc_get_checkout_url' )->justReturn( 'http://example.test/checkout' );
 		when( 'is_checkout_pay_page' )->justReturn( false );
 
-		$this->subscriptionHelper->shouldReceive( 'paypal_subscription_id' )->andReturn( '' );
+		$this->subscriptionHelper->shouldReceive( 'paypal_plan_id_from_cart' )->andReturn( '' );
 
 		$woocommerce = Mockery::mock( \WooCommerce::class );
 		$session     = Mockery::mock( \WC_Session::class );
@@ -1192,7 +1199,7 @@ class WcGatewayTest extends TestCase
 		when( 'wcs_get_subscriptions_for_order' )->justReturn( array( 'sub-1' ) );
 		when( 'get_user_meta' )->justReturn( '' );
 
-		$this->subscriptionHelper->shouldReceive( 'paypal_subscription_id' )->andReturn( '' );
+		$this->subscriptionHelper->shouldReceive( 'paypal_plan_id_from_cart' )->andReturn( '' );
 
 		$woocommerce = Mockery::mock( \WooCommerce::class );
 		$session     = Mockery::mock( \WC_Session::class );
@@ -1255,7 +1262,7 @@ class WcGatewayTest extends TestCase
 		when( 'wc_get_checkout_url' )->justReturn( 'http://example.test/checkout' );
 		when( 'is_checkout_pay_page' )->justReturn( false );
 
-		$this->subscriptionHelper->shouldReceive( 'paypal_subscription_id' )->andReturn( '' );
+		$this->subscriptionHelper->shouldReceive( 'paypal_plan_id_from_cart' )->andReturn( '' );
 
 		$woocommerce = Mockery::mock( \WooCommerce::class );
 		$session     = Mockery::mock( \WC_Session::class );
@@ -1284,6 +1291,70 @@ class WcGatewayTest extends TestCase
 		$result = $this->createFreeTrialStubGateway()->process_payment( $orderId );
 
 		$this->assertEquals( 'failure', $result['result'] );
+	}
+
+	/**
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 *
+	 * GIVEN a staged free-trial PayPal vault whose customer cannot be saved for the order's customer
+	 * WHEN the free-trial order is processed
+	 * THEN the payment fails and the order is marked failed
+	 * AND no PayPal token is saved and the order is not marked paid
+	 * AND the staged free-trial vault is cleared from the session
+	 */
+	public function test_process_payment_fails_free_trial_and_clears_session_when_vault_customer_is_refused(): void {
+		$_POST = array( 'ppcp-funding-source' => 'paypal' );
+
+		$wcOrder = Mockery::mock( \WC_Order::class );
+		$wcOrder->shouldReceive( 'set_payment_method_title' );
+		$wcOrder->allows( 'save' );
+		$wcOrder->shouldReceive( 'get_customer_id' )->andReturn( 1 );
+		$wcOrder->shouldReceive( 'get_total' )->with( 'numeric' )->andReturn( 0 );
+		$wcOrder->shouldNotReceive( 'payment_complete' );
+		$wcOrder->shouldReceive( 'update_status' )->with( 'failed', Mockery::any() )->once();
+		when( 'wc_get_order' )->justReturn( $wcOrder );
+
+		when( 'get_current_user_id' )->justReturn( 1 );
+		when( 'wcs_get_subscriptions_for_order' )->justReturn( array( 'sub-1' ) );
+		when( 'wc_add_notice' )->justReturn( null );
+		when( 'wc_get_checkout_url' )->justReturn( 'http://example.test/checkout' );
+		when( 'is_checkout_pay_page' )->justReturn( false );
+
+		$this->subscriptionHelper->shouldReceive( 'paypal_plan_id_from_cart' )->andReturn( '' );
+
+		$store = array(
+			'ppcp_guest_payment_for_free_trial' => (object) array(
+				'id'             => 'TOKEN-1',
+				'customer'       => (object) array( 'id' => 'CUST-OTHER' ),
+				'payment_source' => (object) array( 'paypal' => (object) array( 'email_address' => 'a@example.com' ) ),
+			),
+		);
+		$session = Mockery::mock( \WC_Session::class );
+		$session->allows( 'get' )->andReturnUsing(
+			static function ( string $key ) use ( &$store ) {
+				return $store[ $key ] ?? null;
+			}
+		);
+		$session->allows( 'set' )->andReturnUsing(
+			static function ( string $key, $value ) use ( &$store ): void {
+				$store[ $key ] = $value;
+			}
+		);
+		$woocommerce          = Mockery::mock( \WooCommerce::class );
+		$woocommerce->session = $session;
+		when( 'WC' )->justReturn( $woocommerce );
+
+		$this->vaultCustomerOwnership->allows( 'assign_for_order' )
+			->with( $wcOrder, 'CUST-OTHER' )
+			->andThrow( new \RuntimeException( 'refused' ) );
+		$this->wcPaymentTokens->shouldNotReceive( 'create_payment_token_paypal' );
+		$this->sessionHandler->allows( 'destroy_session_data' );
+
+		$result = $this->createFreeTrialStubGateway()->process_payment( 1 );
+
+		$this->assertSame( 'failure', $result['result'] );
+		$this->assertNull( $store['ppcp_guest_payment_for_free_trial'] );
 	}
 }
 

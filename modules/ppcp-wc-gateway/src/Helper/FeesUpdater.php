@@ -12,15 +12,16 @@ namespace WooCommerce\PayPalCommerce\WcGateway\Helper;
 use Psr\Log\LoggerInterface;
 use WC_Order;
 use WooCommerce\PayPalCommerce\ApiClient\Endpoint\Orders;
-use WooCommerce\PayPalCommerce\ApiClient\Entity\SellerReceivableBreakdown;
 use WooCommerce\PayPalCommerce\ApiClient\Factory\CaptureFactory;
 use WooCommerce\PayPalCommerce\Button\Exception\RuntimeException;
-use WooCommerce\PayPalCommerce\WcGateway\Gateway\PayPalGateway;
+use WooCommerce\PayPalCommerce\WcGateway\Processor\FeesMetaTrait;
 
 /**
  * Class FeesUpdater
  */
 class FeesUpdater {
+
+	use FeesMetaTrait;
 
 	/**
 	 * The orders' endpoint.
@@ -87,20 +88,7 @@ class FeesUpdater {
 		$capture   = $this->capture_factory->from_paypal_response( $body->purchase_units[0]->payments->captures[0] );
 		$breakdown = $capture->seller_receivable_breakdown();
 		if ( $breakdown ) {
-			$this->apply_breakdown( $wc_order, $breakdown );
-			$wc_order->save();
-		}
-	}
-
-	/**
-	 * Sets the fee meta on the order without saving it.
-	 */
-	public function apply_breakdown( WC_Order $wc_order, SellerReceivableBreakdown $breakdown ): void {
-		$wc_order->update_meta_data( PayPalGateway::FEES_META_KEY, $breakdown->to_array() );
-
-		$paypal_fee = $breakdown->paypal_fee();
-		if ( $paypal_fee ) {
-			$wc_order->update_meta_data( 'PayPal Transaction Fee', (string) $paypal_fee->value() );
+			$this->store_paypal_fees( $wc_order, $breakdown );
 		}
 	}
 }

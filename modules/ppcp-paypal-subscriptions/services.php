@@ -39,7 +39,7 @@ return array(
 	'paypal-subscriptions.renewal-handler'          => static function ( ContainerInterface $container ): RenewalHandler {
 		return new RenewalHandler(
 			$container->get( 'woocommerce.logger.woocommerce' ),
-			$container->get( 'wcgateway.helper.fees-updater' )
+			$container->get( 'api.endpoint.billing-subscriptions' )
 		);
 	},
 	'paypal-subscriptions.status'                   => static function ( ContainerInterface $container ): SubscriptionStatus {
