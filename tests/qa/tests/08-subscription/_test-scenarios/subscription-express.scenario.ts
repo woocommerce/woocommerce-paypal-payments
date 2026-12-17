@@ -41,15 +41,13 @@ export const testSubscriptionExpress = (
 			'Guest, Pay Now on: approve order fails with "Invalid subscription customer_id"'
 		);
 
-		test.beforeAll( async ( { utils, wooCommerceUtils } ) => {
+		test.beforeAll( async ( { utils } ) => {
 			if ( isGuest ) {
 				// The payment creates an account: remove the one from the last run
-				for ( const email of [
+				await utils.deleteCustomers( [
 					customer.email,
 					payment.payPalAccount?.email,
-				] ) {
-					await wooCommerceUtils.deleteCustomer( { email } );
-				}
+				] );
 			} else {
 				// Removes saved payment methods
 				await utils.restoreCustomer( customer );

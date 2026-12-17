@@ -9,14 +9,11 @@ const testSubscriptionOrderGuest = ( testOrder: ShopOrder ) => {
 
 	test.describe( () => {
 		// Delete guest since he becomes registered customer in subscription tests
-		test.beforeAll( async ( { wooCommerceUtils } ) => {
-			const previousEmails = [
+		test.beforeAll( async ( { utils } ) => {
+			await utils.deleteCustomers( [
 				guest.email,
 				payment.payPalAccount?.email,
-			];
-			for ( const email of previousEmails ) {
-				await wooCommerceUtils.deleteCustomer( { email } );
-			}
+			] );
 		} );
 
 		test(

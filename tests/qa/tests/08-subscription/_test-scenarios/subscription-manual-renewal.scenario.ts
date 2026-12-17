@@ -55,17 +55,13 @@ export const testManualRenewalFirstOrder = (
 	const isGuest = ! customer.username;
 
 	test.describe( () => {
-		test.beforeAll( async ( { utils, wooCommerceUtils } ) => {
+		test.beforeAll( async ( { utils } ) => {
 			if ( isGuest ) {
-				// The payment creates an account: remove the one from the last run.
-				// ACDC has no PayPal account, and an empty email fails the REST call.
-				const emails = [
+				// The payment creates an account: remove the one from the last run
+				await utils.deleteCustomers( [
 					customer.email,
 					payment.payPalAccount?.email,
-				].filter( Boolean );
-				for ( const email of emails ) {
-					await wooCommerceUtils.deleteCustomer( { email } );
-				}
+				] );
 			} else {
 				await utils.restoreCustomer( customer );
 			}

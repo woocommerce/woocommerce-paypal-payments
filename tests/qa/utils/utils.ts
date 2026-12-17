@@ -64,6 +64,18 @@ export class Utils {
 	}
 
 	/**
+	 * Deletes the customers with the given emails, e.g. a guest from the last run.
+	 * Skips empty emails (ACDC has no PayPal account): the REST API rejects them.
+	 *
+	 * @param emails
+	 */
+	deleteCustomers = async ( emails: ( string | undefined )[] ) => {
+		for ( const email of emails.filter( Boolean ) ) {
+			await this.wooCommerceUtils.deleteCustomer( { email } );
+		}
+	};
+
+	/**
 	 * (Re)creates registered customer and refreshes his storage state.
 	 * May be required for testing subscriptions/vaulting.
 	 *
