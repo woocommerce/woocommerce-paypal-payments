@@ -87,6 +87,7 @@ const miniCartPayNowOnData: ShopOrder[] = [
 const productPayNowOffData: ShopOrder[] = [
 	{
 		title: titlePcp5473,
+		knownBug: 'PCP-7294',
 		testParameters: { page: 'Product', customerType: 'Guest' },
 		...subscriptionOrder,
 		customer: guest,
@@ -94,6 +95,7 @@ const productPayNowOffData: ShopOrder[] = [
 	},
 	{
 		title: titlePcp5473,
+		knownBug: 'PCP-7294',
 		testParameters: { page: 'Product', customerType: 'Customer' },
 		...subscriptionOrder,
 		customer,
@@ -104,6 +106,7 @@ const productPayNowOffData: ShopOrder[] = [
 const cartPayNowOffData: ShopOrder[] = [
 	{
 		title: titlePcp5473,
+		knownBug: 'PCP-7294',
 		testParameters: { page: 'Cart', customerType: 'Guest' },
 		...subscriptionOrder,
 		customer: guest,
@@ -111,6 +114,7 @@ const cartPayNowOffData: ShopOrder[] = [
 	},
 	{
 		title: titlePcp5473,
+		knownBug: 'PCP-7294',
 		testParameters: { page: 'Cart', customerType: 'Customer' },
 		...subscriptionOrder,
 		customer,
@@ -121,6 +125,7 @@ const cartPayNowOffData: ShopOrder[] = [
 const miniCartPayNowOffData: ShopOrder[] = [
 	{
 		title: titlePcp5473,
+		knownBug: 'PCP-7294',
 		testParameters: { page: 'Mini cart', customerType: 'Guest' },
 		...subscriptionOrder,
 		customer: guest,
@@ -128,6 +133,7 @@ const miniCartPayNowOffData: ShopOrder[] = [
 	},
 	{
 		title: titlePcp5473,
+		knownBug: 'PCP-7294',
 		testParameters: { page: 'Mini cart', customerType: 'Customer' },
 		...subscriptionOrder,
 		customer,
@@ -157,6 +163,7 @@ const classicCartPayNowOnData: ShopOrder[] = [
 const classicCartPayNowOffData: ShopOrder[] = [
 	{
 		title: titlePcp5473,
+		knownBug: 'PCP-7294',
 		testParameters: { page: 'Classic cart', customerType: 'Guest' },
 		...subscriptionOrder,
 		customer: guest,
@@ -164,6 +171,7 @@ const classicCartPayNowOffData: ShopOrder[] = [
 	},
 	{
 		title: titlePcp5473,
+		knownBug: 'PCP-7294',
 		testParameters: { page: 'Classic cart', customerType: 'Customer' },
 		...subscriptionOrder,
 		customer,

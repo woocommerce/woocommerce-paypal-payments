@@ -52,21 +52,27 @@ export function getTestTitle( {
 }
 
 /**
- * Sets test annotations: tested customer and, for a parameterized Xray test,
- * the parameters the Xray reporter sends with the iteration.
+ * Sets test annotations: tested customer, the known bug of the row, and, for a
+ * parameterized Xray test, the parameters the Xray reporter sends with the iteration.
  *
  * @param testOrder
  * @param testOrder.customer
  * @param testOrder.testParameters
+ * @param testOrder.knownBug
  */
 export function annotateTest( {
 	customer,
 	testParameters,
+	knownBug,
 }: {
 	customer: WooCommerce.CreateCustomer;
 	testParameters?: Record< string, string >;
+	knownBug?: string;
 } ) {
 	const annotation = [ annotateVisitor( customer ).annotation ];
+	if ( knownBug ) {
+		annotation.push( { type: 'issue', description: knownBug } );
+	}
 	if ( testParameters ) {
 		annotation.push( {
 			type: 'xray-parameters',

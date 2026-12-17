@@ -69,6 +69,7 @@ const productPayNowOnData: ShopOrder[] = [
 		payment: payments.payPalVaulting,
 		customer: guest,
 		isVaultTokenChecked: true,
+		knownBug: 'PCP-7179',
 	},
 	{
 		title: titlePcp7258,
@@ -308,6 +309,7 @@ const checkoutExpressPayNowOnData: ShopOrder[] = [
 		payment: payments.payPalVaulting,
 		customer: guest,
 		isVaultTokenChecked: true,
+		knownBug: 'PCP-7179',
 	},
 	{
 		title: titlePcp7259,

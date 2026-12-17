@@ -30,6 +30,7 @@ export type ShopOrder = WooCommerce.ShopOrder & {
 	isPayNowEnabled?: boolean; // Is Pay Now Experience option enabled in PCP Settings > Payment Methods
 	isCheckoutFormEmpty?: boolean; // Pay with an express button before filling the checkout form (guest only)
 	isVaultTokenChecked?: boolean; // Vaulting guest tests: ask PayPal API that no vault token was created
+	knownBug?: string; // Bug that fails this row: shown as an annotation, the result stays real
 	testParameters?: XrayParameters; // Iteration of a parameterized Xray test
 };
 
