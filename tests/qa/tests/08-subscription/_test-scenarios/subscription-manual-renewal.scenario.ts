@@ -18,7 +18,6 @@ import {
 	test,
 	waitForTransactionId,
 } from '../../../utils';
-import { sdkVersion } from '../../../utils/helpers/sdk-version.helper';
 
 /**
  * Shop settings for every manual renewal spec: manual renewals on, vaulting off, Pay Now on.
@@ -56,12 +55,6 @@ export const testManualRenewalFirstOrder = (
 	const isGuest = ! customer.username;
 
 	test.describe( () => {
-		// SDK v5 is soon deprecated and gets only the existing regression tests
-		test.skip(
-			sdkVersion() === 'v5',
-			'New subscription tests run on SDK v6 only'
-		);
-
 		test.beforeAll( async ( { utils, wooCommerceUtils } ) => {
 			if ( isGuest ) {
 				// The payment creates an account: remove the one from the last run
@@ -265,11 +258,6 @@ export const testManualRenewal = ( testOrder: ShopOrder ) => {
 	const parentPayment = payments.payPalSubscription;
 
 	test.describe( () => {
-		test.skip(
-			sdkVersion() === 'v5',
-			'New subscription tests run on SDK v6 only'
-		);
-
 		test.beforeAll( async ( { utils } ) => {
 			await utils.restoreCustomer( customer );
 		} );

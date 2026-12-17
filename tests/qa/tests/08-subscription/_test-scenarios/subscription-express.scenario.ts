@@ -22,7 +22,6 @@ import {
 	test,
 	waitForTransactionId,
 } from '../../../utils';
-import { sdkVersion } from '../../../utils/helpers/sdk-version.helper';
 
 // Vaulting mode: buys a subscription with the express button and checks the subscription and the vault
 export const testSubscriptionExpress = (
@@ -36,12 +35,6 @@ export const testSubscriptionExpress = (
 	const isGuest = ! customer.username;
 
 	test.describe( () => {
-		// SDK v5 is soon deprecated and gets only the existing regression tests
-		test.skip(
-			sdkVersion() === 'v5',
-			'New subscription tests run on SDK v6 only'
-		);
-
 		// Known product issue for guests with Pay Now on, no bug ticket yet. Skipped as agreed with the developers on Slack
 		test.fixme(
 			isGuest && ( testOrder.isPayNowEnabled ?? true ),

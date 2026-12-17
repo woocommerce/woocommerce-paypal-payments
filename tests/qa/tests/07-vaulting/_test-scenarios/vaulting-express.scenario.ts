@@ -22,7 +22,6 @@ import {
 	test,
 	waitForTransactionId,
 } from '../../../utils';
-import { sdkVersion } from '../../../utils/helpers/sdk-version.helper';
 
 // Pays on the given page and checks the order and the vault
 export const testVaultingExpress = (
@@ -35,12 +34,6 @@ export const testVaultingExpress = (
 	const isGuest = ! customer.username;
 
 	test.describe( () => {
-		// SDK v5 is soon deprecated and gets only the existing regression tests
-		test.skip(
-			sdkVersion() === 'v5',
-			'New vaulting tests run on SDK v6 only'
-		);
-
 		// Restore customer to remove vaulted payment methods
 		test.beforeAll( async ( { utils } ) => {
 			if ( ! isGuest ) {

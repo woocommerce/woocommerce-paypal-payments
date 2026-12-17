@@ -7,7 +7,6 @@ import { countTotals } from '@inpsyde/playwright-utils/build';
  */
 import { payments, ShopOrder } from '../../../resources';
 import { annotateTest, expect, getTestTitle, test } from '../../../utils';
-import { sdkVersion } from '../../../utils/helpers/sdk-version.helper';
 
 /**
  * "Renew now" in My Account: the customer renews early and pays on the checkout page.
@@ -32,11 +31,6 @@ export const testRenewNow = (
 	const isAcdc = payment.gateway.shortcut === 'acdc';
 
 	test.describe( () => {
-		test.skip(
-			sdkVersion() === 'v5',
-			'New subscription tests run on SDK v6 only'
-		);
-
 		// Removes saved methods; must run before the visitor page is created
 		test.beforeAll( async ( { utils } ) => {
 			await utils.restoreCustomer( customer );
