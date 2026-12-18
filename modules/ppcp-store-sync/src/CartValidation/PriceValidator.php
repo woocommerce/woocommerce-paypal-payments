@@ -18,7 +18,7 @@ use WooCommerce\PayPalCommerce\StoreSync\Schema\Money;
 use WooCommerce\PayPalCommerce\StoreSync\Validation\Context\PricingErrorContext;
 use WooCommerce\PayPalCommerce\StoreSync\Validation\ValidationIssue;
 
-class PriceValidator implements ValidatorInterface {
+class PriceValidator implements \WooCommerce\PayPalCommerce\StoreSync\CartValidation\ValidatorInterface {
 
 	public function validate( StorePayPalCart $store_cart ): ?array {
 		// Skip validation if the cart contains an inventory issue.

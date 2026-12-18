@@ -25,7 +25,7 @@ class RenderAuthorizeAction {
 	 *
 	 * @param OrderTablePaymentStatusColumn $column The capture info column.
 	 */
-	public function __construct( OrderTablePaymentStatusColumn $column ) {
+	public function __construct( \WooCommerce\PayPalCommerce\WcGateway\Admin\OrderTablePaymentStatusColumn $column ) {
 		$this->column = $column;
 	}
 

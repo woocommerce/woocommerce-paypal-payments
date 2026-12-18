@@ -20,7 +20,7 @@ use WooCommerce\PayPalCommerce\WcGateway\Gateway\PayPalGateway;
  *
  * Handles migration of styling settings.
  */
-class StylingSettingsMigration implements SettingsMigrationInterface {
+class StylingSettingsMigration implements \WooCommerce\PayPalCommerce\Settings\Service\Migration\SettingsMigrationInterface {
 
 	/**
 	 * @var array<string, mixed>

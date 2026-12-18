@@ -11,7 +11,7 @@ use WooCommerce\PayPalCommerce\StoreSync\Enums\ContextInventoryIssue;
  *
  * All props are optional and included in to_array() only when set.
  */
-class InventoryIssueContext extends IssueContext {
+class InventoryIssueContext extends \WooCommerce\PayPalCommerce\StoreSync\Validation\Context\IssueContext {
 
 	public static function create_item_out_of_stock(): self {
 		return new self( ContextInventoryIssue::ITEM_OUT_OF_STOCK );

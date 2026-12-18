@@ -11,14 +11,14 @@ namespace WooCommerce\PayPalCommerce\ApiClient\Endpoint;
 
 use WooCommerce\PayPalCommerce\ApiClient\Exception\PayPalApiException;
 use WooCommerce\PayPalCommerce\ApiClient\Exception\RuntimeException;
-use Psr\Log\LoggerInterface;
+use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
 
 /**
  * Class LoginSeller
  */
 class LoginSeller {
 
-	use RequestTrait;
+	use \WooCommerce\PayPalCommerce\ApiClient\Endpoint\RequestTrait;
 
 	/**
 	 * The host.

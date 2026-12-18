@@ -51,8 +51,8 @@ return array(
 
 		return $factory->for_module( 'ppcp-order-tracking' );
 	},
-	'order-tracking.meta-box.renderer'                => static function ( ContainerInterface $container ): MetaBoxRenderer {
-		return new MetaBoxRenderer(
+	'order-tracking.meta-box.renderer'                => static function ( ContainerInterface $container ): \WooCommerce\PayPalCommerce\OrderTracking\MetaBoxRenderer {
+		return new \WooCommerce\PayPalCommerce\OrderTracking\MetaBoxRenderer(
 			$container->get( 'order-tracking.allowed-shipping-statuses' ),
 			$container->get( 'order-tracking.available-carriers' ),
 			$container->get( 'order-tracking.endpoint.controller' ),

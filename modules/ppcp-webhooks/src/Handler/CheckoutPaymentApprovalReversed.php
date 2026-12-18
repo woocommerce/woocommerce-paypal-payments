@@ -9,16 +9,16 @@ declare(strict_types=1);
 
 namespace WooCommerce\PayPalCommerce\Webhooks\Handler;
 
-use Psr\Log\LoggerInterface;
+use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
 use WP_REST_Request;
 use WP_REST_Response;
 
 /**
  * Class CheckoutPaymentApprovalReversed
  */
-class CheckoutPaymentApprovalReversed implements RequestHandler {
+class CheckoutPaymentApprovalReversed implements \WooCommerce\PayPalCommerce\Webhooks\Handler\RequestHandler {
 
-	use RequestHandlerTrait;
+	use \WooCommerce\PayPalCommerce\Webhooks\Handler\RequestHandlerTrait;
 
 	protected LoggerInterface $logger;
 

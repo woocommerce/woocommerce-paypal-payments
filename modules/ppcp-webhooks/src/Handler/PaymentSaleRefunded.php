@@ -9,7 +9,7 @@ declare(strict_types=1);
 
 namespace WooCommerce\PayPalCommerce\Webhooks\Handler;
 
-use Psr\Log\LoggerInterface;
+use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
 use WooCommerce\PayPalCommerce\WcGateway\Helper\RefundFeesUpdater;
 use WooCommerce\PayPalCommerce\WcGateway\Processor\RefundMetaTrait;
 use WooCommerce\PayPalCommerce\WcGateway\Processor\TransactionIdHandlingTrait;
@@ -20,11 +20,11 @@ use WP_REST_Response;
 /**
  * Class PaymentSaleRefunded
  */
-class PaymentSaleRefunded implements RequestHandler {
+class PaymentSaleRefunded implements \WooCommerce\PayPalCommerce\Webhooks\Handler\RequestHandler {
 
 	use TransactionIdHandlingTrait;
 	use RefundMetaTrait;
-	use RequestHandlerTrait;
+	use \WooCommerce\PayPalCommerce\Webhooks\Handler\RequestHandlerTrait;
 
 	/**
 	 * The logger.

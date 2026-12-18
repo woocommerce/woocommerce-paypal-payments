@@ -10,7 +10,7 @@ declare(strict_types=1);
 namespace WooCommerce\PayPalCommerce\StatusReport;
 
 return array(
-	'status-report.renderer' => static function (): Renderer {
-		return new Renderer();
+	'status-report.renderer' => static function (): \WooCommerce\PayPalCommerce\StatusReport\Renderer {
+		return new \WooCommerce\PayPalCommerce\StatusReport\Renderer();
 	},
 );

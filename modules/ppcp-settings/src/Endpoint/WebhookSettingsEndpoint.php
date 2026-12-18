@@ -23,7 +23,7 @@ use stdClass;
  *
  * Note: Endpoint for webhook related requests
  */
-class WebhookSettingsEndpoint extends RestEndpoint {
+class WebhookSettingsEndpoint extends \WooCommerce\PayPalCommerce\Settings\Endpoint\RestEndpoint {
 	/**
 	 * Endpoint base to fetch webhook settings and resubscribe
 	 *

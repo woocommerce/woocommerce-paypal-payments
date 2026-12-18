@@ -9,7 +9,7 @@ declare( strict_types = 1 );
 
 namespace WooCommerce\PayPalCommerce\OrderEndpoints\Helper;
 
-use Psr\Log\LoggerInterface;
+use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
 use RuntimeException;
 use WC_Order;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\Order;
@@ -20,7 +20,7 @@ use WooCommerce\PayPalCommerce\WcGateway\Gateway\PayPalGateway;
 
 class PayNowOrderHandler {
 
-	private WooCommerceOrderCreator $wc_order_creator;
+	private \WooCommerce\PayPalCommerce\OrderEndpoints\Helper\WooCommerceOrderCreator $wc_order_creator;
 	private PayPalGateway $gateway;
 	private SettingsProvider $settings_provider;
 	private Context $context;
@@ -28,7 +28,7 @@ class PayNowOrderHandler {
 	private LoggerInterface $logger;
 
 	public function __construct(
-		WooCommerceOrderCreator $wc_order_creator,
+		\WooCommerce\PayPalCommerce\OrderEndpoints\Helper\WooCommerceOrderCreator $wc_order_creator,
 		PayPalGateway $gateway,
 		SettingsProvider $settings_provider,
 		Context $context,

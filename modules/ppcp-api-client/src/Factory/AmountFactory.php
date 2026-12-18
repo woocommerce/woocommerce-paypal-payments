@@ -58,8 +58,8 @@ class AmountFactory {
 	 * @param CurrencyGetter $currency The getter of the 3-letter currency code of the shop.
 	 */
 	public function __construct(
-		ItemFactory $item_factory,
-		MoneyFactory $money_factory,
+		\WooCommerce\PayPalCommerce\ApiClient\Factory\ItemFactory $item_factory,
+		\WooCommerce\PayPalCommerce\ApiClient\Factory\MoneyFactory $money_factory,
 		CurrencyGetter $currency
 	) {
 		$this->item_factory  = $item_factory;

@@ -19,7 +19,7 @@ use WooCommerce\PayPalCommerce\Settings\Data\SettingsModel;
  *
  * Handles migration of settings tab settings.
  */
-class SettingsTabMigration implements SettingsMigrationInterface {
+class SettingsTabMigration implements \WooCommerce\PayPalCommerce\Settings\Service\Migration\SettingsMigrationInterface {
 
 	/**
 	 * A map of new to old 3d secure values.

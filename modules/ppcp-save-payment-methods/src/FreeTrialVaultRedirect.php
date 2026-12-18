@@ -15,7 +15,7 @@ declare(strict_types=1);
 namespace WooCommerce\PayPalCommerce\SavePaymentMethods;
 
 use Exception;
-use Psr\Log\LoggerInterface;
+use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
 use WC_AJAX;
 use WP_Http;
 use WC_Order;

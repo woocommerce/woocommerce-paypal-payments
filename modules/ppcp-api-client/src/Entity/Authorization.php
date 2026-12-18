@@ -44,8 +44,8 @@ class Authorization {
 	 */
 	public function __construct(
 		string $id,
-		AuthorizationStatus $authorization_status,
-		?FraudProcessorResponse $fraud_processor_response
+		\WooCommerce\PayPalCommerce\ApiClient\Entity\AuthorizationStatus $authorization_status,
+		?\WooCommerce\PayPalCommerce\ApiClient\Entity\FraudProcessorResponse $fraud_processor_response
 	) {
 
 		$this->id                       = $id;
@@ -67,7 +67,7 @@ class Authorization {
 	 *
 	 * @return AuthorizationStatus
 	 */
-	public function status(): AuthorizationStatus {
+	public function status(): \WooCommerce\PayPalCommerce\ApiClient\Entity\AuthorizationStatus {
 		return $this->authorization_status;
 	}
 
@@ -77,8 +77,8 @@ class Authorization {
 	 * @return bool
 	 */
 	public function is_voidable(): bool {
-		return $this->authorization_status->is( AuthorizationStatus::CREATED ) ||
-			$this->authorization_status->is( AuthorizationStatus::PENDING );
+		return $this->authorization_status->is( \WooCommerce\PayPalCommerce\ApiClient\Entity\AuthorizationStatus::CREATED ) ||
+			$this->authorization_status->is( \WooCommerce\PayPalCommerce\ApiClient\Entity\AuthorizationStatus::PENDING );
 	}
 
 	/**
@@ -86,7 +86,7 @@ class Authorization {
 	 *
 	 * @return FraudProcessorResponse|null
 	 */
-	public function fraud_processor_response(): ?FraudProcessorResponse {
+	public function fraud_processor_response(): ?\WooCommerce\PayPalCommerce\ApiClient\Entity\FraudProcessorResponse {
 		return $this->fraud_processor_response;
 	}
 

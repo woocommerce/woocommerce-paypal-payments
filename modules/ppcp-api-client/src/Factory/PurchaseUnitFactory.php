@@ -83,10 +83,10 @@ class PurchaseUnitFactory {
 	private $sanitizer;
 
 	public function __construct(
-		AmountFactory $amount_factory,
-		ItemFactory $item_factory,
-		ShippingFactory $shipping_factory,
-		PaymentsFactory $payments_factory,
+		\WooCommerce\PayPalCommerce\ApiClient\Factory\AmountFactory $amount_factory,
+		\WooCommerce\PayPalCommerce\ApiClient\Factory\ItemFactory $item_factory,
+		\WooCommerce\PayPalCommerce\ApiClient\Factory\ShippingFactory $shipping_factory,
+		\WooCommerce\PayPalCommerce\ApiClient\Factory\PaymentsFactory $payments_factory,
 		PaymentLevelHelper $payment_level_helper,
 		PaymentLevelEligibility $payment_level_eligibility,
 		SettingsProvider $settings,
