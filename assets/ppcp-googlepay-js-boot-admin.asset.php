@@ -1,5 +1,3 @@
-<?php
-
-namespace {
-    return array('dependencies' => array(), 'version' => '820cb06a2eb625c0593c');
+<?php namespace {
+    return array('dependencies' => array(), 'version' => '020ffbb1de7fca83a3f7');
 }

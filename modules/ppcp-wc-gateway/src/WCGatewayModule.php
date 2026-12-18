@@ -12,6 +12,7 @@ use Exception;
 use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
 use Throwable;
 use WC_Order;
+use WC_Session;
 use WooCommerce\PayPalCommerce\AdminNotices\Entity\Message;
 use WooCommerce\PayPalCommerce\AdminNotices\Repository\Repository;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\Authorization;
@@ -33,6 +34,7 @@ use WooCommerce\PayPalCommerce\WcGateway\Assets\SettingsPageAssets;
 use WooCommerce\PayPalCommerce\WcGateway\Assets\VoidButtonAssets;
 use WooCommerce\PayPalCommerce\WcGateway\Checkout\CheckoutPayPalAddressPreset;
 use WooCommerce\PayPalCommerce\WcGateway\Checkout\DisableGateways;
+use WooCommerce\PayPalCommerce\WcGateway\Endpoint\PayerActionReturnForwarder;
 use WooCommerce\PayPalCommerce\WcGateway\Endpoint\RefreshFeatureStatusEndpoint;
 use WooCommerce\PayPalCommerce\WcGateway\Endpoint\ReturnUrlEndpoint;
 use WooCommerce\PayPalCommerce\WcGateway\Endpoint\ShippingCallbackEndpoint;
@@ -46,6 +48,7 @@ use WooCommerce\PayPalCommerce\WcGateway\Helper\DCCProductStatus;
 use WooCommerce\PayPalCommerce\WcGateway\Helper\InstallmentsProductStatus;
 use WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\PayUponInvoice\PayUponInvoiceProductStatus;
 use WooCommerce\PayPalCommerce\WcGateway\Helper\PWCProductStatus;
+use WooCommerce\PayPalCommerce\WcGateway\Helper\ResumedOrderShippingRestorer;
 use WooCommerce\PayPalCommerce\WcGateway\Helper\SettingsStatus;
 use WooCommerce\PayPalCommerce\WcGateway\Notice\ConnectAdminNotice;
 use WooCommerce\PayPalCommerce\WcGateway\Notice\GatewayWithoutPayPalAdminNotice;
@@ -53,6 +56,7 @@ use WooCommerce\PayPalCommerce\WcGateway\Notice\SendOnlyCountryNotice;
 use WooCommerce\PayPalCommerce\WcGateway\Notice\UnsupportedCurrencyAdminNotice;
 use WooCommerce\PayPalCommerce\WcGateway\Processor\AuthorizedPaymentsProcessor;
 use WooCommerce\PayPalCommerce\WcGateway\Processor\CreditCardOrderInfoHandlingTrait;
+use WooCommerce\PayPalCommerce\WcGateway\Processor\FeesMetaTrait;
 use WooCommerce\PayPalCommerce\WcGateway\Settings\Settings;
 use WooCommerce\PayPalCommerce\WcGateway\WcInboxNotes\InboxNoteRegistrar;
 use WooCommerce\PayPalCommerce\WcGateway\WcTasks\Registrar\TaskRegistrarInterface;
@@ -64,6 +68,7 @@ class WCGatewayModule implements ServiceModule, ExtendingModule, ExecutableModul
 {
     use ModuleClassNameIdTrait;
     use CreditCardOrderInfoHandlingTrait;
+    use FeesMetaTrait;
     /**
      * {@inheritDoc}
      */
@@ -90,18 +95,14 @@ class WCGatewayModule implements ServiceModule, ExtendingModule, ExecutableModul
         $this->register_block_express_payment_method_handler($c);
         $this->register_columns($c);
         $this->register_checkout_paypal_address_preset($c);
+        $this->register_resumed_order_shipping_restorer($c);
         $this->register_wc_tasks($c);
         $this->register_woo_inbox_notes($c);
         $this->register_void_button($c);
         add_action('woocommerce_paypal_payments_order_captured', function (WC_Order $wc_order, Capture $capture) use ($c) {
             $breakdown = $capture->seller_receivable_breakdown();
             if ($breakdown) {
-                $wc_order->update_meta_data(PayPalGateway::FEES_META_KEY, $breakdown->to_array());
-                $paypal_fee = $breakdown->paypal_fee();
-                if ($paypal_fee) {
-                    $wc_order->update_meta_data('PayPal Transaction Fee', (string) $paypal_fee->value());
-                }
-                $wc_order->save_meta_data();
+                $this->store_paypal_fees($wc_order, $breakdown);
             }
             $order = $c->get('session.handler')->order();
             if (!$order) {
@@ -134,7 +135,7 @@ class WCGatewayModule implements ServiceModule, ExtendingModule, ExecutableModul
             /**
              * The filter can be used to remove the rows with PayPal fees in WC orders.
              */
-            if (!apply_filters('woocommerce_paypal_payments_show_fees_on_order_admin_page', \true, $wc_order)) {
+            if (!apply_filters('woocommerce_paypal_payments_show_fees_on_order_admin_page', true, $wc_order)) {
                 return;
             }
             // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
@@ -146,7 +147,7 @@ class WCGatewayModule implements ServiceModule, ExtendingModule, ExecutableModul
                 return;
             }
             $fraud_result = $wc_order->get_meta(PayPalGateway::FRAUD_RESULT_META_KEY);
-            if (empty($fraud_result['response_code'])) {
+            if (empty($fraud_result['response_code']) || $fraud_result['response_code'] === '0000') {
                 return;
             }
             $fraud = $c->get('api.factory.fraud-processor-response')->from_paypal_response((object) $fraud_result);
@@ -217,6 +218,11 @@ class WCGatewayModule implements ServiceModule, ExtendingModule, ExecutableModul
              */
             $endpoint->handle_request();
         });
+        add_action('template_redirect', static function () use ($c) {
+            $forwarder = $c->get('wcgateway.payer-action-return-forwarder');
+            assert($forwarder instanceof PayerActionReturnForwarder);
+            $forwarder->maybe_forward();
+        });
         add_action('wc_ajax_' . RefreshFeatureStatusEndpoint::ENDPOINT, static function () use ($c) {
             $endpoint = $c->get('wcgateway.endpoint.refresh-feature-status');
             assert($endpoint instanceof RefreshFeatureStatusEndpoint);
@@ -279,7 +285,7 @@ class WCGatewayModule implements ServiceModule, ExtendingModule, ExecutableModul
              * The filter returning the WC order statuses which trigger capturing of payment authorization.
              */
             $capture_statuses = apply_filters('woocommerce_paypal_payments_auto_capture_statuses', array('processing', 'completed'), $wc_order);
-            if (!in_array($to, $capture_statuses, \true)) {
+            if (!in_array($to, $capture_statuses, true)) {
                 return;
             }
             $authorized_payment_processor = $c->get('wcgateway.processor.authorized-payments');
@@ -329,7 +335,7 @@ class WCGatewayModule implements ServiceModule, ExtendingModule, ExecutableModul
             $settings = $c->get('wcgateway.settings');
             assert($settings instanceof Settings);
             if (!$installed_plugin_version) {
-                $settings->set('allow_local_apm_gateways', \true);
+                $settings->set('allow_local_apm_gateways', true);
                 $settings->persist();
             }
         });
@@ -371,7 +377,7 @@ class WCGatewayModule implements ServiceModule, ExtendingModule, ExecutableModul
             assert($endpoint instanceof ShippingCallbackEndpoint);
             $endpoint->register();
         });
-        return \true;
+        return true;
     }
     /**
      * Registers the payment gateways.
@@ -501,25 +507,50 @@ class WCGatewayModule implements ServiceModule, ExtendingModule, ExecutableModul
         }, 10, 2);
     }
     /**
-     * Registers the PayPal Address preset to overwrite Shipping in checkout.
+     * Registers the PayPal address preset for the checkout fields and the ship-to-different-address box.
      *
      * @param ContainerInterface $container The container.
      */
     private function register_checkout_paypal_address_preset(ContainerInterface $container)
     {
         add_filter('woocommerce_checkout_get_value', static function (...$args) use ($container) {
-            /**
-             * Its important to not instantiate the service too early as it
-             * depends on SessionHandler and WooCommerce Session.
-             */
-            /**
-             * The CheckoutPayPalAddressPreset object.
-             *
-             * @var CheckoutPayPalAddressPreset $service
-             */
-            $service = $container->get('wcgateway.checkout.address-preset');
-            return $service->filter_checkout_field(...$args);
+            return self::address_preset($container)->filter_checkout_field(...$args);
         }, 10, 2);
+        add_filter('woocommerce_ship_to_different_address_checked', static function ($checked) use ($container) {
+            return self::address_preset($container)->filter_ship_to_different_address($checked);
+        });
+    }
+    /**
+     * Resolved per hook call, never earlier: the service needs the WooCommerce session.
+     */
+    private static function address_preset(ContainerInterface $container): CheckoutPayPalAddressPreset
+    {
+        $service = $container->get('wcgateway.checkout.address-preset');
+        assert($service instanceof CheckoutPayPalAddressPreset);
+        return $service;
+    }
+    /**
+     * Registers the restorer that keeps the shipping line item of a resumed order.
+     *
+     * WooCommerce wipes and rebuilds a resumed order's line items; the rebuild can leave a
+     * non-zero shipping total with no shipping line item behind it. The restorer snapshots
+     * the items before they are wiped and puts them back when that happens.
+     *
+     * @param ContainerInterface $container The container.
+     * @return void
+     */
+    private function register_resumed_order_shipping_restorer(ContainerInterface $container): void
+    {
+        add_action('woocommerce_resume_order', static function ($order_id) use ($container): void {
+            $restorer = $container->get('wcgateway.helper.resumed-order-shipping-restorer');
+            assert($restorer instanceof ResumedOrderShippingRestorer);
+            $restorer->snapshot((int) $order_id);
+        }, 10, 1);
+        add_action('woocommerce_checkout_order_processed', static function ($order_id) use ($container): void {
+            $restorer = $container->get('wcgateway.helper.resumed-order-shipping-restorer');
+            assert($restorer instanceof ResumedOrderShippingRestorer);
+            $restorer->restore((int) $order_id);
+        }, 10, 1);
     }
     /**
      * Registers the tasks inside "Things to do next" WC section.
@@ -594,15 +625,15 @@ class WCGatewayModule implements ServiceModule, ExtendingModule, ExecutableModul
     private function is_order_paid_by_paypal($order): bool
     {
         if (!$order instanceof WC_Order) {
-            return \false;
+            return false;
         }
         if (!$order->get_meta(PayPalGateway::ORDER_PAYER_EMAIL_META_KEY)) {
-            return \false;
+            return false;
         }
         if ('paypal' !== $order->get_meta(PayPalGateway::ORDER_PAYMENT_SOURCE_META_KEY)) {
-            return \false;
+            return false;
         }
-        return \false === strpos($order->get_payment_method_title(), '(via PayPal)');
+        return false === strpos($order->get_payment_method_title(), '(via PayPal)');
     }
     /**
      * Enriches the payment method title with payment details
@@ -652,7 +683,11 @@ class WCGatewayModule implements ServiceModule, ExtendingModule, ExecutableModul
      */
     private function register_block_express_payment_method_handler(ContainerInterface $c): void
     {
-        add_action('woocommerce_rest_checkout_process_payment_with_context', function ($context) use ($c): void {
+        // Request-scoped guard for the save listener below: the ID of the WC order this request
+        // routed through PayPal, zero when no such switch happened. Documented in
+        // tests/integration/PHPUnit/WcGateway/BlockExpressPaymentMethodHandlerTest.php.
+        $marked_order_id = 0;
+        add_action('woocommerce_rest_checkout_process_payment_with_context', function ($context) use ($c, &$marked_order_id): void {
             $payment_data = (array) ($context->payment_data ?? array());
             if (empty($payment_data['paypal_order_id'])) {
                 return;
@@ -672,11 +707,15 @@ class WCGatewayModule implements ServiceModule, ExtendingModule, ExecutableModul
                 $funding_source_renderer = $c->get('wcgateway.funding-source.renderer');
                 $funding_source = $payment_data['funding_source'] ?: ($session_handler->funding_source() ?: 'paypal');
                 $order->set_payment_method_title($funding_source_renderer->render_name($funding_source));
+                $marked_order_id = $order->get_id();
                 $order->save();
             }
         }, 100, 1);
-        add_action('woocommerce_before_order_object_save', function ($order): void {
+        add_action('woocommerce_before_order_object_save', function ($order) use (&$marked_order_id): void {
             if (!$order instanceof WC_Order) {
+                return;
+            }
+            if (!$marked_order_id || $order->get_id() !== $marked_order_id) {
                 return;
             }
             if (!$order->get_meta(PayPalGateway::ORDER_ID_META_KEY)) {
@@ -686,11 +725,29 @@ class WCGatewayModule implements ServiceModule, ExtendingModule, ExecutableModul
             if ($payment_method && strpos($payment_method, 'ppcp-') === 0) {
                 return;
             }
-            if ($order->get_payment_method() === CreditCardGateway::ID) {
+            if (!$this->shopper_is_paying_with_ppcp()) {
                 return;
             }
             $order->set_payment_method(PayPalGateway::ID);
         }, 10, 1);
+    }
+    /**
+     * Whether the shopper's session still says they are paying with one of our gateways.
+     *
+     * The order meta the caller checks outlives the attempt that wrote it, so on its own
+     * it cannot tell a payment in flight from one the shopper abandoned before choosing
+     * another gateway. Asking the session narrows the override to the first case: a
+     * shopper who has since selected another gateway keeps that choice, and so does every
+     * context with no shopper session at all - the admin order screen, cron, webhooks.
+     */
+    private function shopper_is_paying_with_ppcp(): bool
+    {
+        $session = WC()->session;
+        if (!$session instanceof WC_Session) {
+            return false;
+        }
+        $chosen = $session->get('chosen_payment_method');
+        return is_string($chosen) && 0 === strpos($chosen, 'ppcp-');
     }
     /**
      * Inserts custom fields into the order-detail view.
@@ -712,7 +769,7 @@ class WCGatewayModule implements ServiceModule, ExtendingModule, ExecutableModul
         /**
          * We use this filter to de-customize the order details - 'billing' and 'shipping' section.
          */
-        if (!apply_filters('woocommerce_paypal_payments_order_details_show_paypal_email', \true)) {
+        if (!apply_filters('woocommerce_paypal_payments_order_details_show_paypal_email', true)) {
             return $fields;
         }
         $email = $theorder->get_meta(PayPalGateway::ORDER_PAYER_EMAIL_META_KEY) ?: '';
@@ -734,7 +791,7 @@ class WCGatewayModule implements ServiceModule, ExtendingModule, ExecutableModul
         if (!$this->is_order_paid_by_paypal($order)) {
             return;
         }
-        if (!apply_filters('woocommerce_paypal_payments_order_details_show_original_contact', \true)) {
+        if (!apply_filters('woocommerce_paypal_payments_order_details_show_original_contact', true)) {
             return;
         }
         assert($order instanceof WC_Order);

@@ -20,7 +20,6 @@ use WooCommerce\PayPalCommerce\Googlepay\Endpoint\UpdatePaymentDataEndpoint;
 use WooCommerce\PayPalCommerce\Googlepay\GooglePayGateway;
 use WooCommerce\PayPalCommerce\WcGateway\Helper\Environment;
 use WooCommerce\PayPalCommerce\WcGateway\Exception\NotFoundException;
-use WooCommerce\PayPalCommerce\WcSubscriptions\Helper\SubscriptionHelper;
 use WooCommerce\PayPalCommerce\Settings\Data\SettingsProvider;
 class GooglePayButton implements ButtonInterface
 {
@@ -30,13 +29,11 @@ class GooglePayButton implements ButtonInterface
     private string $version;
     private SettingsProvider $settings;
     private Environment $environment;
-    private SubscriptionHelper $subscription_helper;
-    public function __construct(AssetGetter $asset_getter, string $sdk_url, string $version, SubscriptionHelper $subscription_helper, SettingsProvider $settings, Environment $environment, Context $context)
+    public function __construct(AssetGetter $asset_getter, string $sdk_url, string $version, SettingsProvider $settings, Environment $environment, Context $context)
     {
         $this->asset_getter = $asset_getter;
         $this->sdk_url = $sdk_url;
         $this->version = $version;
-        $this->subscription_helper = $subscription_helper;
         $this->settings = $settings;
         $this->environment = $environment;
         $this->context = $context;
@@ -50,10 +47,13 @@ class GooglePayButton implements ButtonInterface
     public function is_enabled(): bool
     {
         if (!$this->settings->googlepay_enabled()) {
-            return \false;
+            return false;
         }
-        $methods = $this->settings->button_styling($this->context->context())->methods;
-        return in_array(GooglePayGateway::ID, $methods, \true);
+        $styling = $this->settings->button_styling($this->context->context());
+        if (!$styling->enabled) {
+            return false;
+        }
+        return in_array(GooglePayGateway::ID, $styling->methods, true);
     }
     /**
      * Registers the necessary action hooks to render the HTML depending on the settings.
@@ -65,18 +65,7 @@ class GooglePayButton implements ButtonInterface
     public function render(): bool
     {
         if (!$this->is_enabled()) {
-            return \false;
-        }
-        if ($this->subscription_helper->plugin_is_active() && !$this->subscription_helper->accept_manual_renewals()) {
-            if (is_product() && $this->subscription_helper->current_product_is_subscription()) {
-                return \false;
-            }
-            if ($this->subscription_helper->order_pay_contains_subscription()) {
-                return \false;
-            }
-            if ($this->subscription_helper->cart_contains_subscription()) {
-                return \false;
-            }
+            return false;
         }
         /**
          * Param types removed to avoid third-party issues.
@@ -99,7 +88,7 @@ class GooglePayButton implements ButtonInterface
             $hook = is_string($hook) ? $hook : $entry['hook'];
             add_action($hook, $entry['callback'], $entry['priority'] ?? 21);
         }
-        return \true;
+        return true;
     }
     /**
      * GooglePay button markup
@@ -141,7 +130,7 @@ class GooglePayButton implements ButtonInterface
         if (!$this->is_enabled()) {
             return;
         }
-        wp_register_script('wc-ppcp-googlepay', $this->asset_getter->get_asset_url('boot.js'), array(), $this->version, \true);
+        wp_register_script('wc-ppcp-googlepay', $this->asset_getter->get_asset_url('boot.js'), array(), $this->version, true);
         wp_enqueue_script('wc-ppcp-googlepay');
         $this->enqueue_styles();
         wp_localize_script('wc-ppcp-googlepay', 'wc_ppcp_googlepay', $this->script_data());
@@ -164,7 +153,7 @@ class GooglePayButton implements ButtonInterface
     {
         wp_register_style('wc-ppcp-googlepay-admin', $this->asset_getter->get_asset_url('styles.css'), array(), $this->version);
         wp_enqueue_style('wc-ppcp-googlepay-admin');
-        wp_register_script('wc-ppcp-googlepay-admin', $this->asset_getter->get_asset_url('boot-admin.js'), array(), $this->version, \true);
+        wp_register_script('wc-ppcp-googlepay-admin', $this->asset_getter->get_asset_url('boot-admin.js'), array(), $this->version, true);
         wp_enqueue_script('wc-ppcp-googlepay-admin');
         wp_localize_script('wc-ppcp-googlepay-admin', 'wc_ppcp_googlepay_admin', $this->script_data());
     }
@@ -176,19 +165,7 @@ class GooglePayButton implements ButtonInterface
      */
     public function script_data(): array
     {
-        $use_shipping_form = $this->should_use_shipping();
-        // On the product page, only show the shipping form for physical products.
-        $context = $this->context->context();
-        if ($use_shipping_form && 'product' === $context) {
-            $product = wc_get_product();
-            if (!$product || $product->is_downloadable() || $product->is_virtual()) {
-                $use_shipping_form = \false;
-            }
-        }
-        if (!is_null(WC()->cart) && !WC()->cart->needs_shipping()) {
-            $use_shipping_form = \false;
-        }
-        $shipping = array('enabled' => $use_shipping_form, 'configured' => wc_shipping_enabled() && wc_get_shipping_method_count(\false, \true) > 0);
+        $shipping = array('enabled' => $this->should_use_shipping(), 'configured' => wc_shipping_enabled() && wc_get_shipping_method_count(false, true) > 0);
         if ($shipping['enabled']) {
             $shipping['countries'] = array_keys($this->wc_countries()->get_shipping_countries());
         }
@@ -236,10 +213,11 @@ class GooglePayButton implements ButtonInterface
     private function should_use_shipping(): bool
     {
         if (!$this->settings->enable_pay_now()) {
-            return \false;
+            return false;
         }
         $context = $this->context->context();
-        // On the product page, only show shipping if a physical product.
+        // The product, not the cart: a buyer usually arrives with an empty cart, and
+        // the product is only added on click.
         if ('product' === $context) {
             $product = wc_get_product();
             return $product instanceof WC_Product && !$product->is_downloadable() && !$product->is_virtual();
