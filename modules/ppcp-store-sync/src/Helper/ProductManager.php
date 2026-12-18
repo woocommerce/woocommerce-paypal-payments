@@ -125,6 +125,7 @@ class ProductManager {
 	public function get_product_description( WC_Product $product, string ...$fallbacks ): string {
 		$plain_text = '';
 
+		// @phpstan-ignore arrayUnpacking.stringOffset (callers pass fallbacks positionally, never as named arguments)
 		foreach ( array( $product->get_description(), ...$fallbacks ) as $description ) {
 			$plain_text = $this->to_plain_text( $description );
 
