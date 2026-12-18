@@ -14,9 +14,6 @@ use WC_Cart;
 use WC_Order;
 use WC_Payment_Tokens;
 use WC_Product;
-use WC_Product_Variable;
-use WC_Product_Variation;
-use WC_Session_Handler;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\Money;
 use WooCommerce\PayPalCommerce\ApiClient\Factory\PayerFactory;
 use WooCommerce\PayPalCommerce\ApiClient\Helper\CurrencyGetter;
@@ -39,6 +36,7 @@ use WooCommerce\PayPalCommerce\Button\Endpoint\ValidateCheckoutEndpoint;
 use WooCommerce\PayPalCommerce\Button\Helper\Context;
 use WooCommerce\PayPalCommerce\Button\Helper\DisabledFundingSources;
 use WooCommerce\PayPalCommerce\Button\Helper\MessagesApply;
+use WooCommerce\PayPalCommerce\Button\Helper\SubscriptionCustomId;
 use WooCommerce\PayPalCommerce\PayLaterBlock\PayLaterBlockModule;
 use WooCommerce\PayPalCommerce\PayLaterWCBlocks\PayLaterWCBlocksModule;
 use WooCommerce\PayPalCommerce\SavePaymentMethods\Endpoint\CreatePaymentToken;
@@ -51,11 +49,11 @@ use WooCommerce\PayPalCommerce\WcGateway\Gateway\PayPalGateway;
 use WooCommerce\PayPalCommerce\WcGateway\Helper\CardPaymentsConfiguration;
 use WooCommerce\PayPalCommerce\WcGateway\Helper\CartCheckoutDetector;
 use WooCommerce\PayPalCommerce\WcGateway\Helper\Environment;
+use WooCommerce\PayPalCommerce\WcGateway\Helper\ProductPaymentSupportTrait;
 use WooCommerce\PayPalCommerce\WcGateway\Helper\SettingsStatus;
 use WooCommerce\PayPalCommerce\Settings\Data\SettingsProvider;
 use WooCommerce\PayPalCommerce\WcSubscriptions\FreeTrialHandlerTrait;
 use WooCommerce\PayPalCommerce\WcSubscriptions\Helper\SubscriptionHelper;
-use WooCommerce\PayPalCommerce\Webhooks\CustomIds;
 
 /**
  * Class SmartButton
@@ -63,6 +61,7 @@ use WooCommerce\PayPalCommerce\Webhooks\CustomIds;
 class SmartButton implements \WooCommerce\PayPalCommerce\Button\Assets\SmartButtonInterface {
 
 	use FreeTrialHandlerTrait;
+	use ProductPaymentSupportTrait;
 
 	/**
 	 * The Settings status helper.
@@ -1001,26 +1000,6 @@ document.querySelector("#payment").before(document.querySelector(".ppcp-messages
 	 *
 	 * @return array
 	 */
-	/**
-	 * The session-bound custom_id used to tie a PayPal subscription/order to the
-	 * current shopper. Mirrors the value stamped on cart orders by
-	 * PurchaseUnitFactory::from_wc_cart(); both must stay in sync so that
-	 * ApproveSubscriptionEndpoint can validate ownership on approval.
-	 *
-	 * @return string
-	 */
-	private function subscription_custom_id(): string {
-		$session = WC()->session;
-		if ( $session instanceof WC_Session_Handler ) {
-			$session_id = $session->get_customer_unique_id();
-			if ( $session_id ) {
-				return CustomIds::CUSTOMER_ID_PREFIX . $session_id;
-			}
-		}
-
-		return '';
-	}
-
 	public function script_data(): array {
 		$is_free_trial_cart = $this->is_free_trial_cart();
 		$is_acdc_enabled    = $this->dcc_configuration->is_acdc_enabled();
@@ -1115,7 +1094,7 @@ document.querySelector("#payment").before(document.querySelector(".ppcp-messages
 			),
 			'cart_contains_subscription'              => $this->subscription_helper->cart_contains_subscription(),
 			'subscription_plan_id'                    => $this->subscription_helper->paypal_subscription_id(),
-			'subscription_custom_id'                  => $this->subscription_custom_id(),
+			'subscription_custom_id'                  => SubscriptionCustomId::for_current_session(),
 			'variable_paypal_subscription_variations' => $this->subscription_helper->variable_paypal_subscription_variations(),
 			'variable_paypal_subscription_variation_from_cart' => $this->subscription_helper->paypal_subscription_variation_from_cart(),
 			'subscription_product_allowed'            => $this->subscription_helper->checkout_subscription_product_allowed(),
@@ -1260,7 +1239,11 @@ document.querySelector("#payment").before(document.querySelector(".ppcp-messages
 			$localize['pay_now'] = $this->pay_now_script_data();
 		}
 
-		if ( $this->context->is_paypal_continuation() ) {
+		if ( $this->context->is_free_trial_continuation() ) {
+			$localize['continuation'] = array(
+				'free_trial' => true,
+			);
+		} elseif ( $this->context->is_paypal_continuation() ) {
 			$order = $this->session_handler->order();
 			assert( $order !== null );
 
@@ -1860,42 +1843,6 @@ document.querySelector("#payment").before(document.querySelector(".ppcp-messages
 	}
 
 	/**
-	 * Checks if PayPal buttons/messages can be rendered for the given product.
-	 *
-	 * @param WC_Product $product The product.
-	 *
-	 * @return bool
-	 */
-	protected function product_supports_payment( WC_Product $product ): bool {
-		/**
-		 * The filter returning true if PayPal buttons/messages can be rendered for this product, or false otherwise.
-		 */
-
-		$in_stock = $product->is_in_stock();
-
-		if ( $product->is_type( 'variable' ) ) {
-			assert( $product instanceof WC_Product_Variable );
-
-			/** @var WC_Product_Variation[] $variations */
-			$variations = $product->get_available_variations( 'objects' );
-			$in_stock   = $this->has_in_stock_variation( $variations );
-		}
-		// phpcs:disable WordPress.Security.NonceVerification.Recommended
-		$enable_button = ! $product->is_type( array( 'external', 'grouped' ) ) && $in_stock &&
-			! ( ( $product->is_type( 'subscription' ) || $product->is_type( 'variable-subscription' ) ) && ! empty( $_GET['switch-subscription'] ) );
-		// phpcs:enable WordPress.Security.NonceVerification.Recommended
-
-		/**
-		 * Allows to filter if PayPal buttons/messages can be rendered for the given product.
-		 */
-		return apply_filters(
-			'woocommerce_paypal_payments_product_supports_payment_request_button',
-			$enable_button,
-			$product
-		);
-	}
-
-	/**
 	 * Fills and returns the product context_data array to be used in filters.
 	 *
 	 * @param array $context_data The context data for this filter.
@@ -2000,22 +1947,6 @@ document.querySelector("#payment").before(document.querySelector(".ppcp-messages
 	public function is_pay_later_messaging_enabled_for_location( string $location, array $context_data = array() ): bool {
 		return $this->is_pay_later_filter_enabled_for_location( $location, $context_data )
 			&& $this->settings_status->is_pay_later_messaging_enabled_for_location( $location );
-	}
-
-	/**
-	 * Checks if variations contain any in stock variation.
-	 *
-	 * @param WC_Product_Variation[] $variations The list of variations.
-	 * @return bool True if any in stock variation, false otherwise.
-	 */
-	protected function has_in_stock_variation( array $variations ): bool {
-		foreach ( $variations as $variation ) {
-			if ( $variation->is_in_stock() ) {
-				return true;
-			}
-		}
-
-		return false;
 	}
 
 	/**

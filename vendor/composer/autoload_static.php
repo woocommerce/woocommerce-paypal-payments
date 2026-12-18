@@ -4,7 +4,7 @@
 
 namespace Composer\Autoload;
 
-class ComposerStaticInit844a779aae516bed9e0beccea9d01fda
+class ComposerStaticInita712320141b04cc5c486f9729bb428e3
 {
     public static $files = array (
         '7b11c4dc42b3b3023073cb14e519683c' => __DIR__ . '/..' . '/ralouphie/getallheaders/src/getallheaders.php',
@@ -345,6 +345,7 @@ class ComposerStaticInit844a779aae516bed9e0beccea9d01fda
         'WooCommerce\\PayPalCommerce\\ApiClient\\Exception\\NotFoundException' => __DIR__ . '/../..' . '/modules/ppcp-api-client/src/Exception/NotFoundException.php',
         'WooCommerce\\PayPalCommerce\\ApiClient\\Exception\\PayPalApiException' => __DIR__ . '/../..' . '/modules/ppcp-api-client/src/Exception/PayPalApiException.php',
         'WooCommerce\\PayPalCommerce\\ApiClient\\Exception\\RuntimeException' => __DIR__ . '/../..' . '/modules/ppcp-api-client/src/Exception/RuntimeException.php',
+        'WooCommerce\\PayPalCommerce\\ApiClient\\Exception\\TokenUnavailableException' => __DIR__ . '/../..' . '/modules/ppcp-api-client/src/Exception/TokenUnavailableException.php',
         'WooCommerce\\PayPalCommerce\\ApiClient\\Factory\\AddressFactory' => __DIR__ . '/../..' . '/modules/ppcp-api-client/src/Factory/AddressFactory.php',
         'WooCommerce\\PayPalCommerce\\ApiClient\\Factory\\AmountFactory' => __DIR__ . '/../..' . '/modules/ppcp-api-client/src/Factory/AmountFactory.php',
         'WooCommerce\\PayPalCommerce\\ApiClient\\Factory\\AuthorizationFactory' => __DIR__ . '/../..' . '/modules/ppcp-api-client/src/Factory/AuthorizationFactory.php',
@@ -387,17 +388,21 @@ class ComposerStaticInit844a779aae516bed9e0beccea9d01fda
         'WooCommerce\\PayPalCommerce\\ApiClient\\Helper\\ErrorResponse' => __DIR__ . '/../..' . '/modules/ppcp-api-client/src/Helper/ErrorResponse.php',
         'WooCommerce\\PayPalCommerce\\ApiClient\\Helper\\FailureRegistry' => __DIR__ . '/../..' . '/modules/ppcp-api-client/src/Helper/FailureRegistry.php',
         'WooCommerce\\PayPalCommerce\\ApiClient\\Helper\\InMemoryCache' => __DIR__ . '/../..' . '/modules/ppcp-api-client/src/Helper/InMemoryCache.php',
+        'WooCommerce\\PayPalCommerce\\ApiClient\\Helper\\InvoicePrefixGetter' => __DIR__ . '/../..' . '/modules/ppcp-api-client/src/Helper/InvoicePrefixGetter.php',
         'WooCommerce\\PayPalCommerce\\ApiClient\\Helper\\ItemTrait' => __DIR__ . '/../..' . '/modules/ppcp-api-client/src/Helper/ItemTrait.php',
+        'WooCommerce\\PayPalCommerce\\ApiClient\\Helper\\LockHelper' => __DIR__ . '/../..' . '/modules/ppcp-api-client/src/Helper/LockHelper.php',
         'WooCommerce\\PayPalCommerce\\ApiClient\\Helper\\MoneyFormatter' => __DIR__ . '/../..' . '/modules/ppcp-api-client/src/Helper/MoneyFormatter.php',
         'WooCommerce\\PayPalCommerce\\ApiClient\\Helper\\OrderHelper' => __DIR__ . '/../..' . '/modules/ppcp-api-client/src/Helper/OrderHelper.php',
         'WooCommerce\\PayPalCommerce\\ApiClient\\Helper\\OrderTransient' => __DIR__ . '/../..' . '/modules/ppcp-api-client/src/Helper/OrderTransient.php',
         'WooCommerce\\PayPalCommerce\\ApiClient\\Helper\\PartnerAttribution' => __DIR__ . '/../..' . '/modules/ppcp-api-client/src/Helper/PartnerAttribution.php',
+        'WooCommerce\\PayPalCommerce\\ApiClient\\Helper\\PayPalOrderLock' => __DIR__ . '/../..' . '/modules/ppcp-api-client/src/Helper/PayPalOrderLock.php',
         'WooCommerce\\PayPalCommerce\\ApiClient\\Helper\\PaymentLevelEligibility' => __DIR__ . '/../..' . '/modules/ppcp-api-client/src/Helper/PaymentLevelEligibility.php',
         'WooCommerce\\PayPalCommerce\\ApiClient\\Helper\\PaymentLevelHelper' => __DIR__ . '/../..' . '/modules/ppcp-api-client/src/Helper/PaymentLevelHelper.php',
         'WooCommerce\\PayPalCommerce\\ApiClient\\Helper\\ProductStatus' => __DIR__ . '/../..' . '/modules/ppcp-api-client/src/Helper/ProductStatus.php',
         'WooCommerce\\PayPalCommerce\\ApiClient\\Helper\\ProductStatusResultCache' => __DIR__ . '/../..' . '/modules/ppcp-api-client/src/Helper/ProductStatusResultCache.php',
         'WooCommerce\\PayPalCommerce\\ApiClient\\Helper\\PurchaseUnitSanitizer' => __DIR__ . '/../..' . '/modules/ppcp-api-client/src/Helper/PurchaseUnitSanitizer.php',
         'WooCommerce\\PayPalCommerce\\ApiClient\\Helper\\ReferenceTransactionStatus' => __DIR__ . '/../..' . '/modules/ppcp-api-client/src/Helper/ReferenceTransactionStatus.php',
+        'WooCommerce\\PayPalCommerce\\ApiClient\\Helper\\ReturnUrlSecret' => __DIR__ . '/../..' . '/modules/ppcp-api-client/src/Helper/ReturnUrlSecret.php',
         'WooCommerce\\PayPalCommerce\\ApiClient\\Repository\\CustomerRepository' => __DIR__ . '/../..' . '/modules/ppcp-api-client/src/Repository/CustomerRepository.php',
         'WooCommerce\\PayPalCommerce\\ApiClient\\Repository\\OrderRepository' => __DIR__ . '/../..' . '/modules/ppcp-api-client/src/Repository/OrderRepository.php',
         'WooCommerce\\PayPalCommerce\\ApiClient\\Repository\\PartnerReferralsData' => __DIR__ . '/../..' . '/modules/ppcp-api-client/src/Repository/PartnerReferralsData.php',
@@ -434,6 +439,7 @@ class ComposerStaticInit844a779aae516bed9e0beccea9d01fda
         'WooCommerce\\PayPalCommerce\\Blocks\\ProductBlocks' => __DIR__ . '/../..' . '/modules/ppcp-blocks/src/ProductBlocks.php',
         'WooCommerce\\PayPalCommerce\\Blocks\\ProductPayLaterMessagesRenderer' => __DIR__ . '/../..' . '/modules/ppcp-blocks/src/ProductPayLaterMessagesRenderer.php',
         'WooCommerce\\PayPalCommerce\\Blocks\\ProductSmartButtonsRenderer' => __DIR__ . '/../..' . '/modules/ppcp-blocks/src/ProductSmartButtonsRenderer.php',
+        'WooCommerce\\PayPalCommerce\\Blocks\\SdkV6EditorPreview' => __DIR__ . '/../..' . '/modules/ppcp-blocks/src/SdkV6EditorPreview.php',
         'WooCommerce\\PayPalCommerce\\Button\\Assets\\ButtonInterface' => __DIR__ . '/../..' . '/modules/ppcp-button/src/Assets/ButtonInterface.php',
         'WooCommerce\\PayPalCommerce\\Button\\Assets\\DisabledSmartButton' => __DIR__ . '/../..' . '/modules/ppcp-button/src/Assets/DisabledSmartButton.php',
         'WooCommerce\\PayPalCommerce\\Button\\Assets\\SmartButton' => __DIR__ . '/../..' . '/modules/ppcp-button/src/Assets/SmartButton.php',
@@ -441,9 +447,11 @@ class ComposerStaticInit844a779aae516bed9e0beccea9d01fda
         'WooCommerce\\PayPalCommerce\\Button\\ButtonModule' => __DIR__ . '/../..' . '/modules/ppcp-button/src/ButtonModule.php',
         'WooCommerce\\PayPalCommerce\\Button\\Endpoint\\ApproveSubscriptionEndpoint' => __DIR__ . '/../..' . '/modules/ppcp-button/src/Endpoint/ApproveSubscriptionEndpoint.php',
         'WooCommerce\\PayPalCommerce\\Button\\Endpoint\\CartScriptParamsEndpoint' => __DIR__ . '/../..' . '/modules/ppcp-button/src/Endpoint/CartScriptParamsEndpoint.php',
+        'WooCommerce\\PayPalCommerce\\Button\\Endpoint\\CreateSubscriptionEndpoint' => __DIR__ . '/../..' . '/modules/ppcp-button/src/Endpoint/CreateSubscriptionEndpoint.php',
         'WooCommerce\\PayPalCommerce\\Button\\Endpoint\\DataClientIdEndpoint' => __DIR__ . '/../..' . '/modules/ppcp-button/src/Endpoint/DataClientIdEndpoint.php',
         'WooCommerce\\PayPalCommerce\\Button\\Endpoint\\EndpointInterface' => __DIR__ . '/../..' . '/modules/ppcp-button/src/Endpoint/EndpointInterface.php',
         'WooCommerce\\PayPalCommerce\\Button\\Endpoint\\GetOrderEndpoint' => __DIR__ . '/../..' . '/modules/ppcp-button/src/Endpoint/GetOrderEndpoint.php',
+        'WooCommerce\\PayPalCommerce\\Button\\Endpoint\\GetSubscriptionEndpoint' => __DIR__ . '/../..' . '/modules/ppcp-button/src/Endpoint/GetSubscriptionEndpoint.php',
         'WooCommerce\\PayPalCommerce\\Button\\Endpoint\\SaveCheckoutFormEndpoint' => __DIR__ . '/../..' . '/modules/ppcp-button/src/Endpoint/SaveCheckoutFormEndpoint.php',
         'WooCommerce\\PayPalCommerce\\Button\\Endpoint\\SimulateCartEndpoint' => __DIR__ . '/../..' . '/modules/ppcp-button/src/Endpoint/SimulateCartEndpoint.php',
         'WooCommerce\\PayPalCommerce\\Button\\Endpoint\\ValidateCheckoutEndpoint' => __DIR__ . '/../..' . '/modules/ppcp-button/src/Endpoint/ValidateCheckoutEndpoint.php',
@@ -456,6 +464,7 @@ class ComposerStaticInit844a779aae516bed9e0beccea9d01fda
         'WooCommerce\\PayPalCommerce\\Button\\Helper\\IsolatedCartSimulator' => __DIR__ . '/../..' . '/modules/ppcp-button/src/Helper/IsolatedCartSimulator.php',
         'WooCommerce\\PayPalCommerce\\Button\\Helper\\MessagesApply' => __DIR__ . '/../..' . '/modules/ppcp-button/src/Helper/MessagesApply.php',
         'WooCommerce\\PayPalCommerce\\Button\\Helper\\MessagesDisclaimers' => __DIR__ . '/../..' . '/modules/ppcp-button/src/Helper/MessagesDisclaimers.php',
+        'WooCommerce\\PayPalCommerce\\Button\\Helper\\SubscriptionCustomId' => __DIR__ . '/../..' . '/modules/ppcp-button/src/Helper/SubscriptionCustomId.php',
         'WooCommerce\\PayPalCommerce\\Button\\Helper\\ThreeDSecure' => __DIR__ . '/../..' . '/modules/ppcp-button/src/Helper/ThreeDSecure.php',
         'WooCommerce\\PayPalCommerce\\Button\\Session\\CartData' => __DIR__ . '/../..' . '/modules/ppcp-button/src/Session/CartData.php',
         'WooCommerce\\PayPalCommerce\\Button\\Session\\CartDataFactory' => __DIR__ . '/../..' . '/modules/ppcp-button/src/Session/CartDataFactory.php',
@@ -484,6 +493,7 @@ class ComposerStaticInit844a779aae516bed9e0beccea9d01fda
         'WooCommerce\\PayPalCommerce\\Compat\\WooCommerceBlueprint\\PayPalSettingsExporter' => __DIR__ . '/../..' . '/modules/ppcp-compat/src/WooCommerceBlueprint/PayPalSettingsExporter.php',
         'WooCommerce\\PayPalCommerce\\Compat\\WooCommerceBlueprint\\PayPalSettingsImporter' => __DIR__ . '/../..' . '/modules/ppcp-compat/src/WooCommerceBlueprint/PayPalSettingsImporter.php',
         'WooCommerce\\PayPalCommerce\\Compat\\WooCommerceBlueprint\\SetPayPalSettings' => __DIR__ . '/../..' . '/modules/ppcp-compat/src/WooCommerceBlueprint/SetPayPalSettings.php',
+        'WooCommerce\\PayPalCommerce\\Compat\\WpmlCompat' => __DIR__ . '/../..' . '/modules/ppcp-compat/src/WpmlCompat.php',
         'WooCommerce\\PayPalCommerce\\FraudProtection\\FraudProtectionModule' => __DIR__ . '/../..' . '/modules/ppcp-fraud-protection/src/FraudProtectionModule.php',
         'WooCommerce\\PayPalCommerce\\FraudProtection\\PersistentCounter' => __DIR__ . '/../..' . '/modules/ppcp-fraud-protection/src/PersistentCounter.php',
         'WooCommerce\\PayPalCommerce\\FraudProtection\\Recaptcha\\Recaptcha' => __DIR__ . '/../..' . '/modules/ppcp-fraud-protection/src/Recaptcha/Recaptcha.php',
@@ -519,6 +529,7 @@ class ComposerStaticInit844a779aae516bed9e0beccea9d01fda
         'WooCommerce\\PayPalCommerce\\LocalAlternativePaymentMethods\\P24Gateway' => __DIR__ . '/../..' . '/modules/ppcp-local-alternative-payment-methods/src/P24Gateway.php',
         'WooCommerce\\PayPalCommerce\\LocalAlternativePaymentMethods\\P24PaymentMethod' => __DIR__ . '/../..' . '/modules/ppcp-local-alternative-payment-methods/src/P24PaymentMethod.php',
         'WooCommerce\\PayPalCommerce\\LocalAlternativePaymentMethods\\PWCGateway' => __DIR__ . '/../..' . '/modules/ppcp-local-alternative-payment-methods/src/PWCGateway.php',
+        'WooCommerce\\PayPalCommerce\\LocalAlternativePaymentMethods\\PWCOrderReceivedUrl' => __DIR__ . '/../..' . '/modules/ppcp-local-alternative-payment-methods/src/PWCOrderReceivedUrl.php',
         'WooCommerce\\PayPalCommerce\\LocalAlternativePaymentMethods\\PWCPaymentMethod' => __DIR__ . '/../..' . '/modules/ppcp-local-alternative-payment-methods/src/PWCPaymentMethod.php',
         'WooCommerce\\PayPalCommerce\\LocalAlternativePaymentMethods\\PayUponInvoice\\PUIPaymentMethod' => __DIR__ . '/../..' . '/modules/ppcp-local-alternative-payment-methods/src/PayUponInvoice/PUIPaymentMethod.php',
         'WooCommerce\\PayPalCommerce\\LocalAlternativePaymentMethods\\PayUponInvoice\\PayUponInvoiceGateway' => __DIR__ . '/../..' . '/modules/ppcp-local-alternative-payment-methods/src/PayUponInvoice/PayUponInvoiceGateway.php',
@@ -539,6 +550,7 @@ class ComposerStaticInit844a779aae516bed9e0beccea9d01fda
         'WooCommerce\\PayPalCommerce\\OrderEndpoints\\Helper\\CartProductsHelper' => __DIR__ . '/../..' . '/modules/ppcp-order-endpoints/src/Helper/CartProductsHelper.php',
         'WooCommerce\\PayPalCommerce\\OrderEndpoints\\Helper\\EarlyOrderHandler' => __DIR__ . '/../..' . '/modules/ppcp-order-endpoints/src/Helper/EarlyOrderHandler.php',
         'WooCommerce\\PayPalCommerce\\OrderEndpoints\\Helper\\PayNowOrderHandler' => __DIR__ . '/../..' . '/modules/ppcp-order-endpoints/src/Helper/PayNowOrderHandler.php',
+        'WooCommerce\\PayPalCommerce\\OrderEndpoints\\Helper\\ShippingNameSplitter' => __DIR__ . '/../..' . '/modules/ppcp-order-endpoints/src/Helper/ShippingNameSplitter.php',
         'WooCommerce\\PayPalCommerce\\OrderEndpoints\\Helper\\WooCommerceOrderCreator' => __DIR__ . '/../..' . '/modules/ppcp-order-endpoints/src/Helper/WooCommerceOrderCreator.php',
         'WooCommerce\\PayPalCommerce\\OrderEndpoints\\OrderEndpointsModule' => __DIR__ . '/../..' . '/modules/ppcp-order-endpoints/src/OrderEndpointsModule.php',
         'WooCommerce\\PayPalCommerce\\OrderTracking\\Assets\\OrderEditPageAssets' => __DIR__ . '/../..' . '/modules/ppcp-order-tracking/src/Assets/OrderEditPageAssets.php',
@@ -580,6 +592,7 @@ class ComposerStaticInit844a779aae516bed9e0beccea9d01fda
         'WooCommerce\\PayPalCommerce\\SavePaymentMethods\\Helper\\SavePaymentMethodsApplies' => __DIR__ . '/../..' . '/modules/ppcp-save-payment-methods/src/Helper/SavePaymentMethodsApplies.php',
         'WooCommerce\\PayPalCommerce\\SavePaymentMethods\\SavePaymentMethodsModule' => __DIR__ . '/../..' . '/modules/ppcp-save-payment-methods/src/SavePaymentMethodsModule.php',
         'WooCommerce\\PayPalCommerce\\SavePaymentMethods\\Service\\PaymentMethodTokensChecker' => __DIR__ . '/../..' . '/modules/ppcp-save-payment-methods/src/Service/PaymentMethodTokensChecker.php',
+        'WooCommerce\\PayPalCommerce\\SavePaymentMethods\\Service\\SetupTokenBinding' => __DIR__ . '/../..' . '/modules/ppcp-save-payment-methods/src/Service/SetupTokenBinding.php',
         'WooCommerce\\PayPalCommerce\\SdkV6\\Assets\\AddPaymentMethodManager' => __DIR__ . '/../..' . '/modules/ppcp-sdk-v6/src/Assets/AddPaymentMethodManager.php',
         'WooCommerce\\PayPalCommerce\\SdkV6\\Assets\\MethodPlacement' => __DIR__ . '/../..' . '/modules/ppcp-sdk-v6/src/Assets/MethodPlacement.php',
         'WooCommerce\\PayPalCommerce\\SdkV6\\Assets\\SdkV6Manager' => __DIR__ . '/../..' . '/modules/ppcp-sdk-v6/src/Assets/SdkV6Manager.php',
@@ -828,6 +841,7 @@ class ComposerStaticInit844a779aae516bed9e0beccea9d01fda
         'WooCommerce\\PayPalCommerce\\WcGateway\\Checkout\\DisableGateways' => __DIR__ . '/../..' . '/modules/ppcp-wc-gateway/src/Checkout/DisableGateways.php',
         'WooCommerce\\PayPalCommerce\\WcGateway\\Endpoint\\CaptureCardPayment' => __DIR__ . '/../..' . '/modules/ppcp-wc-gateway/src/Endpoint/CaptureCardPayment.php',
         'WooCommerce\\PayPalCommerce\\WcGateway\\Endpoint\\CapturePayPalPayment' => __DIR__ . '/../..' . '/modules/ppcp-wc-gateway/src/Endpoint/CapturePayPalPayment.php',
+        'WooCommerce\\PayPalCommerce\\WcGateway\\Endpoint\\CompletedReturnSession' => __DIR__ . '/../..' . '/modules/ppcp-wc-gateway/src/Endpoint/CompletedReturnSession.php',
         'WooCommerce\\PayPalCommerce\\WcGateway\\Endpoint\\PayerActionReturnForwarder' => __DIR__ . '/../..' . '/modules/ppcp-wc-gateway/src/Endpoint/PayerActionReturnForwarder.php',
         'WooCommerce\\PayPalCommerce\\WcGateway\\Endpoint\\RefreshFeatureStatusEndpoint' => __DIR__ . '/../..' . '/modules/ppcp-wc-gateway/src/Endpoint/RefreshFeatureStatusEndpoint.php',
         'WooCommerce\\PayPalCommerce\\WcGateway\\Endpoint\\ReturnUrlEndpoint' => __DIR__ . '/../..' . '/modules/ppcp-wc-gateway/src/Endpoint/ReturnUrlEndpoint.php',
@@ -839,6 +853,7 @@ class ComposerStaticInit844a779aae516bed9e0beccea9d01fda
         'WooCommerce\\PayPalCommerce\\WcGateway\\FraudNet\\FraudNet' => __DIR__ . '/../..' . '/modules/ppcp-wc-gateway/src/FraudNet/FraudNet.php',
         'WooCommerce\\PayPalCommerce\\WcGateway\\FraudNet\\FraudNetSourceWebsiteId' => __DIR__ . '/../..' . '/modules/ppcp-wc-gateway/src/FraudNet/FraudNetSourceWebsiteId.php',
         'WooCommerce\\PayPalCommerce\\WcGateway\\FundingSource\\FundingSourceRenderer' => __DIR__ . '/../..' . '/modules/ppcp-wc-gateway/src/FundingSource/FundingSourceRenderer.php',
+        'WooCommerce\\PayPalCommerce\\WcGateway\\Gateway\\CaptureRetryTrait' => __DIR__ . '/../..' . '/modules/ppcp-wc-gateway/src/Gateway/CaptureRetryTrait.php',
         'WooCommerce\\PayPalCommerce\\WcGateway\\Gateway\\CardButtonGateway' => __DIR__ . '/../..' . '/modules/ppcp-wc-gateway/src/Gateway/CardButtonGateway.php',
         'WooCommerce\\PayPalCommerce\\WcGateway\\Gateway\\CreditCardGateway' => __DIR__ . '/../..' . '/modules/ppcp-wc-gateway/src/Gateway/CreditCardGateway.php',
         'WooCommerce\\PayPalCommerce\\WcGateway\\Gateway\\GatewayRepository' => __DIR__ . '/../..' . '/modules/ppcp-wc-gateway/src/Gateway/GatewayRepository.php',
@@ -854,10 +869,12 @@ class ComposerStaticInit844a779aae516bed9e0beccea9d01fda
         'WooCommerce\\PayPalCommerce\\WcGateway\\Helper\\Environment' => __DIR__ . '/../..' . '/modules/ppcp-wc-gateway/src/Helper/Environment.php',
         'WooCommerce\\PayPalCommerce\\WcGateway\\Helper\\EnvironmentConfig' => __DIR__ . '/../..' . '/modules/ppcp-wc-gateway/src/Helper/EnvironmentConfig.php',
         'WooCommerce\\PayPalCommerce\\WcGateway\\Helper\\FeesUpdater' => __DIR__ . '/../..' . '/modules/ppcp-wc-gateway/src/Helper/FeesUpdater.php',
+        'WooCommerce\\PayPalCommerce\\WcGateway\\Helper\\FreeProductHandlerTrait' => __DIR__ . '/../..' . '/modules/ppcp-wc-gateway/src/Helper/FreeProductHandlerTrait.php',
         'WooCommerce\\PayPalCommerce\\WcGateway\\Helper\\InstallmentsProductStatus' => __DIR__ . '/../..' . '/modules/ppcp-wc-gateway/src/Helper/InstallmentsProductStatus.php',
         'WooCommerce\\PayPalCommerce\\WcGateway\\Helper\\MerchantDetails' => __DIR__ . '/../..' . '/modules/ppcp-wc-gateway/src/Helper/MerchantDetails.php',
         'WooCommerce\\PayPalCommerce\\WcGateway\\Helper\\PWCProductStatus' => __DIR__ . '/../..' . '/modules/ppcp-wc-gateway/src/Helper/PWCProductStatus.php',
         'WooCommerce\\PayPalCommerce\\WcGateway\\Helper\\PaymentMethodTitleEnricher' => __DIR__ . '/../..' . '/modules/ppcp-wc-gateway/src/Helper/PaymentMethodTitleEnricher.php',
+        'WooCommerce\\PayPalCommerce\\WcGateway\\Helper\\ProductPaymentSupportTrait' => __DIR__ . '/../..' . '/modules/ppcp-wc-gateway/src/Helper/ProductPaymentSupportTrait.php',
         'WooCommerce\\PayPalCommerce\\WcGateway\\Helper\\RefundFeesUpdater' => __DIR__ . '/../..' . '/modules/ppcp-wc-gateway/src/Helper/RefundFeesUpdater.php',
         'WooCommerce\\PayPalCommerce\\WcGateway\\Helper\\ResumedOrderShippingRestorer' => __DIR__ . '/../..' . '/modules/ppcp-wc-gateway/src/Helper/ResumedOrderShippingRestorer.php',
         'WooCommerce\\PayPalCommerce\\WcGateway\\Helper\\SettingsStatus' => __DIR__ . '/../..' . '/modules/ppcp-wc-gateway/src/Helper/SettingsStatus.php',
@@ -868,7 +885,9 @@ class ComposerStaticInit844a779aae516bed9e0beccea9d01fda
         'WooCommerce\\PayPalCommerce\\WcGateway\\Notice\\UnsupportedCurrencyAdminNotice' => __DIR__ . '/../..' . '/modules/ppcp-wc-gateway/src/Notice/UnsupportedCurrencyAdminNotice.php',
         'WooCommerce\\PayPalCommerce\\WcGateway\\Processor\\AuthorizedPaymentsProcessor' => __DIR__ . '/../..' . '/modules/ppcp-wc-gateway/src/Processor/AuthorizedPaymentsProcessor.php',
         'WooCommerce\\PayPalCommerce\\WcGateway\\Processor\\CreditCardOrderInfoHandlingTrait' => __DIR__ . '/../..' . '/modules/ppcp-wc-gateway/src/Processor/CreditCardOrderInfoHandlingTrait.php',
+        'WooCommerce\\PayPalCommerce\\WcGateway\\Processor\\FeesMetaTrait' => __DIR__ . '/../..' . '/modules/ppcp-wc-gateway/src/Processor/FeesMetaTrait.php',
         'WooCommerce\\PayPalCommerce\\WcGateway\\Processor\\OrderMetaTrait' => __DIR__ . '/../..' . '/modules/ppcp-wc-gateway/src/Processor/OrderMetaTrait.php',
+        'WooCommerce\\PayPalCommerce\\WcGateway\\Processor\\OrderProcessingLock' => __DIR__ . '/../..' . '/modules/ppcp-wc-gateway/src/Processor/OrderProcessingLock.php',
         'WooCommerce\\PayPalCommerce\\WcGateway\\Processor\\OrderProcessor' => __DIR__ . '/../..' . '/modules/ppcp-wc-gateway/src/Processor/OrderProcessor.php',
         'WooCommerce\\PayPalCommerce\\WcGateway\\Processor\\PaymentsStatusHandlingTrait' => __DIR__ . '/../..' . '/modules/ppcp-wc-gateway/src/Processor/PaymentsStatusHandlingTrait.php',
         'WooCommerce\\PayPalCommerce\\WcGateway\\Processor\\RefundMetaTrait' => __DIR__ . '/../..' . '/modules/ppcp-wc-gateway/src/Processor/RefundMetaTrait.php',
@@ -901,6 +920,7 @@ class ComposerStaticInit844a779aae516bed9e0beccea9d01fda
         'WooCommerce\\PayPalCommerce\\WcPaymentTokens\\PaymentTokenApplePay' => __DIR__ . '/../..' . '/modules/ppcp-wc-payment-tokens/src/PaymentTokenApplePay.php',
         'WooCommerce\\PayPalCommerce\\WcPaymentTokens\\PaymentTokenPayPal' => __DIR__ . '/../..' . '/modules/ppcp-wc-payment-tokens/src/PaymentTokenPayPal.php',
         'WooCommerce\\PayPalCommerce\\WcPaymentTokens\\PaymentTokenVenmo' => __DIR__ . '/../..' . '/modules/ppcp-wc-payment-tokens/src/PaymentTokenVenmo.php',
+        'WooCommerce\\PayPalCommerce\\WcPaymentTokens\\VaultCustomerOwnership' => __DIR__ . '/../..' . '/modules/ppcp-wc-payment-tokens/src/VaultCustomerOwnership.php',
         'WooCommerce\\PayPalCommerce\\WcPaymentTokens\\WcPaymentTokensModule' => __DIR__ . '/../..' . '/modules/ppcp-wc-payment-tokens/src/WcPaymentTokensModule.php',
         'WooCommerce\\PayPalCommerce\\WcPaymentTokens\\WooCommercePaymentTokens' => __DIR__ . '/../..' . '/modules/ppcp-wc-payment-tokens/src/WooCommercePaymentTokens.php',
         'WooCommerce\\PayPalCommerce\\WcSubscriptions\\Endpoint\\SubscriptionChangePaymentMethod' => __DIR__ . '/../..' . '/modules/ppcp-wc-subscriptions/src/Endpoint/SubscriptionChangePaymentMethod.php',
@@ -914,8 +934,6 @@ class ComposerStaticInit844a779aae516bed9e0beccea9d01fda
         'WooCommerce\\PayPalCommerce\\WcSubscriptions\\WcSubscriptionsModule' => __DIR__ . '/../..' . '/modules/ppcp-wc-subscriptions/src/WcSubscriptionsModule.php',
         'WooCommerce\\PayPalCommerce\\Webhooks\\CustomIds' => __DIR__ . '/../..' . '/modules/ppcp-webhooks/src/CustomIds.php',
         'WooCommerce\\PayPalCommerce\\Webhooks\\Endpoint\\ResubscribeEndpoint' => __DIR__ . '/../..' . '/modules/ppcp-webhooks/src/Endpoint/ResubscribeEndpoint.php',
-        'WooCommerce\\PayPalCommerce\\Webhooks\\Endpoint\\SimulateEndpoint' => __DIR__ . '/../..' . '/modules/ppcp-webhooks/src/Endpoint/SimulateEndpoint.php',
-        'WooCommerce\\PayPalCommerce\\Webhooks\\Endpoint\\SimulationStateEndpoint' => __DIR__ . '/../..' . '/modules/ppcp-webhooks/src/Endpoint/SimulationStateEndpoint.php',
         'WooCommerce\\PayPalCommerce\\Webhooks\\Handler\\BillingPlanPricingChangeActivated' => __DIR__ . '/../..' . '/modules/ppcp-webhooks/src/Handler/BillingPlanPricingChangeActivated.php',
         'WooCommerce\\PayPalCommerce\\Webhooks\\Handler\\BillingPlanUpdated' => __DIR__ . '/../..' . '/modules/ppcp-webhooks/src/Handler/BillingPlanUpdated.php',
         'WooCommerce\\PayPalCommerce\\Webhooks\\Handler\\BillingSubscriptionCancelled' => __DIR__ . '/../..' . '/modules/ppcp-webhooks/src/Handler/BillingSubscriptionCancelled.php',
@@ -934,7 +952,6 @@ class ComposerStaticInit844a779aae516bed9e0beccea9d01fda
         'WooCommerce\\PayPalCommerce\\Webhooks\\Handler\\VaultPaymentTokenDeleted' => __DIR__ . '/../..' . '/modules/ppcp-webhooks/src/Handler/VaultPaymentTokenDeleted.php',
         'WooCommerce\\PayPalCommerce\\Webhooks\\IncomingWebhookEndpoint' => __DIR__ . '/../..' . '/modules/ppcp-webhooks/src/IncomingWebhookEndpoint.php',
         'WooCommerce\\PayPalCommerce\\Webhooks\\OwnWebhookResolver' => __DIR__ . '/../..' . '/modules/ppcp-webhooks/src/OwnWebhookResolver.php',
-        'WooCommerce\\PayPalCommerce\\Webhooks\\Status\\WebhookSimulation' => __DIR__ . '/../..' . '/modules/ppcp-webhooks/src/Status/WebhookSimulation.php',
         'WooCommerce\\PayPalCommerce\\Webhooks\\WebhookEventStorage' => __DIR__ . '/../..' . '/modules/ppcp-webhooks/src/WebhookEventStorage.php',
         'WooCommerce\\PayPalCommerce\\Webhooks\\WebhookModule' => __DIR__ . '/../..' . '/modules/ppcp-webhooks/src/WebhookModule.php',
         'WooCommerce\\PayPalCommerce\\Webhooks\\WebhookOrchestrator' => __DIR__ . '/../..' . '/modules/ppcp-webhooks/src/WebhookOrchestrator.php',
@@ -947,9 +964,9 @@ class ComposerStaticInit844a779aae516bed9e0beccea9d01fda
     public static function getInitializer(ClassLoader $loader)
     {
         return \Closure::bind(function () use ($loader) {
-            $loader->prefixLengthsPsr4 = ComposerStaticInit844a779aae516bed9e0beccea9d01fda::$prefixLengthsPsr4;
-            $loader->prefixDirsPsr4 = ComposerStaticInit844a779aae516bed9e0beccea9d01fda::$prefixDirsPsr4;
-            $loader->classMap = ComposerStaticInit844a779aae516bed9e0beccea9d01fda::$classMap;
+            $loader->prefixLengthsPsr4 = ComposerStaticInita712320141b04cc5c486f9729bb428e3::$prefixLengthsPsr4;
+            $loader->prefixDirsPsr4 = ComposerStaticInita712320141b04cc5c486f9729bb428e3::$prefixDirsPsr4;
+            $loader->classMap = ComposerStaticInita712320141b04cc5c486f9729bb428e3::$classMap;
 
         }, null, ClassLoader::class);
     }

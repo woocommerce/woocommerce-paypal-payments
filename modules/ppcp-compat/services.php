@@ -105,6 +105,10 @@ return array(
 		return new \WooCommerce\PayPalCommerce\Compat\PluginDetector\PluginDetector();
 	},
 
+	'compat.wpml'                                          => static function (): \WooCommerce\PayPalCommerce\Compat\WpmlCompat {
+		return new \WooCommerce\PayPalCommerce\Compat\WpmlCompat();
+	},
+
 	'compat.product-customization-detector'                => static function ( ContainerInterface $container ): \WooCommerce\PayPalCommerce\Compat\PluginDetector\ProductCustomizationDetector {
 		return new \WooCommerce\PayPalCommerce\Compat\PluginDetector\ProductCustomizationDetector(
 			$container->get( 'compat.plugin-detector' ),

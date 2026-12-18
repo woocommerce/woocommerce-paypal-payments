@@ -56,6 +56,7 @@ use WooCommerce\PayPalCommerce\WcGateway\Notice\SendOnlyCountryNotice;
 use WooCommerce\PayPalCommerce\WcGateway\Notice\UnsupportedCurrencyAdminNotice;
 use WooCommerce\PayPalCommerce\WcGateway\Processor\AuthorizedPaymentsProcessor;
 use WooCommerce\PayPalCommerce\WcGateway\Processor\CreditCardOrderInfoHandlingTrait;
+use WooCommerce\PayPalCommerce\WcGateway\Processor\FeesMetaTrait;
 use WooCommerce\PayPalCommerce\WcGateway\Settings\Settings;
 use WooCommerce\PayPalCommerce\WcGateway\WcInboxNotes\InboxNoteRegistrar;
 use WooCommerce\PayPalCommerce\WcGateway\WcTasks\Registrar\TaskRegistrarInterface;
@@ -67,6 +68,7 @@ class WCGatewayModule implements ServiceModule, ExtendingModule, ExecutableModul
 {
     use ModuleClassNameIdTrait;
     use CreditCardOrderInfoHandlingTrait;
+    use FeesMetaTrait;
     /**
      * {@inheritDoc}
      */
@@ -100,12 +102,7 @@ class WCGatewayModule implements ServiceModule, ExtendingModule, ExecutableModul
         add_action('woocommerce_paypal_payments_order_captured', function (WC_Order $wc_order, Capture $capture) use ($c) {
             $breakdown = $capture->seller_receivable_breakdown();
             if ($breakdown) {
-                $wc_order->update_meta_data(PayPalGateway::FEES_META_KEY, $breakdown->to_array());
-                $paypal_fee = $breakdown->paypal_fee();
-                if ($paypal_fee) {
-                    $wc_order->update_meta_data('PayPal Transaction Fee', (string) $paypal_fee->value());
-                }
-                $wc_order->save_meta_data();
+                $this->store_paypal_fees($wc_order, $breakdown);
             }
             $order = $c->get('session.handler')->order();
             if (!$order) {
@@ -510,25 +507,27 @@ class WCGatewayModule implements ServiceModule, ExtendingModule, ExecutableModul
         }, 10, 2);
     }
     /**
-     * Registers the PayPal Address preset to overwrite Shipping in checkout.
+     * Registers the PayPal address preset for the checkout fields and the ship-to-different-address box.
      *
      * @param ContainerInterface $container The container.
      */
     private function register_checkout_paypal_address_preset(ContainerInterface $container)
     {
         add_filter('woocommerce_checkout_get_value', static function (...$args) use ($container) {
-            /**
-             * Its important to not instantiate the service too early as it
-             * depends on SessionHandler and WooCommerce Session.
-             */
-            /**
-             * The CheckoutPayPalAddressPreset object.
-             *
-             * @var CheckoutPayPalAddressPreset $service
-             */
-            $service = $container->get('wcgateway.checkout.address-preset');
-            return $service->filter_checkout_field(...$args);
+            return self::address_preset($container)->filter_checkout_field(...$args);
         }, 10, 2);
+        add_filter('woocommerce_ship_to_different_address_checked', static function ($checked) use ($container) {
+            return self::address_preset($container)->filter_ship_to_different_address($checked);
+        });
+    }
+    /**
+     * Resolved per hook call, never earlier: the service needs the WooCommerce session.
+     */
+    private static function address_preset(ContainerInterface $container): CheckoutPayPalAddressPreset
+    {
+        $service = $container->get('wcgateway.checkout.address-preset');
+        assert($service instanceof CheckoutPayPalAddressPreset);
+        return $service;
     }
     /**
      * Registers the restorer that keeps the shipping line item of a resumed order.

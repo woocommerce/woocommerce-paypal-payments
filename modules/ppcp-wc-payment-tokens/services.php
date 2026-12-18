@@ -18,4 +18,9 @@ return array(
 			$container->get( 'woocommerce.logger.woocommerce' )
 		);
 	},
+	'wc-payment-tokens.vault-customer-ownership' => static function ( ContainerInterface $container ): \WooCommerce\PayPalCommerce\WcPaymentTokens\VaultCustomerOwnership {
+		return new \WooCommerce\PayPalCommerce\WcPaymentTokens\VaultCustomerOwnership(
+			$container->get( 'woocommerce.logger.woocommerce' )
+		);
+	},
 );

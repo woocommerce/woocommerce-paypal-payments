@@ -26,14 +26,15 @@ use WooCommerce\PayPalCommerce\ApiClient\Factory\PayerFactory;
 use WooCommerce\PayPalCommerce\ApiClient\Factory\PurchaseUnitFactory;
 use WooCommerce\PayPalCommerce\ApiClient\Factory\ShippingPreferenceFactory;
 use WooCommerce\PayPalCommerce\ApiClient\Helper\OrderHelper;
+use WooCommerce\PayPalCommerce\ApiClient\Helper\PayPalOrderLock;
 use WooCommerce\PayPalCommerce\Button\Helper\ThreeDSecure;
 use WooCommerce\PayPalCommerce\WcGateway\Helper\Environment;
 use WooCommerce\PayPalCommerce\Session\SessionHandler;
+use WooCommerce\PayPalCommerce\Webhooks\CustomIds;
 use WooCommerce\PayPalCommerce\WcSubscriptions\Helper\SubscriptionHelper;
 use WooCommerce\PayPalCommerce\Settings\Data\SettingsProvider;
 use WooCommerce\PayPalCommerce\WcGateway\Exception\PayPalOrderMissingException;
 use WooCommerce\PayPalCommerce\WcGateway\Gateway\PayPalGateway;
-use Automattic\WooCommerce\Utilities\OrderUtil;
 
 class OrderProcessor {
 
@@ -54,6 +55,7 @@ class OrderProcessor {
 	private PurchaseUnitFactory $purchase_unit_factory;
 	private PayerFactory $payer_factory;
 	private ShippingPreferenceFactory $shipping_preference_factory;
+	private \WooCommerce\PayPalCommerce\WcGateway\Processor\OrderProcessingLock $processing_lock;
 
 	/**
 	 * Temporary order data changes to restore after processing.
@@ -62,6 +64,7 @@ class OrderProcessor {
 	 */
 	private array $restore_order_data = array();
 	private ExperienceContextBuilder $experience_context_builder;
+	private PayPalOrderLock $paypal_order_lock;
 
 	public function __construct(
 		SessionHandler $session_handler,
@@ -77,7 +80,9 @@ class OrderProcessor {
 		PurchaseUnitFactory $purchase_unit_factory,
 		PayerFactory $payer_factory,
 		ShippingPreferenceFactory $shipping_preference_factory,
-		ExperienceContextBuilder $experience_context_builder
+		ExperienceContextBuilder $experience_context_builder,
+		\WooCommerce\PayPalCommerce\WcGateway\Processor\OrderProcessingLock $processing_lock,
+		PayPalOrderLock $paypal_order_lock
 	) {
 
 		$this->session_handler               = $session_handler;
@@ -94,6 +99,8 @@ class OrderProcessor {
 		$this->payer_factory                 = $payer_factory;
 		$this->shipping_preference_factory   = $shipping_preference_factory;
 		$this->experience_context_builder    = $experience_context_builder;
+		$this->processing_lock               = $processing_lock;
+		$this->paypal_order_lock             = $paypal_order_lock;
 	}
 
 	/**
@@ -102,6 +109,7 @@ class OrderProcessor {
 	 * @param WC_Order $wc_order The WooCommerce order.
 	 *
 	 * @throws PayPalOrderMissingException If no PayPal order.
+	 * @throws RuntimeException If another request is processing the PayPal order.
 	 * @throws Exception If processing fails.
 	 */
 	public function process( WC_Order $wc_order ): void {
@@ -109,15 +117,25 @@ class OrderProcessor {
 			return;
 		}
 
-		if ( ! $this->acquire_processing_lock( $wc_order ) ) {
+		if ( ! $this->processing_lock->acquire( $wc_order->get_id() ) ) {
+			$this->logger->warning(
+				sprintf(
+					'Order #%d is already being processed (lock active), skipping payment processing.',
+					$wc_order->get_id()
+				)
+			);
 			return;
 		}
+
+		$locked_paypal_order_id = '';
 
 		try {
 			$order = $this->session_handler->order();
 			if ( ! $order ) {
-				// phpcs:ignore WordPress.Security.NonceVerification
-				$order_id = $wc_order->get_meta( PayPalGateway::ORDER_ID_META_KEY ) ?: wc_clean( wp_unslash( $_POST['paypal_order_id'] ?? '' ) );
+				$order_id = $wc_order->get_meta( PayPalGateway::ORDER_ID_META_KEY );
+				if ( ! $order_id ) {
+					$order_id = $this->posted_session_order_id();
+				}
 				if ( is_string( $order_id ) && $order_id ) {
 					try {
 						$order = $this->order_endpoint->order( $order_id );
@@ -144,6 +162,13 @@ class OrderProcessor {
 					);
 				}
 			}
+
+			if ( ! $this->paypal_order_lock->acquire( $order->id() ) ) {
+				throw new RuntimeException(
+					__( 'This payment is already being processed. Check your orders before you try again.', 'woocommerce-paypal-payments' )
+				);
+			}
+			$locked_paypal_order_id = $order->id();
 
 			// Do not continue if PayPal order status is completed.
 			$order = $this->order_endpoint->order( $order->id() );
@@ -193,7 +218,10 @@ class OrderProcessor {
 
 			do_action( 'woocommerce_paypal_payments_after_order_processor', $wc_order, $order );
 		} finally {
-			$this->release_processing_lock( $wc_order );
+			if ( $locked_paypal_order_id ) {
+				$this->paypal_order_lock->release( $locked_paypal_order_id );
+			}
+			$this->processing_lock->release( $wc_order->get_id() );
 		}
 	}
 
@@ -203,9 +231,12 @@ class OrderProcessor {
 	 * @param WC_Order $wc_order The WooCommerce order.
 	 * @param Order    $order The PayPal order.
 	 *
+	 * @throws RuntimeException If the PayPal order is not for the amount of the WooCommerce order.
 	 * @throws Exception If processing fails.
 	 */
 	public function process_captured_and_authorized( WC_Order $wc_order, Order $order ): void {
+		$this->verify_paid_amount( $wc_order, $order );
+
 		$this->add_paypal_meta( $wc_order, $order, $this->environment );
 
 		if ( $order->intent() === 'AUTHORIZE' ) {
@@ -257,7 +288,10 @@ class OrderProcessor {
 			$shipping_preference,
 			$this->payer_factory->from_wc_order( $wc_order ),
 			$wc_order->get_payment_method(),
-			array( 'funding_source' => $funding_source ),
+			array(
+				'funding_source' => $funding_source,
+				'order_id'       => $wc_order->get_id(),
+			),
 			new PaymentSource(
 				$funding_source,
 				(object) array(
@@ -283,6 +317,11 @@ class OrderProcessor {
 		$updated_order = $this->order_factory->from_wc_order( $wc_order, $order );
 		$this->restore_order_from_filters( $wc_order );
 
+		$amount_unchanged = $this->order_amount_unchanged( $order, $updated_order );
+		if ( ! $amount_unchanged ) {
+			$this->log_amount_change( $wc_order, $order, $updated_order );
+		}
+
 		try {
 			$order = $this->order_endpoint->patch_order_with( $order, $updated_order );
 		} catch ( PayPalApiException $exception ) {
@@ -295,8 +334,27 @@ class OrderProcessor {
 			 * final when the order was created from the cart. When the amount is
 			 * unchanged it is therefore safe to skip the patch and capture the order
 			 * as-is. Any other failure (including an actual amount change) is re-thrown.
+			 *
+			 * This does not hold for an order that was created for another WooCommerce
+			 * order (pay for order): the webhooks complete the order named by custom_id,
+			 * so capturing it as-is would mark both orders as paid. The PayPal order ID
+			 * is removed again so that a retry, void, or tracking does not act on the
+			 * other order's PayPal order.
 			 */
-			if ( $exception->status_code() !== 422 || ! $this->order_amount_unchanged( $order, $updated_order ) ) {
+			if ( $exception->status_code() !== 422 || ! $amount_unchanged ) {
+				throw $exception;
+			}
+
+			if ( $this->is_bound_to_other_wc_order( $order, $updated_order ) ) {
+				$this->logger->warning(
+					sprintf(
+						'Not skipping the rejected order patch for order #%1$d: PayPal order %2$s belongs to another WooCommerce order.',
+						$wc_order->get_id(),
+						$order->id()
+					)
+				);
+				$wc_order->delete_meta_data( PayPalGateway::ORDER_ID_META_KEY );
+				$wc_order->save();
 				throw $exception;
 			}
 
@@ -310,6 +368,62 @@ class OrderProcessor {
 		}
 
 		return $order;
+	}
+
+	/**
+	 * Makes sure the PayPal order is for the amount of the WooCommerce order.
+	 *
+	 * The expected amount is rebuilt with the same factory that built the PayPal order,
+	 * so an unchanged order always matches.
+	 *
+	 * @throws RuntimeException When the amounts differ.
+	 */
+	public function verify_paid_amount( WC_Order $wc_order, Order $order ): void {
+		$expected_order = $this->order_factory->from_wc_order( $wc_order, $order );
+		if ( $this->order_amount_unchanged( $order, $expected_order ) ) {
+			return;
+		}
+
+		$this->logger->warning(
+			sprintf(
+				'PayPal order %1$s is for %2$s, but WC order #%3$d is for %4$s; refusing to complete the payment.',
+				$order->id(),
+				$this->purchase_unit_amount( $order ),
+				$wc_order->get_id(),
+				$this->purchase_unit_amount( $expected_order )
+			)
+		);
+
+		throw new RuntimeException(
+			__( 'The paid amount does not match the order total.', 'woocommerce-paypal-payments' )
+		);
+	}
+
+	/**
+	 * Determines whether the custom_id of the PayPal order (as it exists at PayPal)
+	 * differs from the one built for the WooCommerce order being paid, which already
+	 * includes any filtered custom_id. An empty custom_id (product and cart buttons)
+	 * or a session ID (checkout) names no WooCommerce order.
+	 */
+	private function is_bound_to_other_wc_order( Order $order, Order $updated_order ): bool {
+		$own_custom_ids = array_map(
+			static fn( PurchaseUnit $purchase_unit ): string => $purchase_unit->custom_id(),
+			$updated_order->purchase_units()
+		);
+
+		foreach ( $order->purchase_units() as $purchase_unit ) {
+			$custom_id = $purchase_unit->custom_id();
+
+			if ( ! $custom_id || strpos( $custom_id, CustomIds::CUSTOMER_ID_PREFIX ) === 0 ) {
+				continue;
+			}
+
+			if ( ! in_array( $custom_id, $own_custom_ids, true ) ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**
@@ -349,127 +463,70 @@ class OrderProcessor {
 	}
 
 	/**
+	 * Returns the posted PayPal order ID only if this session created it, so a request
+	 * cannot attach a foreign PayPal order.
+	 */
+	private function posted_session_order_id(): string {
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$order_id = wc_clean( wp_unslash( $_POST['paypal_order_id'] ?? '' ) );
+
+		if ( ! is_string( $order_id ) || ! $this->session_handler->is_created_order( $order_id ) ) {
+			return '';
+		}
+
+		return $order_id;
+	}
+
+	/**
+	 * A higher amount after approval can fail the capture with PAYER_ACTION_REQUIRED.
+	 */
+	private function log_amount_change( WC_Order $wc_order, Order $approved_order, Order $updated_order ): void {
+		$this->logger->warning(
+			sprintf(
+				'PayPal order %1$s: amount changed after approval from %2$s to %3$s (WC order #%4$d).',
+				$approved_order->id(),
+				$this->purchase_unit_amount( $approved_order ),
+				$this->purchase_unit_amount( $updated_order ),
+				$wc_order->get_id()
+			)
+		);
+	}
+
+	private function purchase_unit_amount( Order $order ): string {
+		$unit = $order->purchase_units()[0] ?? null;
+		if ( ! $unit instanceof PurchaseUnit ) {
+			return '-';
+		}
+
+		return $unit->amount()->value_str() . ' ' . $unit->amount()->currency_code();
+	}
+
+	/**
 	 * Verifies whether the order can be processed.
+	 *
+	 * A transaction ID alone does not mean the order was paid: another gateway
+	 * may have stored one for a payment that was later cancelled. Only a paid or
+	 * on-hold order is skipped.
 	 *
 	 * @param WC_Order $wc_order The WooCommerce order.
 	 * @return bool
 	 */
 	private function verify_order_can_be_processed( WC_Order $wc_order ): bool {
-		if ( $wc_order->get_transaction_id() ) {
+		$settled_statuses = array_merge( (array) wc_get_is_paid_statuses(), array( 'on-hold' ) );
+
+		if ( $wc_order->get_transaction_id() && $wc_order->has_status( $settled_statuses ) ) {
 			$this->logger->info(
 				sprintf(
-					'Order #%d already has transaction ID "%s", skipping payment processing.',
+					'Order #%d already has transaction ID "%s" and status "%s", skipping payment processing.',
 					$wc_order->get_id(),
-					$wc_order->get_transaction_id()
+					$wc_order->get_transaction_id(),
+					$wc_order->get_status()
 				)
 			);
 
 			return false;
 		}
 		return true;
-	}
-
-	/**
-	 * Atomically acquires a processing lock for the order.
-	 *
-	 * Uses direct SQL to ensure atomic lock acquisition, preventing race conditions
-	 * where two concurrent processes could both acquire the lock.
-	 * Stores an expiration timestamp instead of a simple flag, allowing stale locks
-	 * from crashed processes to automatically expire.
-	 * Supports both HPOS (wc_orders_meta) and legacy (postmeta) storage.
-	 *
-	 * @param WC_Order $wc_order The WooCommerce order.
-	 * @return bool True if lock was acquired, false if already locked.
-	 */
-	private function acquire_processing_lock( WC_Order $wc_order ): bool {
-		global $wpdb;
-
-		$order_id     = $wc_order->get_id();
-		$current_time = time();
-		$expiration   = $current_time + 5 * MINUTE_IN_SECONDS;
-
-		if ( class_exists( OrderUtil::class ) && OrderUtil::custom_orders_table_usage_is_enabled() ) {
-			$table     = $wpdb->prefix . 'wc_orders_meta';
-			$id_column = 'order_id';
-		} else {
-			$table     = $wpdb->postmeta;
-			$id_column = 'post_id';
-		}
-
-		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		$rows_updated = $wpdb->query(
-			$wpdb->prepare(
-				"UPDATE {$table}
-				SET meta_value = %d
-				WHERE {$id_column} = %d
-				AND meta_key = '_ppcp_processing'
-				AND meta_value < %d",
-				$expiration,
-				$order_id,
-				$current_time
-			)
-		);
-
-		if ( $rows_updated > 0 ) {
-			return true;
-		}
-
-		$rows_inserted = $wpdb->query(
-			$wpdb->prepare(
-				"INSERT INTO {$table} ({$id_column}, meta_key, meta_value)
-				SELECT %d, '_ppcp_processing', %d
-				FROM (SELECT 1) AS dummy
-				WHERE NOT EXISTS (
-					SELECT 1 FROM {$table} AS t WHERE t.{$id_column} = %d AND t.meta_key = '_ppcp_processing'
-				)",
-				$order_id,
-				$expiration,
-				$order_id
-			)
-		);
-		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-
-		if ( $rows_inserted > 0 ) {
-			return true;
-		}
-
-		$this->logger->warning(
-			sprintf(
-				'Order #%d is already being processed (lock active), skipping payment processing.',
-				$order_id
-			)
-		);
-		return false;
-	}
-
-	/**
-	 * Releases the processing lock for the order.
-	 *
-	 * Supports both HPOS (wc_orders_meta) and legacy (postmeta) storage.
-	 *
-	 * @param WC_Order $wc_order The WooCommerce order.
-	 * @return void
-	 */
-	private function release_processing_lock( WC_Order $wc_order ): void {
-		global $wpdb;
-
-		if ( class_exists( OrderUtil::class ) && OrderUtil::custom_orders_table_usage_is_enabled() ) {
-			$table     = $wpdb->prefix . 'wc_orders_meta';
-			$id_column = 'order_id';
-		} else {
-			$table     = $wpdb->postmeta;
-			$id_column = 'post_id';
-		}
-
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-		$wpdb->delete(
-			$table,
-			array(
-				$id_column => $wc_order->get_id(),
-				'meta_key' => '_ppcp_processing', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
-			),
-			array( '%d', '%s' )
-		);
 	}
 
 	/**

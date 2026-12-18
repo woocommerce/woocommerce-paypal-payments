@@ -70,13 +70,17 @@ use WooCommerce\PayPalCommerce\ApiClient\Helper\Cache;
 use WooCommerce\PayPalCommerce\ApiClient\Helper\CurrencyGetter;
 use WooCommerce\PayPalCommerce\ApiClient\Helper\DccApplies;
 use WooCommerce\PayPalCommerce\ApiClient\Helper\FailureRegistry;
+use WooCommerce\PayPalCommerce\ApiClient\Helper\InvoicePrefixGetter;
 use WooCommerce\PayPalCommerce\ApiClient\Helper\OrderHelper;
 use WooCommerce\PayPalCommerce\ApiClient\Helper\OrderTransient;
 use WooCommerce\PayPalCommerce\ApiClient\Helper\PartnerAttribution;
 use WooCommerce\PayPalCommerce\ApiClient\Helper\PaymentLevelEligibility;
 use WooCommerce\PayPalCommerce\ApiClient\Helper\PaymentLevelHelper;
 use WooCommerce\PayPalCommerce\ApiClient\Helper\PurchaseUnitSanitizer;
+use WooCommerce\PayPalCommerce\ApiClient\Helper\ReturnUrlSecret;
 use WooCommerce\PayPalCommerce\ApiClient\Helper\ReferenceTransactionStatus;
+use WooCommerce\PayPalCommerce\ApiClient\Helper\LockHelper;
+use WooCommerce\PayPalCommerce\ApiClient\Helper\PayPalOrderLock;
 use WooCommerce\PayPalCommerce\ApiClient\Helper\ProductStatusResultCache;
 use WooCommerce\PayPalCommerce\ApiClient\Repository\CustomerRepository;
 use WooCommerce\PayPalCommerce\ApiClient\Repository\OrderRepository;
@@ -155,8 +159,8 @@ return array(
 	'api.secret'                                     => static function (): string {
 		return '';
 	},
-	'api.prefix'                                     => static function (): string {
-		return 'WC-';
+	'api.prefix'                                     => static function ( ContainerInterface $container ): InvoicePrefixGetter {
+		return new InvoicePrefixGetter( $container->get( 'settings.settings-provider' ) );
 	},
 	'api.bearer'                                     => static function ( ContainerInterface $container ): Bearer {
 		$is_connected = $container->get( 'settings.flag.is-connected' );
@@ -239,7 +243,6 @@ return array(
 			$container->get( 'api.host-resolver' ),
 			$container->get( 'api.bearer-resolver' ),
 			$container->get( 'api.factory.webhook' ),
-			$container->get( 'api.factory.webhook-event' ),
 			$container->get( 'woocommerce.logger.woocommerce' )
 		);
 	},
@@ -403,7 +406,7 @@ return array(
 		return new PayeeRepository( $merchant_email, $merchant_id );
 	},
 	'api.repository.customer'                        => static function ( ContainerInterface $container ): CustomerRepository {
-		$prefix           = $container->get( 'api.prefix' );
+		$prefix = $container->get( 'api.prefix' );
 		return new CustomerRepository( $prefix );
 	},
 	'api.repository.order'                           => static function ( ContainerInterface $container ): OrderRepository {
@@ -893,6 +896,15 @@ return array(
 		$cache                   = $container->get( 'api.paypal-bearer-cache' );
 		$purchase_unit_sanitizer = $container->get( 'api.helper.purchase-unit-sanitizer' );
 		return new OrderTransient( $cache, $purchase_unit_sanitizer );
+	},
+	'api.helper.return-url-secret'                   => static function ( ContainerInterface $container ): ReturnUrlSecret {
+		return new ReturnUrlSecret();
+	},
+	'api.helper.lock'                                => static function ( ContainerInterface $container ): LockHelper {
+		return new LockHelper();
+	},
+	'api.helper.paypal-order-lock'                   => static function ( ContainerInterface $container ): PayPalOrderLock {
+		return new PayPalOrderLock( $container->get( 'api.helper.lock' ) );
 	},
 	'api.helper.failure-registry'                    => static function ( ContainerInterface $container ): FailureRegistry {
 		$cache = new Cache( 'ppcp-paypal-api-status-cache' );

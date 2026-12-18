@@ -17,8 +17,6 @@ use WooCommerce\PayPalCommerce\Assets\AssetGetter;
 use WooCommerce\PayPalCommerce\Assets\AssetGetterFactory;
 use WooCommerce\PayPalCommerce\Vendor\Psr\Container\ContainerInterface;
 use WooCommerce\PayPalCommerce\Webhooks\Endpoint\ResubscribeEndpoint;
-use WooCommerce\PayPalCommerce\Webhooks\Endpoint\SimulateEndpoint;
-use WooCommerce\PayPalCommerce\Webhooks\Endpoint\SimulationStateEndpoint;
 use WooCommerce\PayPalCommerce\Webhooks\Handler\BillingPlanPricingChangeActivated;
 use WooCommerce\PayPalCommerce\Webhooks\Handler\BillingPlanUpdated;
 use WooCommerce\PayPalCommerce\Webhooks\Handler\BillingSubscriptionCancelled;
@@ -34,7 +32,6 @@ use WooCommerce\PayPalCommerce\Webhooks\Handler\PaymentSaleCompleted;
 use WooCommerce\PayPalCommerce\Webhooks\Handler\PaymentSaleRefunded;
 use WooCommerce\PayPalCommerce\Webhooks\Handler\VaultPaymentTokenDeleted;
 use WooCommerce\PayPalCommerce\Webhooks\OwnWebhookResolver;
-use WooCommerce\PayPalCommerce\Webhooks\Status\WebhookSimulation;
 
 return array(
 
@@ -50,7 +47,6 @@ return array(
 			$endpoint,
 			$rest_endpoint,
 			$last_webhook_storage,
-			$container->get( 'webhook.status.simulation' ),
 			$container->get( 'webhook.orchestration' ),
 			$logger,
 			$container->get( 'webhook.own-resolver' )
@@ -80,7 +76,6 @@ return array(
 		}
 
 		$webhook_event_factory      = $container->get( 'api.factory.webhook-event' );
-		$simulation      = $container->get( 'webhook.status.simulation' );
 		$last_webhook_storage = $container->get( 'webhook.last-webhook-storage' );
 
 		return new \WooCommerce\PayPalCommerce\Webhooks\IncomingWebhookEndpoint(
@@ -89,17 +84,16 @@ return array(
 			$logger,
 			$verify_request,
 			$webhook_event_factory,
-			$simulation,
 			$last_webhook_storage,
 			...$handler
 		);
 	},
 	'webhook.endpoint.handler'                => static function ( ContainerInterface $container ): array {
 		$logger         = $container->get( 'woocommerce.logger.woocommerce' );
-		$prefix         = $container->get( 'api.prefix' );
 		$order_endpoint = $container->get( 'api.endpoint.order' );
 		$authorized_payments_processor = $container->get( 'wcgateway.processor.authorized-payments' );
 		$refund_fees_updater = $container->get( 'wcgateway.helper.refund-fees-updater' );
+		$processing_lock     = $container->get( 'wcgateway.order-processing-lock' );
 
 		return array(
 			new CheckoutOrderApproved(
@@ -109,14 +103,14 @@ return array(
 				$container->get( 'wcgateway.funding-source.renderer' ),
 				$container->get( 'wcgateway.order-processor' )
 			),
-			new CheckoutOrderCompleted( $logger ),
+			new CheckoutOrderCompleted( $logger, $processing_lock ),
 			new CheckoutPaymentApprovalReversed( $logger ),
-			new PaymentCaptureRefunded( $logger, $refund_fees_updater ),
-			new PaymentCaptureReversed( $logger ),
-			new PaymentCaptureCompleted( $logger, $order_endpoint ),
+			new PaymentCaptureRefunded( $logger, $refund_fees_updater, $order_endpoint ),
+			new PaymentCaptureReversed( $logger, $order_endpoint ),
+			new PaymentCaptureCompleted( $logger, $order_endpoint, $processing_lock, $container->get( 'api.factory.seller-receivable-breakdown' ) ),
 			new VaultPaymentTokenDeleted( $logger ),
-			new PaymentCapturePending( $logger ),
-			new PaymentSaleCompleted( $logger, $container->get( 'paypal-subscriptions.renewal-handler' ) ),
+			new PaymentCapturePending( $logger, $order_endpoint ),
+			new PaymentSaleCompleted( $logger, $container->get( 'paypal-subscriptions.renewal-handler' ), $container->get( 'api.factory.seller-receivable-breakdown' ) ),
 			new PaymentSaleRefunded( $logger, $refund_fees_updater ),
 			new BillingSubscriptionCancelled( $logger ),
 			new BillingPlanPricingChangeActivated( $logger ),
@@ -185,17 +179,6 @@ return array(
 		);
 	},
 
-	'webhook.status.simulation'               => static function ( ContainerInterface $container ): WebhookSimulation {
-		$webhook_endpoint = $container->get( 'api.endpoint.webhook' );
-		$webhook  = $container->get( 'webhook.current' );
-		return new WebhookSimulation(
-			$webhook_endpoint,
-			$webhook,
-			'CHECKOUT.ORDER.APPROVED',
-			'2.0'
-		);
-	},
-
 	'webhook.endpoint.resubscribe'            => static function ( ContainerInterface $container ): ResubscribeEndpoint {
 		$registrar = $container->get( 'webhook.registrar' );
 		$request_data            = $container->get( 'button.request-data' );
@@ -203,23 +186,6 @@ return array(
 		return new ResubscribeEndpoint(
 			$registrar,
 			$request_data
-		);
-	},
-
-	'webhook.endpoint.simulate'               => static function ( ContainerInterface $container ): SimulateEndpoint {
-		$simulation = $container->get( 'webhook.status.simulation' );
-		$request_data = $container->get( 'button.request-data' );
-
-		return new SimulateEndpoint(
-			$simulation,
-			$request_data
-		);
-	},
-	'webhook.endpoint.simulation-state'       => static function ( ContainerInterface $container ): SimulationStateEndpoint {
-		$simulation = $container->get( 'webhook.status.simulation' );
-
-		return new SimulationStateEndpoint(
-			$simulation
 		);
 	},
 

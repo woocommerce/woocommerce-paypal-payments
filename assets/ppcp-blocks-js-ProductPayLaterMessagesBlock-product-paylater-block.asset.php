@@ -1,3 +1,3 @@
 <?php namespace {
-    return array('dependencies' => array('react', 'wp-block-editor', 'wp-blocks', 'wp-components', 'wp-element', 'wp-i18n'), 'version' => '59b28d24141de02ba3c0');
+    return array('dependencies' => array('react', 'wp-block-editor', 'wp-blocks', 'wp-components', 'wp-element', 'wp-i18n'), 'version' => '472e1417ccb10fa0bb68');
 }
