@@ -127,7 +127,7 @@
     "@wordpress/element": "^6.1.0",
     "@wordpress/env": "^12.3.0",
     "@wordpress/i18n": "^6.10.0",
-    "@wordpress/icons": "^11.4.0",
+    "@wordpress/icons": "^21.1.0",
     "@wordpress/jest-preset-default": "^12.37.0",
     "@wordpress/notices": "^5.40.0",
     "@wordpress/plugins": "^7.40.0",
