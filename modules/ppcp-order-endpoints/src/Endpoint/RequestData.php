@@ -97,4 +97,37 @@ class RequestData {
 		}
 		return $data;
 	}
+
+	/**
+	 * Runs a callback with the checkout form exposed as `post_data`.
+	 *
+	 * Extensions that add fees based on checkout form fields read the
+	 * serialized form from `$_POST['post_data']` during
+	 * `woocommerce_cart_calculate_fees`, as sent by the classic checkout
+	 * AJAX request. The PayPal endpoints receive that form as
+	 * `form_encoded` instead, so expose it for the duration of the cart
+	 * recalculation only, leaving any existing value untouched.
+	 *
+	 * @param array    $data The parsed request data.
+	 * @param callable $callback The callback to run.
+	 * @return mixed The callback return value.
+	 */
+	public function with_checkout_form_post_data( array $data, callable $callback ) {
+		$form_encoded = $data['form_encoded'] ?? '';
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing
+		if ( isset( $_POST['post_data'] ) || ! is_string( $form_encoded ) || '' === $form_encoded ) {
+			return $callback();
+		}
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$_POST['post_data'] = $form_encoded;
+
+		try {
+			return $callback();
+		} finally {
+			// phpcs:ignore WordPress.Security.NonceVerification.Missing
+			unset( $_POST['post_data'] );
+		}
+	}
 }
