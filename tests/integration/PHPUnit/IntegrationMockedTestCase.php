@@ -8,6 +8,7 @@ use WC_Order_Item_Product;
 use WC_Payment_Token_CC;
 use WC_Subscription;
 use WooCommerce\PayPalCommerce\ApiClient\Endpoint\OrderEndpoint;
+use WooCommerce\PayPalCommerce\ApiClient\Entity\Amount;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\Capture;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\CaptureStatus;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\Order;
@@ -31,10 +32,17 @@ class IntegrationMockedTestCase extends TestCase
 {
     use MockeryPHPUnitIntegration, CreateTestOrders, CreateTestProducts, CleansTestData;
 
+    /**
+     * @var int[]
+     */
+    private array $tokenCustomerIds = [];
+
     public function setUp(): void
     {
         parent::setUp();
         $this->customer_id = $this->createCustomerIfNotExists();
+        $this->tokenCustomerIds = [$this->customer_id];
+        $this->purgePaymentTokens();
         $this->createTestProducts();
         $this->createTestCoupons();
     }
@@ -43,6 +51,7 @@ class IntegrationMockedTestCase extends TestCase
     {
         // This cleans up everything created during tests
         $this->cleanupTestData();
+        $this->purgePaymentTokens();
 	    wc_clear_notices();
         parent::tearDown();
     }
@@ -131,6 +140,7 @@ class IntegrationMockedTestCase extends TestCase
     public function createAPaymentTokenForTheCustomer(int $customer_id = 1, $gateway_id = 'ppcp-gateway'): WC_Payment_Token_CC
     {
         $this->createCustomerIfNotExists($customer_id);
+        $this->tokenCustomerIds[] = $customer_id;
 
         $token = new WC_Payment_Token_CC();
         $token->set_token('test_token_' . uniqid()); // Unique token ID
@@ -156,6 +166,27 @@ class IntegrationMockedTestCase extends TestCase
         }
 
         return $token;
+    }
+
+    /**
+     * Queries the database directly: WC_Payment_Tokens::get_customer_tokens() is
+     * paginated and skips tokens of unregistered gateways.
+     */
+    private function purgePaymentTokens(): void
+    {
+        global $wpdb;
+
+        foreach (array_unique($this->tokenCustomerIds) as $customer_id) {
+            $wpdb->query($wpdb->prepare(
+                "DELETE meta FROM {$wpdb->prefix}woocommerce_payment_tokenmeta meta
+                INNER JOIN {$wpdb->prefix}woocommerce_payment_tokens tokens
+                    ON meta.payment_token_id = tokens.token_id
+                WHERE tokens.user_id = %d",
+                $customer_id
+            ));
+            $wpdb->delete($wpdb->prefix . 'woocommerce_payment_tokens', ['user_id' => $customer_id], ['%d']);
+        }
+        wp_cache_flush();
     }
 
     /**
@@ -288,15 +319,20 @@ class IntegrationMockedTestCase extends TestCase
             $payments->shouldReceive('authorizations')->andReturn([]);
         }
 
+        $amount = \Mockery::mock(Amount::class)->shouldIgnoreMissing();
+        $amount->shouldReceive('currency_code')->andReturn('USD');
+        $amount->shouldReceive('value_str')->andReturn('0.00');
+
         $purchase_unit->shouldReceive('payments')->andReturn($payments);
+        $purchase_unit->shouldReceive('amount')->andReturn($amount)->byDefault();
         $order->shouldReceive('purchase_units')->andReturn([$purchase_unit]);
 
         // Set up the order endpoint methods
         $order_endpoint->shouldReceive('create')->andReturn($order);
         if ($intent === 'AUTHORIZE') {
-            $order_endpoint->shouldReceive('authorize')->andReturn($order);
+            $order_endpoint->shouldReceive('authorize')->andReturn($order)->byDefault();
         } else {
-            $order_endpoint->shouldReceive('capture')->andReturn($order);
+            $order_endpoint->shouldReceive('capture')->andReturn($order)->byDefault();
         }
         $order_endpoint->shouldReceive('order')->andReturn($order);
         $order_endpoint->shouldReceive('patch_order_with')->andReturn($order);

@@ -5,6 +5,7 @@ namespace WooCommerce\PayPalCommerce\Tests\Integration\Traits;
 
 use WooCommerce\PayPalCommerce\Tests\Integration\Helper\PhpInputStreamStub;
 use WooCommerce\PayPalCommerce\Tests\Integration\Helper\WpAjaxDieSignal;
+use WooCommerce\PayPalCommerce\Webhooks\CustomIds;
 
 /**
  * Dispatches simulated WC-AJAX requests against endpoint objects.
@@ -139,6 +140,18 @@ trait HandlesWcAjaxEndpoints {
 		WC()->session->set( 'ppcp', null );
 		WC()->session->set( 'chosen_payment_method', null );
 		wc_clear_notices();
+	}
+
+	/**
+	 * The custom id bound to the current WC session, as PurchaseUnitFactory computes it.
+	 *
+	 * Must be read at assertion time: the session may be (re)initialized by
+	 * resetWcFrontendState().
+	 *
+	 * @return string
+	 */
+	protected function sessionCustomId(): string {
+		return CustomIds::CUSTOMER_ID_PREFIX . WC()->session->get_customer_unique_id();
 	}
 
 	/**

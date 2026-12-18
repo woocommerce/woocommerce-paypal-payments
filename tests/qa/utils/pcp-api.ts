@@ -213,6 +213,7 @@ export class PcpApi extends WooCommerceApiBase {
 	sendPayPalSubscriptionRenewalWebhook = async ( subscriptionId: number ) => {
 		const billingId =
 			await this.getPayPalSubscriptionBillingId( subscriptionId );
+		const subscription = await this.getSubscription( subscriptionId );
 
 		return await this.requestUtils.request.post( urls.payPalWebhook, {
 			data: {
@@ -221,6 +222,11 @@ export class PcpApi extends WooCommerceApiBase {
 				resource: {
 					billing_agreement_id: billingId,
 					id: 'NOT-IMPORTANT',
+					// Send the subscription's total and currency as the sale amount.
+					amount: {
+						total: subscription.total,
+						currency: subscription.currency,
+					},
 				},
 			},
 		} );

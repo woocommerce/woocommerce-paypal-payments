@@ -7,12 +7,15 @@ namespace WooCommerce\PayPalCommerce\SavePaymentMethods\Endpoint;
 use Exception;
 use Mockery;
 use Mockery\Adapter\Phpunit\MockeryPHPUnitIntegration;
+use Psr\Log\LoggerInterface;
+use WooCommerce\PayPalCommerce\SavePaymentMethods\Service\SetupTokenBinding;
 use WooCommerce\PayPalCommerce\ApiClient\Endpoint\PaymentMethodTokensEndpoint;
-use WooCommerce\PayPalCommerce\ApiClient\Entity\PaymentSource;
 use WooCommerce\PayPalCommerce\ApiClient\Exception\PayPalApiException;
 use WooCommerce\PayPalCommerce\OrderEndpoints\Endpoint\RequestData;
 use WooCommerce\PayPalCommerce\Button\Exception\NonceValidationException;
+use WooCommerce\PayPalCommerce\Session\SessionHandler;
 use WooCommerce\PayPalCommerce\TestCase;
+use WooCommerce\PayPalCommerce\WcPaymentTokens\VaultCustomerOwnership;
 use WooCommerce\PayPalCommerce\WcPaymentTokens\WooCommercePaymentTokens;
 use WooCommerce\PayPalCommerce\WcSubscriptions\Helper\FreeTrialSubscriptionHelper;
 use function Brain\Monkey\Functions\expect;
@@ -33,6 +36,15 @@ class CreatePaymentTokenTest extends TestCase {
 
 	/** @var FreeTrialSubscriptionHelper&\Mockery\MockInterface */
 	private $free_trial_helper;
+
+	/** @var SetupTokenBinding&\Mockery\MockInterface */
+	private $setup_token_binding;
+
+	/** @var LoggerInterface&\Mockery\MockInterface */
+	private $logger;
+
+	/** @var SessionHandler&\Mockery\MockInterface */
+	private $session_handler;
 
 	/** @var CreatePaymentToken */
 	private $sut;
@@ -66,22 +78,107 @@ class CreatePaymentTokenTest extends TestCase {
 		$this->free_trial_helper = Mockery::mock( FreeTrialSubscriptionHelper::class );
 		$this->free_trial_helper->shouldReceive( 'is_free_trial_cart' )->andReturn( false )->byDefault();
 
-		$this->sut = new CreatePaymentToken(
+		$this->setup_token_binding = Mockery::mock( SetupTokenBinding::class );
+		$this->setup_token_binding->shouldReceive( 'consume' )->andReturn( true )->byDefault();
+
+		$this->logger = Mockery::mock( LoggerInterface::class )->shouldIgnoreMissing();
+
+		$this->session_handler = Mockery::mock( SessionHandler::class );
+		$this->session_handler->shouldReceive( 'mark_free_trial_vaulted_with_paypal' )->byDefault();
+
+		$this->sut = $this->create_sut( $this->free_trial_helper );
+
+		// Common WP stubs. A first-time customer has no stored PayPal customer id.
+		when( 'get_current_user_id' )->justReturn( 42 );
+		when( 'get_user_meta' )->justReturn( '' );
+		when( 'get_users' )->justReturn( array() );
+		when( 'is_user_logged_in' )->justReturn( true );
+	}
+
+	private function create_sut( FreeTrialSubscriptionHelper $free_trial_helper ): CreatePaymentToken {
+		return new CreatePaymentToken(
 			$this->request_data,
 			$this->tokens_endpoint,
 			$this->wc_payment_tokens,
-			$this->free_trial_helper
+			$free_trial_helper,
+			$this->setup_token_binding,
+			new VaultCustomerOwnership( $this->logger ),
+			$this->session_handler,
+			$this->logger
 		);
-
-		// Common WP stubs.
-		when( 'get_current_user_id' )->justReturn( 42 );
-		when( 'get_user_meta' )->justReturn( 'cust-existing' );
-		when( 'is_user_logged_in' )->justReturn( true );
 	}
 
 	// -------------------------------------------------------------------------
 	// Tests
 	// -------------------------------------------------------------------------
+
+	/**
+	 * GIVEN a logged-in user whose cart is (or is not) a free trial
+	 * WHEN handle_request() saves the given payment source, with or without the free-trial continuation flag
+	 * THEN the session is marked as having a vaulted free trial only for a PayPal account on a free-trial cart
+	 *      when the request asks for the free-trial continuation
+	 *
+	 * @dataProvider free_trial_vaulting_provider
+	 */
+	public function test_free_trial_vaulting_is_marked_only_for_paypal_account_on_free_trial_cart( bool $free_trial_cart, string $source, bool $continuation, bool $expect_marked ): void {
+		$store = array();
+		$this->use_stateful_wc_session( $store );
+		$this->session_handler = new SessionHandler();
+
+		$free_trial_helper = Mockery::mock( FreeTrialSubscriptionHelper::class );
+		$free_trial_helper->shouldReceive( 'is_free_trial_cart' )->andReturn( $free_trial_cart );
+		$this->sut = $this->create_sut( $free_trial_helper );
+
+		$request = array( 'vault_setup_token' => 'setup-tok-030' );
+		if ( $continuation ) {
+			$request['free_trial_continuation'] = '1';
+		}
+		$this->request_data->shouldReceive( 'read_request' )->andReturn( $request );
+
+		if ( $source === 'paypal' ) {
+			$this->tokens_endpoint->shouldReceive( 'create_payment_token' )->andReturn( $this->paypal_result_fixture() );
+			$this->wc_payment_tokens->shouldReceive( 'create_payment_token_paypal' )->andReturn( 7001 );
+		} else {
+			$this->tokens_endpoint->shouldReceive( 'create_payment_token' )->andReturn( $this->card_result_fixture() );
+			$this->wc_payment_tokens->shouldReceive( 'create_payment_token_card' )->andReturn( 7002 );
+		}
+
+		when( 'update_user_meta' )->justReturn( true );
+		when( 'wp_send_json_success' )->justReturn( null );
+
+		$this->sut->handle_request();
+
+		$this->assertSame( $expect_marked, $this->session_handler->is_free_trial_vaulted() );
+	}
+
+	public function free_trial_vaulting_provider(): array {
+		return array(
+			'paypal account on a free-trial cart with continuation' => array( true, 'paypal', true, true ),
+			'paypal account on a free-trial cart without continuation' => array( true, 'paypal', false, false ),
+			'paypal account on a regular cart with continuation' => array( false, 'paypal', true, false ),
+			'card on a free-trial cart with continuation' => array( true, 'card', true, false ),
+		);
+	}
+
+	/**
+	 * Replaces WC()->session with one that keeps what is set, so a real SessionHandler can be used.
+	 *
+	 * @param array<string, mixed> $store Receives the session values.
+	 */
+	private function use_stateful_wc_session( array &$store ): void {
+		$session = Mockery::mock();
+		$session->shouldReceive( 'get' )->andReturnUsing(
+			static function ( string $key ) use ( &$store ) {
+				return $store[ $key ] ?? null;
+			}
+		);
+		$session->shouldReceive( 'set' )->andReturnUsing(
+			static function ( string $key, $value ) use ( &$store ): void {
+				$store[ $key ] = $value;
+			}
+		);
+		when( 'WC' )->justReturn( (object) array( 'session' => $session ) );
+	}
 
 	/**
 	 * GIVEN a logged-in user and create_payment_token() returns a card vault result
@@ -156,12 +253,7 @@ class CreatePaymentTokenTest extends TestCase {
 		$free_trial_helper = Mockery::mock( FreeTrialSubscriptionHelper::class );
 		$free_trial_helper->shouldReceive( 'is_free_trial_cart' )->andReturn( true );
 
-		$this->sut = new CreatePaymentToken(
-			$this->request_data,
-			$this->tokens_endpoint,
-			$this->wc_payment_tokens,
-			$free_trial_helper
-		);
+		$this->sut = $this->create_sut( $free_trial_helper );
 
 		$this->request_data
 			->shouldReceive( 'read_request' )
@@ -200,12 +292,7 @@ class CreatePaymentTokenTest extends TestCase {
 		$free_trial_helper = Mockery::mock( FreeTrialSubscriptionHelper::class );
 		$free_trial_helper->shouldReceive( 'is_free_trial_cart' )->andReturn( false );
 
-		$this->sut = new CreatePaymentToken(
-			$this->request_data,
-			$this->tokens_endpoint,
-			$this->wc_payment_tokens,
-			$free_trial_helper
-		);
+		$this->sut = $this->create_sut( $free_trial_helper );
 
 		$this->request_data
 			->shouldReceive( 'read_request' )
@@ -329,5 +416,164 @@ class CreatePaymentTokenTest extends TestCase {
 		expect( 'wp_send_json_error' )->once()->withNoArgs();
 
 		$this->sut->handle_request();
+	}
+
+	/**
+	 * GIVEN the setup token was not created by the current customer and session
+	 * WHEN handle_request() is called with that token
+	 * THEN the request is rejected with HTTP 403
+	 * AND PayPal is never asked to exchange the token
+	 * AND no customer id is stored and no WC token is created
+	 */
+	public function test_token_not_created_by_current_customer_is_rejected_without_exchange(): void {
+		$this->request_data
+			->shouldReceive( 'read_request' )
+			->once()
+			->andReturn( array( 'vault_setup_token' => 'foreign-token' ) );
+
+		$this->setup_token_binding
+			->shouldReceive( 'consume' )
+			->with( 'foreign-token' )
+			->andReturn( false );
+
+		$this->tokens_endpoint->shouldNotReceive( 'create_payment_token' );
+		$this->wc_payment_tokens->shouldNotReceive( 'create_payment_token_card' );
+		$this->wc_payment_tokens->shouldNotReceive( 'create_payment_token_paypal' );
+
+		expect( 'update_user_meta' )->never();
+		expect( 'wp_send_json_success' )->never();
+		expect( 'wp_send_json_error' )
+			->once()
+			->with( null, 403 )
+			->andReturnUsing( $this->abort_request() );
+
+		$this->expectExceptionMessage( 'wp_send_json_error' );
+
+		$this->sut->handle_request();
+	}
+
+	/**
+	 * Makes wp_send_json_error() end the request the way it does in production.
+	 */
+	private function abort_request(): callable {
+		return static function (): void {
+			throw new \Error( 'wp_send_json_error' );
+		};
+	}
+
+	/**
+	 * GIVEN the user already has a stored PayPal customer id
+	 * AND PayPal returns a token belonging to a different PayPal customer
+	 * WHEN handle_request() is called
+	 * THEN the request is rejected with HTTP 403
+	 * AND the stored customer id is not overwritten
+	 * AND no WC token is created
+	 *
+	 * @dataProvider payment_result_provider
+	 */
+	public function test_token_belonging_to_a_different_paypal_customer_is_rejected( string $result_type ): void {
+		$this->request_data
+			->shouldReceive( 'read_request' )
+			->once()
+			->andReturn( array( 'vault_setup_token' => 'setup-tok-020' ) );
+
+		when( 'get_user_meta' )->justReturn( 'cust-existing' );
+
+		$result = $result_type === 'card' ? $this->card_result_fixture() : $this->paypal_result_fixture();
+		$this->tokens_endpoint->shouldReceive( 'create_payment_token' )->once()->andReturn( $result );
+
+		$this->wc_payment_tokens->shouldNotReceive( 'create_payment_token_card' );
+		$this->wc_payment_tokens->shouldNotReceive( 'create_payment_token_paypal' );
+
+		expect( 'update_user_meta' )->never();
+		expect( 'wp_send_json_success' )->never();
+		expect( 'wp_send_json_error' )
+			->once()
+			->with( null, 403 )
+			->andReturnUsing( $this->abort_request() );
+
+		$this->expectExceptionMessage( 'wp_send_json_error' );
+
+		$this->sut->handle_request();
+	}
+
+	public function payment_result_provider(): array {
+		return array(
+			'card token'   => array( 'card' ),
+			'paypal token' => array( 'paypal' ),
+		);
+	}
+
+	/**
+	 * GIVEN the user has no stored PayPal customer id
+	 * AND PayPal returns a token for a PayPal customer that another user already holds
+	 * WHEN handle_request() is called
+	 * THEN the request is rejected with HTTP 403
+	 * AND no customer id is stored and no WC token is created
+	 *
+	 * @dataProvider payment_result_provider
+	 */
+	public function test_token_for_a_paypal_customer_held_by_another_user_is_rejected( string $result_type ): void {
+		$this->request_data
+			->shouldReceive( 'read_request' )
+			->once()
+			->andReturn( array( 'vault_setup_token' => 'setup-tok-022' ) );
+
+		when( 'get_users' )->justReturn( array( 8 ) );
+
+		$result = $result_type === 'card' ? $this->card_result_fixture() : $this->paypal_result_fixture();
+		$this->tokens_endpoint->shouldReceive( 'create_payment_token' )->once()->andReturn( $result );
+
+		$this->wc_payment_tokens->shouldNotReceive( 'create_payment_token_card' );
+		$this->wc_payment_tokens->shouldNotReceive( 'create_payment_token_paypal' );
+
+		expect( 'update_user_meta' )->never();
+		expect( 'wp_send_json_success' )->never();
+		expect( 'wp_send_json_error' )
+			->once()
+			->with( null, 403 )
+			->andReturnUsing( $this->abort_request() );
+
+		$this->expectExceptionMessage( 'wp_send_json_error' );
+
+		$this->sut->handle_request();
+	}
+
+	/**
+	 * GIVEN the user already has a stored PayPal customer id
+	 * AND PayPal returns a token for that same PayPal customer
+	 * WHEN handle_request() is called
+	 * THEN the WC token is created and its id is sent back as success
+	 * AND the stored PayPal customer id is left as is
+	 */
+	public function test_token_for_the_stored_paypal_customer_is_accepted(): void {
+		$this->request_data
+			->shouldReceive( 'read_request' )
+			->once()
+			->andReturn( array( 'vault_setup_token' => 'setup-tok-021' ) );
+
+		when( 'get_user_meta' )->justReturn( 'LYraJLIEfz' );
+
+		$fixture = $this->card_result_fixture();
+		$this->tokens_endpoint->shouldReceive( 'create_payment_token' )->once()->andReturn( $fixture );
+		$this->wc_payment_tokens
+			->shouldReceive( 'create_payment_token_card' )
+			->once()
+			->with( 42, $fixture )
+			->andReturn( 4343 );
+
+		expect( 'update_user_meta' )->never();
+		expect( 'wp_send_json_error' )->never();
+
+		$sent_value = null;
+		expect( 'wp_send_json_success' )
+			->once()
+			->andReturnUsing( function ( $value ) use ( &$sent_value ): void {
+				$sent_value = $value;
+			} );
+
+		$this->sut->handle_request();
+
+		$this->assertSame( 4343, $sent_value );
 	}
 }

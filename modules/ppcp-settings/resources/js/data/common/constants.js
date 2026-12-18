@@ -88,16 +88,6 @@ export const REST_CONNECTION_URL_PATH = '/wc/v3/wc_paypal/login_link';
 export const REST_WEBHOOKS = '/wc/v3/wc_paypal/webhooks';
 
 /**
- * REST path to start webhook simulation and observe the state.
- *
- * Used by: Controls
- * See: WebhookSettingsEndpoint.php
- *
- * @type {string}
- */
-export const REST_WEBHOOKS_SIMULATE = '/wc/v3/wc_paypal/webhooks/simulate';
-
-/**
  * REST path to refresh the feature status.
  *
  * Used by: Controls

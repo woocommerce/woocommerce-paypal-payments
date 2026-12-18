@@ -13,7 +13,6 @@ import { refreshCartUi } from '../utils/cartUi';
 import { handleError, handleWarning } from '../utils/errorHandler';
 import { FundingSources } from '../utils/fundingSources';
 import { MERCHANT_PRESENTED_METHODS } from '../methods/methodRegistry';
-import { releasingSdkBusy } from '../tokenRefresh';
 
 const SESSION_FACTORIES = {
 	[ FundingSources.PAYPAL ]: 'createPayPalOneTimePaymentSession',
@@ -38,6 +37,8 @@ export const SUPPORTED_METHODS = Object.keys( SESSION_FACTORIES );
 // callbacks never fire; wallets collect shipping in their own sheet instead.
 const SHIPPING_POPUP_METHODS = [ FundingSources.PAYPAL ];
 
+const COMMIT_METHODS = [ FundingSources.PAYPAL, FundingSources.PAYLATER ];
+
 // Contexts where the buyer enters shipping on the page: checkout has the form,
 // pay-now pays an order that is already addressed.
 const CONTEXTS_WITH_PAGE_SHIPPING = [ 'checkout', 'pay-now' ];
@@ -53,7 +54,9 @@ const CONTEXTS_WITH_OWN_SHIPPING_HANDLERS = [ 'cart-block', 'checkout-block' ];
  * The defaults implement the classic-page flow. Surfaces with a different
  * completion flow (e.g. WooCommerce Blocks) supply overrides in `handlers`:
  * each key replaces the matching default, and provided shipping handlers
- * attach regardless of the classic shipping condition.
+ * attach regardless of the classic shipping condition. One key is not an SDK
+ * callback: a card session calls `onCardFormClosed` when the buyer closes or
+ * completes its form, before the onCancel or onComplete that applies.
  *
  * @param {Object} sdkInstance - The PayPal SDK v6 instance.
  * @param {string} method      - The payment method, a SESSION_FACTORIES key.
@@ -107,6 +110,14 @@ export function createSession(
 			};
 	}
 
+	// Left unset, the SDK commits and the popup button reads "Pay".
+	if (
+		COMMIT_METHODS.includes( method ) &&
+		Array.isArray( config.pay_now_contexts )
+	) {
+		sessionConfig.commit = config.pay_now_contexts.includes( context );
+	}
+
 	// Card-only: the other factories' tolerance for unknown option keys is
 	// unverified, while the guest session documents both handlers.
 	if ( method === FundingSources.CARD ) {
@@ -120,6 +131,22 @@ export function createSession(
 				// eslint-disable-next-line no-console
 				console.debug( '[PPCP SDK v6] guest card payment complete' );
 			};
+
+		// Not on onError: the form may stay open then, and a needless notice
+		// beats a form left on a stale total.
+		if ( handlers.onCardFormClosed ) {
+			const afterFormClosed =
+				( callback ) =>
+				( ...args ) => {
+					handlers.onCardFormClosed();
+					return callback( ...args );
+				};
+
+			sessionConfig.onCancel = afterFormClosed( sessionConfig.onCancel );
+			sessionConfig.onComplete = afterFormClosed(
+				sessionConfig.onComplete
+			);
+		}
 	}
 
 	const collectsShipping =
@@ -148,7 +175,5 @@ export function createSession(
 			handleShippingOptionsChange( data, config );
 	}
 
-	return sdkInstance[ SESSION_FACTORIES[ method ] ](
-		releasingSdkBusy( sessionConfig )
-	);
+	return sdkInstance[ SESSION_FACTORIES[ method ] ]( sessionConfig );
 }

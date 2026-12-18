@@ -5,13 +5,20 @@ namespace WooCommerce\PayPalCommerce\SdkV6\Assets;
 
 use Mockery;
 use WooCommerce\PayPalCommerce\Applepay\ApplePayGateway;
+use WooCommerce\PayPalCommerce\ApiClient\Helper\PartnerAttribution;
 use WooCommerce\PayPalCommerce\Assets\AssetGetter;
+use WooCommerce\PayPalCommerce\Button\Endpoint\ApproveSubscriptionEndpoint;
+use WooCommerce\PayPalCommerce\Button\Endpoint\CreateSubscriptionEndpoint;
+use WooCommerce\PayPalCommerce\Button\Endpoint\GetSubscriptionEndpoint;
+use WooCommerce\PayPalCommerce\Button\Endpoint\ValidateCheckoutEndpoint;
 use WooCommerce\PayPalCommerce\Button\Helper\Context;
 use WooCommerce\PayPalCommerce\Button\Helper\DisabledFundingSources;
 use WooCommerce\PayPalCommerce\Googlepay\GooglePayGateway;
 use WooCommerce\PayPalCommerce\SavePaymentMethods\Endpoint\CreatePaymentToken;
 use WooCommerce\PayPalCommerce\SavePaymentMethods\Endpoint\CreatePaymentTokenForGuest;
 use WooCommerce\PayPalCommerce\SavePaymentMethods\Endpoint\CreateSetupToken;
+use WooCommerce\PayPalCommerce\SdkV6\Blocks\V6PaymentMethod;
+use WooCommerce\PayPalCommerce\SdkV6\Endpoint\ClientTokenEndpoint;
 use WooCommerce\PayPalCommerce\SdkV6\Helper\ApplePayConfig;
 use WooCommerce\PayPalCommerce\SdkV6\Helper\ButtonStyleMapper;
 use WooCommerce\PayPalCommerce\SdkV6\Helper\CardFieldStyles;
@@ -24,12 +31,16 @@ use WooCommerce\PayPalCommerce\Session\SessionHandler;
 use WooCommerce\PayPalCommerce\TestCase;
 use WooCommerce\PayPalCommerce\WcGateway\Gateway\CardButtonGateway;
 use WooCommerce\PayPalCommerce\WcGateway\Gateway\CreditCardGateway;
+use WooCommerce\PayPalCommerce\WcGateway\Gateway\PayPalGateway;
 use WooCommerce\PayPalCommerce\WcGateway\Helper\CardPaymentsConfiguration;
 use WooCommerce\PayPalCommerce\WcGateway\Helper\Environment;
 use WooCommerce\PayPalCommerce\WcGateway\Helper\SettingsStatus;
 use WooCommerce\PayPalCommerce\WcSubscriptions\Helper\FreeTrialSubscriptionHelper;
 use WooCommerce\PayPalCommerce\WcSubscriptions\Helper\SubscriptionHelper;
 use WC_Payment_Gateway;
+use WC_Product;
+use WC_Product_Variable;
+use WC_Product_Variation;
 use function Brain\Monkey\Actions\expectDone;
 use function Brain\Monkey\Filters\expectApplied;
 use function Brain\Monkey\Functions\expect;
@@ -76,6 +87,11 @@ class SdkV6ManagerTest extends TestCase
         $this->subscription_helper->shouldReceive('cart_contains_subscription')->andReturn(false)->byDefault();
         $this->subscription_helper->shouldReceive('current_product_is_subscription')->andReturn(false)->byDefault();
         $this->subscription_helper->shouldReceive('order_pay_contains_subscription')->andReturn(false)->byDefault();
+        $this->subscription_helper->shouldReceive('checkout_subscription_product_allowed')->andReturn(false)->byDefault();
+        $this->subscription_helper->shouldReceive('paypal_subscription_id')->andReturn('')->byDefault();
+        $this->subscription_helper->shouldReceive('paypal_subscription_variation_from_cart')->andReturn('')->byDefault();
+        $this->subscription_helper->shouldReceive('variable_paypal_subscription_variations')->andReturn([])->byDefault();
+        $this->subscription_helper->shouldReceive('is_subscription_change_payment')->andReturn(false)->byDefault();
 		$this->free_trial_helper = Mockery::mock(FreeTrialSubscriptionHelper::class);
 		$this->free_trial_helper->shouldReceive('is_free_trial_cart')->andReturn(false)->byDefault();
 		$this->free_trial_helper->shouldReceive('cart_requires_vaulting')->andReturn(false)->byDefault();
@@ -96,6 +112,8 @@ class SdkV6ManagerTest extends TestCase
 		$this->context->shouldReceive('location')->andReturn('')->byDefault();
 
 		when('is_admin')->justReturn(false);
+		// No viewed product unless a test names one.
+		when('wc_get_product')->justReturn(false);
 
 		$this->google_pay_config = Mockery::mock(GooglePayConfig::class);
 		$this->google_pay_config->shouldReceive('should_render')->andReturn(false)->byDefault();
@@ -159,6 +177,35 @@ class SdkV6ManagerTest extends TestCase
     }
 
     /**
+     * @param bool[] $variation_stock In-stock flag of each available variation (variable products only).
+     */
+    private function create_product(string $type, bool $in_stock, array $variation_stock = []): object
+    {
+        $class = 'variable' === $type ? WC_Product_Variable::class : WC_Product::class;
+
+        $product = Mockery::mock($class);
+        $product->shouldReceive('is_type')
+            ->andReturnUsing(static fn($types): bool => in_array($type, (array) $types, true));
+        $product->shouldReceive('is_in_stock')->andReturn($in_stock);
+        $product->shouldReceive('needs_shipping')->andReturn(false)->byDefault();
+
+        if ('variable' === $type) {
+            $variations = array_map(
+                static function (bool $variation_in_stock): WC_Product_Variation {
+                    $variation = Mockery::mock(WC_Product_Variation::class);
+                    $variation->shouldReceive('is_in_stock')->andReturn($variation_in_stock);
+
+                    return $variation;
+                },
+                $variation_stock
+            );
+            $product->shouldReceive('get_available_variations')->andReturn($variations);
+        }
+
+        return $product;
+    }
+
+    /**
      * Stubs the collaborators and WP functions that script_data() always
      * touches, so a test only has to set up what it is actually verifying.
      */
@@ -186,7 +233,7 @@ class SdkV6ManagerTest extends TestCase
         when('wc_get_checkout_url')->justReturn('https://example.com/checkout');
     }
 
-    private function createTestee(array $credit_card_icons = [], bool $card_vaulting_enabled = true, string $merchant_country = 'US', bool $final_review_enabled = false, string $three_d_secure_contingency = 'SCA_WHEN_REQUIRED', ?callable $get_subscriptions_mode = null, bool $wcs_plugin_active = false): SdkV6Manager
+    private function createTestee(array $credit_card_icons = [], bool $card_vaulting_enabled = true, string $merchant_country = 'US', bool $final_review_enabled = false, string $three_d_secure_contingency = 'SCA_WHEN_REQUIRED', ?callable $get_subscriptions_mode = null, bool $wcs_plugin_active = false, array $pay_now_contexts = ['checkout', 'pay-now'], string $bn_code = 'Woo_PPCP', bool $early_checkout_validation = false): SdkV6Manager
     {
         $class_name = $wcs_plugin_active ? TestableSdkV6ManagerWithWcsActive::class : SdkV6Manager::class;
 
@@ -215,8 +262,59 @@ class SdkV6ManagerTest extends TestCase
 	        $this->apple_pay_config,
 	        $this->fastlane_config,
 	        $this->card_field_styles,
-	        $this->disabled_funding_sources
+	        $this->disabled_funding_sources,
+	        $pay_now_contexts,
+	        Mockery::mock(PartnerAttribution::class, ['get_bn_code' => $bn_code]),
+	        $early_checkout_validation
         );
+    }
+
+    private function subscriptions_mode_testee(bool $early_checkout_validation = false): SdkV6Manager
+    {
+        return $this->createTestee(
+            [],
+            true,
+            'US',
+            false,
+            'SCA_WHEN_REQUIRED',
+            static fn (): string => SubscriptionHelper::SUBSCRIPTION_MODE_VALUE_SUBSCRIPTIONS,
+            false,
+            ['checkout', 'pay-now'],
+            'Woo_PPCP',
+            $early_checkout_validation
+        );
+    }
+
+    /**
+     * Describes what the page holds for native PayPal Subscriptions.
+     *
+     * @param array{
+     *     cart?: bool,
+     *     product?: bool,
+     *     order_pay?: bool,
+     *     allowed?: bool,
+     *     id?: string,
+     *     variations?: array
+     * } $state cart: the cart holds a subscription; product: the viewed product is one;
+     *          order_pay: the order being paid holds one; allowed: the cart may check out
+     *          the subscription; id and variations: the PayPal plans of the viewed product.
+     */
+    private function stub_native_subscription_page(array $state): void
+    {
+        $this->subscription_helper->shouldReceive('cart_contains_subscription')->andReturn($state['cart'] ?? false);
+        $this->subscription_helper->shouldReceive('current_product_is_subscription')->andReturn($state['product'] ?? false);
+        $this->subscription_helper->shouldReceive('order_pay_contains_subscription')->andReturn($state['order_pay'] ?? false);
+        $this->subscription_helper->shouldReceive('checkout_subscription_product_allowed')->andReturn($state['allowed'] ?? false);
+        $this->subscription_helper->shouldReceive('paypal_subscription_id')->andReturn($state['id'] ?? '');
+        $this->subscription_helper->shouldReceive('variable_paypal_subscription_variations')
+            ->andReturn($state['variations'] ?? []);
+    }
+
+    private function stub_cart_needing_payment(): void
+    {
+        $cart = Mockery::mock();
+        $cart->shouldReceive('needs_payment')->andReturn(true);
+        when('WC')->justReturn((object) ['cart' => $cart]);
     }
 
     private function stubScriptDataBaseline(string $page_context, string $location): void
@@ -287,10 +385,11 @@ class SdkV6ManagerTest extends TestCase
     /**
      * GIVEN a merchant with smart buttons enabled for every location
      * WHEN determining which locations should render on the current page
-     * THEN the cart, checkout and mini-cart wallet buttons are suppressed whenever the cart
+     * THEN the cart and checkout wallet buttons are suppressed whenever the cart
      *      does not need payment (e.g. a $0 order from a full-value coupon)
-     * AND the product and pay-now locations render regardless of the cart's payment status,
-     *     since pay-now is driven by an existing WC order rather than the cart
+     * AND the product, pay-now and mini-cart locations render regardless of the cart's payment
+     *     status, since pay-now is driven by an existing WC order rather than the cart, and the
+     *     mini-cart checks the cart when its wrapper prints
      *
      * AND determine_render_places() does not call Context::init_context() itself — that
      *     initialization now happens once in SdkV6Module's 'wp' callback, before both the
@@ -325,9 +424,9 @@ class SdkV6ManagerTest extends TestCase
                 true,
                 ['product' => true, 'cart' => true, 'checkout' => true, 'pay-now' => true, 'mini-cart' => true],
             ],
-            'zero-total cart not needing payment suppresses cart, checkout and mini-cart' => [
+            'zero-total cart not needing payment suppresses checkout only' => [
                 false,
-                ['product' => true, 'cart' => false, 'checkout' => false, 'pay-now' => true, 'mini-cart' => false],
+                ['product' => true, 'cart' => true, 'checkout' => false, 'pay-now' => true, 'mini-cart' => true],
             ],
             'no cart present is treated as needing payment' => [
                 null,
@@ -343,8 +442,8 @@ class SdkV6ManagerTest extends TestCase
      * THEN the checkout still renders, because it must offer the PayPal
      *      save-without-purchase button for the vaulted token backing the future
      *      recurring payment
-     * AND the cart and mini-cart stay suppressed regardless of the free-trial flag,
-     *     since neither has a form to submit that vaulted token from
+     * AND the cart and mini-cart follow their settings alone, since their wrappers
+     *     check the cart when they print
      * AND a $0 cart that is NOT a free trial (e.g. a full-value coupon) keeps the
      *     checkout suppressed too, same as before the fix
      *
@@ -363,8 +462,161 @@ class SdkV6ManagerTest extends TestCase
         $result = $testee->determine_render_places();
 
         $this->assertSame($expected_checkout, $result['checkout']);
-        $this->assertSame($needs_payment, $result['cart']);
-        $this->assertSame($needs_payment, $result['mini-cart']);
+        $this->assertTrue($result['cart']);
+        $this->assertTrue($result['mini-cart']);
+    }
+
+    /**
+     * GIVEN the cart was determined to need payment when the render places were determined
+     * WHEN the cart total changes (e.g. free shipping selected via AJAX) and the cart
+     *      button wrapper is rendered afterwards
+     * THEN the wrapper prints when the cart still needs payment at render time
+     * AND nothing prints when the cart needs no payment, e.g. a $0 total
+     *
+     * @dataProvider cart_wrapper_provider
+     */
+    public function testRenderCartWrapperFollowsCartStateAtRenderTime(bool $needs_payment_at_render, string $expected_output): void
+    {
+        $this->settings_status->shouldReceive('is_smart_button_enabled_for_location')->andReturn(true);
+
+        $needs_payment = true;
+        $cart          = Mockery::mock();
+        $cart->shouldReceive('needs_payment')->andReturnUsing(static function () use (&$needs_payment): bool {
+            return $needs_payment;
+        });
+        when('WC')->justReturn((object) ['cart' => $cart]);
+
+        $testee = $this->createTestee();
+        $places = $testee->determine_render_places();
+
+        $needs_payment = $needs_payment_at_render;
+        $testee->render_cart_wrapper();
+
+        $this->assertTrue($places['cart']);
+        $this->expectOutputString($expected_output);
+    }
+
+    public function cart_wrapper_provider(): array
+    {
+        return [
+            'cart that needs payment at render time prints the wrapper' => [
+                true,
+                '<div class="ppc-button-wrapper"><div id="' . SdkV6Manager::WRAPPER_ID . '"></div></div>',
+            ],
+            'zero-total cart at render time prints nothing' => [
+                false,
+                '',
+            ],
+        ];
+    }
+
+    /**
+     * GIVEN the cart was empty (needing no payment) when the render places were determined
+     * WHEN the cart changes and the mini-cart button wrapper is rendered afterwards
+     * THEN the wrapper prints when the cart needs payment at render time
+     * AND nothing prints when the cart still needs no payment, e.g. a $0 cart
+     *
+     * @dataProvider mini_cart_wrapper_provider
+     */
+    public function testRenderMiniCartWrapperFollowsCartStateAtRenderTime(bool $needs_payment_at_render, string $expected_output): void
+    {
+        $this->settings_status->shouldReceive('is_smart_button_enabled_for_location')->andReturn(true);
+
+        $needs_payment = false;
+        $cart          = Mockery::mock();
+        $cart->shouldReceive('needs_payment')->andReturnUsing(static function () use (&$needs_payment): bool {
+            return $needs_payment;
+        });
+        when('WC')->justReturn((object) ['cart' => $cart]);
+
+        $testee = $this->createTestee();
+        $places = $testee->determine_render_places();
+
+        $needs_payment = $needs_payment_at_render;
+        $testee->render_mini_cart_wrapper();
+
+        $this->assertTrue($places['mini-cart']);
+        $this->expectOutputString($expected_output);
+    }
+
+    public function mini_cart_wrapper_provider(): array
+    {
+        return [
+            'cart that needs payment at render time prints the wrapper' => [
+                true,
+                '<p class="woocommerce-mini-cart__buttons buttons"><span id="' . SdkV6Manager::MINI_CART_WRAPPER_ID . '"></span></p>',
+            ],
+            'zero-total cart at render time prints nothing' => [
+                false,
+                '',
+            ],
+        ];
+    }
+
+    /**
+     * GIVEN the buyer is on the Block Checkout page
+     * AND the checkout buttons, card fields, Fastlane and Checkout Pay Later messaging are all off
+     * AND the Mini Cart buttons are on
+     * WHEN checking whether the block payment method is active
+     * THEN it is active, so the PayPal payment row and the continuation review keep working
+     */
+    public function testBlockPaymentMethodStaysActiveOnCheckoutBlockWhenOnlyMiniCartButtonsAreOn(): void
+    {
+        $this->context->shouldReceive('context')->andReturn('checkout-block');
+        $this->context->shouldReceive('location')->andReturn('checkout-block');
+        $this->card_payments_configuration->shouldReceive('is_acdc_enabled')->andReturn(false);
+        $this->card_payments_configuration->shouldReceive('is_bcdc_enabled')->andReturn(false);
+        $this->fastlane_config->shouldReceive('should_render')->andReturn(false);
+        $this->messages_eligibility->shouldReceive('is_enabled_for_location')->andReturn(false);
+        $this->settings_status->shouldReceive('is_smart_button_enabled_for_location')
+            ->andReturnUsing(static fn (string $location): bool => 'mini-cart' === $location);
+
+        $payment_method = new V6PaymentMethod(
+            $this->createTestee(),
+            $this->asset_getter,
+            '1.0.0',
+            Mockery::mock(PayPalGateway::class),
+            Mockery::mock(CreditCardGateway::class),
+            null,
+            null,
+            ''
+        );
+
+        $this->assertTrue($payment_method->is_active());
+    }
+
+    /**
+     * GIVEN a page and the set of smart button locations the merchant enabled
+     * WHEN the SDK bootstrap data is generated
+     * THEN buttons_enabled is true only when the page's own location has smart buttons on
+     * AND it is false when only another location, such as the mini-cart, has them on
+     * AND it is false on a page with no page context
+     *
+     * @dataProvider buttons_enabled_provider
+     */
+    public function testScriptDataButtonsEnabledFollowsThePagesOwnLocation(string $page_context, array $enabled_locations, bool $expected): void
+    {
+        $this->stub_common_script_data_dependencies();
+        $this->context->shouldReceive('context')->andReturn($page_context);
+        $this->settings_status->shouldReceive('is_smart_button_enabled_for_location')
+            ->andReturnUsing(static function (string $location) use ($enabled_locations): bool {
+                return in_array($location, $enabled_locations, true);
+            });
+
+        $data = $this->createTestee()->script_data();
+
+        $this->assertSame($expected, $data['buttons_enabled']);
+    }
+
+    public function buttons_enabled_provider(): array
+    {
+        return [
+            'checkout page with checkout buttons on'              => ['checkout', ['checkout'], true],
+            'checkout page with only mini cart buttons on'        => ['checkout', ['mini-cart'], false],
+            'checkout page with checkout buttons off'             => ['checkout', [], false],
+            'cart block page with only mini cart buttons on'      => ['cart-block', ['mini-cart'], false],
+            'page without context even with mini cart buttons on' => ['', ['mini-cart', 'checkout', 'cart'], false],
+        ];
     }
 
     public function free_trial_checkout_provider(): array
@@ -419,36 +671,42 @@ class SdkV6ManagerTest extends TestCase
     }
 
     /**
-     * GIVEN native PayPal Subscriptions mode is active and the cart carries a subscription
+     * GIVEN native PayPal Subscriptions mode is active and the page holds a subscription
+     *       that the buyer may not check out with PayPal
      * WHEN checking whether the v6 SDK should load on the current page
-     * THEN the SDK does not load, even though a smart-button location would otherwise enable it,
-     *      because the whole page must defer to the v5 stack that can create the subscription
+     * THEN the SDK loads like on any other page, since v6 handles every native subscription page
+     *
+     * @dataProvider native_subscription_pages_provider
      */
-    public function testShouldNotLoadWhenNativePayPalSubscriptionInCart(): void
+    public function testShouldLoadOnNativeSubscriptionPages(string $page_context, array $state): void
     {
-        $this->context->shouldReceive('context')->andReturn('checkout');
+        $this->context->shouldReceive('context')->andReturn($page_context);
         $this->card_payments_configuration->shouldReceive('is_acdc_enabled')->andReturn(false);
         $this->settings_status->shouldReceive('is_smart_button_enabled_for_location')->andReturn(true);
-        $this->subscription_helper->shouldReceive('cart_contains_subscription')->andReturn(true);
+        $this->stub_native_subscription_page($state);
 
-        $testee = $this->createTestee(
-            [],
-            true,
-            'US',
-            false,
-            'SCA_WHEN_REQUIRED',
-            static fn (): string => SubscriptionHelper::SUBSCRIPTION_MODE_VALUE_SUBSCRIPTIONS
-        );
+        $testee = $this->subscriptions_mode_testee();
 
-        $this->assertFalse($testee->should_load_on_current_page());
+        $this->assertTrue($testee->should_load_on_current_page());
+    }
+
+    public function native_subscription_pages_provider(): array
+    {
+        return [
+            'classic checkout with a subscription in the cart' => ['checkout', ['cart' => true]],
+            'classic cart with a subscription in the cart'     => ['cart', ['cart' => true]],
+            'checkout block with a subscription in the cart'   => ['checkout-block', ['cart' => true]],
+            'cart block with a subscription in the cart'       => ['cart-block', ['cart' => true]],
+            'product page of a subscription without a plan'    => ['product', ['product' => true]],
+            'pay-for-order page of a subscription order'       => ['pay-now', ['order_pay' => true]],
+        ];
     }
 
     /**
      * GIVEN native PayPal Subscriptions mode is active but no subscription is present in the
      *      current product, cart or pay-for-order context
      * WHEN checking whether the v6 SDK should load on the current page
-     * THEN the SDK follows the normal gating rather than being forced off, since there is no
-     *      native subscription for v5 to hand off
+     * THEN the SDK follows the normal button location gating
      */
     public function testShouldLoadWhenSubscriptionsModeActiveButNoSubscriptionPresent(): void
     {
@@ -494,23 +752,306 @@ class SdkV6ManagerTest extends TestCase
     }
 
     /**
-     * GIVEN native PayPal Subscriptions mode is active and the current product is a subscription
-     * WHEN determining which locations should render on the current page
-     * THEN no v6 button location renders, leaving the page entirely to the v5 stack
+     * GIVEN native PayPal Subscriptions mode is active with smart buttons enabled everywhere
+     * WHEN determining which locations should render on a page holding a subscription
+     * THEN a location the buyer may not check out the subscription in renders no button
+     * AND the other locations keep their normal answer
+     * AND block pages leave the render locations to the block bundle
+     *
+     * @dataProvider native_subscription_places_provider
      */
-    public function testDetermineRenderPlacesEmptyWhenNativePayPalSubscriptionProduct(): void
+    public function testDetermineRenderPlacesFollowsNativeSubscriptionAllowance(string $page_context, array $state, array $expected): void
     {
-        $this->context->shouldReceive('init_context')->never();
-        $this->subscription_helper->shouldReceive('current_product_is_subscription')->andReturn(true);
+        $this->context->shouldReceive('context')->andReturn($page_context);
+        $this->settings_status->shouldReceive('is_smart_button_enabled_for_location')->andReturn(true);
+        $this->stub_native_subscription_page($state);
+        $this->stub_cart_needing_payment();
 
-        $testee = $this->createTestee(
-            [],
-            true,
-            'US',
-            false,
-            'SCA_WHEN_REQUIRED',
-            static fn (): string => SubscriptionHelper::SUBSCRIPTION_MODE_VALUE_SUBSCRIPTIONS
+        $this->assertSame($expected, $this->subscriptions_mode_testee()->determine_render_places());
+    }
+
+    public function native_subscription_places_provider(): array
+    {
+        $all_on = ['product' => true, 'cart' => true, 'checkout' => true, 'pay-now' => true, 'mini-cart' => true];
+
+        return [
+            'product with a plan on the product renders'              => ['product', ['product' => true, 'id' => 'P-PRODUCT'], $all_on],
+            'product with a plan on one variation renders'            => ['product', ['product' => true, 'variations' => [['subscription_plan' => ''], ['subscription_plan' => 'P-VARIATION']]], $all_on],
+            'product without any plan renders nothing'                => ['product', ['product' => true], array_merge($all_on, ['product' => false])],
+            'product whose variations have no plan renders nothing'   => ['product', ['product' => true, 'variations' => [['subscription_plan' => ''], []]], array_merge($all_on, ['product' => false])],
+            'cart with an allowed subscription renders'               => ['cart', ['cart' => true, 'allowed' => true], $all_on],
+            'cart with a disallowed subscription renders nothing'     => ['cart', ['cart' => true], array_merge($all_on, ['cart' => false, 'mini-cart' => false])],
+            'checkout with an allowed subscription renders'           => ['checkout', ['cart' => true, 'allowed' => true], $all_on],
+            'checkout with a disallowed subscription renders nothing' => ['checkout', ['cart' => true], array_merge($all_on, ['checkout' => false, 'mini-cart' => false])],
+            'pay-for-order of a subscription renders nothing'         => ['pay-now', ['order_pay' => true], array_merge($all_on, ['pay-now' => false])],
+            'cart block with a disallowed subscription only turns the mini-cart off' => ['cart-block', ['cart' => true], array_merge($all_on, ['mini-cart' => false])],
+            'checkout block with an allowed subscription changes nothing' => ['checkout-block', ['cart' => true, 'allowed' => true], $all_on],
+        ];
+    }
+
+    /**
+     * GIVEN native PayPal Subscriptions mode is active and the cart is a free trial that needs
+     *       no payment today
+     * WHEN determining which locations should render on the cart page
+     * THEN the cart and mini-cart render when the subscription may be checked out, because a
+     *      native subscription pays its plan rather than the zero cart total
+     * AND they stay off when it may not
+     *
+     * @dataProvider free_trial_native_subscription_provider
+     */
+    public function testDetermineRenderPlacesIgnoresZeroTotalForNativeSubscription(bool $allowed): void
+    {
+        $this->context->shouldReceive('context')->andReturn('cart');
+        $this->settings_status->shouldReceive('is_smart_button_enabled_for_location')->andReturn(true);
+        $this->free_trial_helper->shouldReceive('is_free_trial_cart')->andReturn(true);
+        $this->stub_native_subscription_page(['cart' => true, 'allowed' => $allowed]);
+
+        $cart = Mockery::mock();
+        $cart->shouldReceive('needs_payment')->andReturn(false);
+        when('WC')->justReturn((object) ['cart' => $cart]);
+
+        $places = $this->subscriptions_mode_testee()->determine_render_places();
+
+        $this->assertSame($allowed, $places['cart']);
+        $this->assertSame($allowed, $places['mini-cart']);
+    }
+
+    public function free_trial_native_subscription_provider(): array
+    {
+        return [
+            'allowed subscription renders despite the zero total' => [true],
+            'disallowed subscription renders nothing'             => [false],
+        ];
+    }
+
+    /**
+     * GIVEN the merchant uses the vaulting subscriptions mode and the cart carries a subscription
+     * WHEN the cart button wrapper is rendered on the cart page with a zero total
+     * THEN nothing is printed, since the subscription is not native and the zero-total rule applies
+     */
+    public function testRenderCartWrapperPrintsNothingForZeroTotalCartOutsideSubscriptionsMode(): void
+    {
+        $this->context->shouldReceive('context')->andReturn('cart');
+        $this->settings_status->shouldReceive('is_smart_button_enabled_for_location')->andReturn(true);
+        $this->stub_native_subscription_page(['cart' => true, 'allowed' => true]);
+
+        $cart = Mockery::mock();
+        $cart->shouldReceive('needs_payment')->andReturn(false);
+        when('WC')->justReturn((object) ['cart' => $cart]);
+
+        $this->createTestee()->render_cart_wrapper();
+
+        $this->expectOutputString('');
+    }
+
+    /**
+     * GIVEN native PayPal Subscriptions mode is active on the cart page and the cart total is zero
+     * WHEN the cart button wrapper is rendered
+     * THEN the wrapper prints when the subscription may be checked out, because a native
+     *      subscription pays its plan rather than the zero cart total
+     * AND nothing prints when it may not
+     *
+     * @dataProvider free_trial_native_subscription_provider
+     */
+    public function testRenderCartWrapperFollowsNativeSubscriptionAllowanceDespiteZeroTotal(bool $allowed): void
+    {
+        $this->context->shouldReceive('context')->andReturn('cart');
+        $this->settings_status->shouldReceive('is_smart_button_enabled_for_location')->andReturn(true);
+        $this->stub_native_subscription_page(['cart' => true, 'allowed' => $allowed]);
+
+        $cart = Mockery::mock();
+        $cart->shouldReceive('needs_payment')->andReturn(false);
+        when('WC')->justReturn((object) ['cart' => $cart]);
+
+        $this->subscriptions_mode_testee()->render_cart_wrapper();
+
+        $this->expectOutputString(
+            $allowed ? '<div class="ppc-button-wrapper"><div id="' . SdkV6Manager::WRAPPER_ID . '"></div></div>' : ''
         );
+    }
+
+    /**
+     * GIVEN native PayPal Subscriptions mode is active on the page of a subscription product
+     *       that has a PayPal plan but cannot be bought, e.g. because it is out of stock
+     * WHEN determining which locations should render
+     * THEN the product location renders no button
+     * AND the SDK bootstrap data maps the native product subscription to false
+     */
+    public function testUnsupportedNativeSubscriptionProductRendersNoButton(): void
+    {
+        $this->stub_common_script_data_dependencies();
+        $this->context->shouldReceive('context')->andReturn('product');
+        $this->settings_status->shouldReceive('is_smart_button_enabled_for_location')->andReturn(true);
+        $this->stub_native_subscription_page(['product' => true, 'id' => 'P-PRODUCT']);
+
+        $product = $this->create_product('subscription', false);
+        $product->shouldReceive('get_price')->with('raw')->andReturn('10.00');
+        when('wc_get_product')->justReturn($product);
+        when('wc_get_price_including_tax')->justReturn(10.0);
+        when('wc_shipping_enabled')->justReturn(false);
+
+        $testee = $this->subscriptions_mode_testee();
+
+        $this->assertFalse($testee->determine_render_places()['product']);
+        $this->assertSame(['product' => false], $testee->script_data()['native_subscription']);
+    }
+
+    /**
+     * GIVEN native PayPal Subscriptions mode is active on a page with a plan, but the smart
+     *       button is disabled for the page's location
+     * WHEN determining which locations should render
+     * THEN that location renders nothing, since the location setting still applies
+     */
+    public function testDetermineRenderPlacesKeepsLocationSettingForAllowedNativeSubscription(): void
+    {
+        $this->context->shouldReceive('context')->andReturn('cart');
+        $this->settings_status->shouldReceive('is_smart_button_enabled_for_location')
+            ->andReturnUsing(static fn (string $location): bool => 'cart' !== $location);
+        $this->stub_native_subscription_page(['cart' => true, 'allowed' => true]);
+        $this->stub_cart_needing_payment();
+
+        $places = $this->subscriptions_mode_testee()->determine_render_places();
+
+        $this->assertFalse($places['cart']);
+        $this->assertTrue($places['mini-cart']);
+    }
+
+    /**
+     * GIVEN a page and what it holds for native PayPal Subscriptions
+     * WHEN the SDK bootstrap data is generated
+     * THEN native_subscription maps each native context to whether its subscription button may
+     *      render, the mini-cart included whenever the cart holds a subscription
+     * AND it is empty when the merchant does not use the PayPal Subscriptions API mode
+     *
+     * @dataProvider script_data_native_subscription_provider
+     */
+    public function testScriptDataNativeSubscriptionMapsContextsToAllowance(bool $subscriptions_mode, string $page_context, array $state, array $expected): void
+    {
+        $this->stub_common_script_data_dependencies();
+        $this->context->shouldReceive('context')->andReturn($page_context);
+        $this->stub_native_subscription_page($state);
+
+        $testee = $subscriptions_mode
+            ? $this->subscriptions_mode_testee()
+            : $this->createTestee();
+        $data = $testee->script_data();
+
+        $this->assertSame($expected, $data['native_subscription']);
+    }
+
+    public function script_data_native_subscription_provider(): array
+    {
+        return [
+            'cart with an allowed subscription'              => [true, 'cart', ['cart' => true, 'allowed' => true], ['cart' => true, 'mini-cart' => true]],
+            'cart with a disallowed subscription'            => [true, 'cart', ['cart' => true], ['cart' => false, 'mini-cart' => false]],
+            'checkout with an allowed subscription'          => [true, 'checkout', ['cart' => true, 'allowed' => true], ['checkout' => true, 'mini-cart' => true]],
+            'checkout with a disallowed subscription'        => [true, 'checkout', ['cart' => true], ['checkout' => false, 'mini-cart' => false]],
+            'cart block with an allowed subscription'        => [true, 'cart-block', ['cart' => true, 'allowed' => true], ['cart-block' => true, 'mini-cart' => true]],
+            'checkout block with a disallowed subscription'  => [true, 'checkout-block', ['cart' => true], ['checkout-block' => false, 'mini-cart' => false]],
+            'page without context still maps the mini-cart'  => [true, '', ['cart' => true, 'allowed' => true], ['mini-cart' => true]],
+            'cart without a subscription'                    => [true, 'cart', [], []],
+            'vaulting mode even with a subscription'         => [false, 'cart', ['cart' => true, 'allowed' => true], []],
+        ];
+    }
+
+    /**
+     * GIVEN the early checkout validation setting on or off
+     * WHEN the SDK bootstrap data is generated
+     * THEN early_validation carries that setting
+     *
+     * @dataProvider early_validation_provider
+     */
+    public function testScriptDataEarlyValidationFollowsSetting(bool $enabled): void
+    {
+        $this->stub_common_script_data_dependencies();
+
+        $testee = $this->createTestee([], true, 'US', false, 'SCA_WHEN_REQUIRED', null, false, ['checkout', 'pay-now'], 'Woo_PPCP', $enabled);
+        $data   = $testee->script_data();
+
+        $this->assertSame($enabled, $data['early_validation']);
+    }
+
+    public function early_validation_provider(): array
+    {
+        return [
+            'enabled'  => [true],
+            'disabled' => [false],
+        ];
+    }
+
+    /**
+     * GIVEN the SDK bootstrap data for a checkout page
+     * WHEN it is generated
+     * THEN the ajax payload carries the create-subscription, approve-subscription,
+     *      get-subscription and validate-checkout endpoints, each with its own nonce
+     */
+    public function testScriptDataIncludesSubscriptionAndValidationAjaxEndpoints(): void
+    {
+        $this->stub_common_script_data_dependencies();
+        when('wp_create_nonce')->alias(static fn (string $action) => 'nonce-' . $action);
+
+        $data = $this->createTestee()->script_data();
+
+        $expected = [
+            'create_subscription'  => [CreateSubscriptionEndpoint::ENDPOINT, CreateSubscriptionEndpoint::nonce()],
+            'approve_subscription' => [ApproveSubscriptionEndpoint::ENDPOINT, ApproveSubscriptionEndpoint::nonce()],
+            'get_subscription'     => [GetSubscriptionEndpoint::ENDPOINT, GetSubscriptionEndpoint::nonce()],
+            'validate_checkout'    => [ValidateCheckoutEndpoint::ENDPOINT, ValidateCheckoutEndpoint::nonce()],
+        ];
+        foreach ($expected as $key => [$endpoint, $nonce_action]) {
+            $this->assertSame($endpoint, $data['ajax'][$key]['endpoint']);
+            $this->assertSame('nonce-' . $nonce_action, $data['ajax'][$key]['nonce']);
+        }
+    }
+
+    /**
+     * GIVEN a buyer on the WooCommerce Subscriptions change-payment-method page (an order-pay URL)
+     *      with ACDC and smart buttons enabled
+     * WHEN checking whether the v6 SDK should load on the current page
+     * THEN the SDK does not load, because AddPaymentMethodManager owns that page and two
+     *      scripts mounting into the same card inputs break the submit
+     */
+    public function testShouldNotLoadOnSubscriptionChangePaymentPage(): void
+    {
+        $this->context->shouldReceive('context')->andReturn('pay-now');
+        $this->context->shouldReceive('is_paypal_continuation')->andReturn(false);
+        $this->card_payments_configuration->shouldReceive('is_acdc_enabled')->andReturn(true);
+        $this->settings_status->shouldReceive('is_smart_button_enabled_for_location')->andReturn(true);
+        $this->subscription_helper->shouldReceive('is_subscription_change_payment')->andReturn(true);
+
+        $testee = $this->createTestee();
+
+        $this->assertFalse($testee->should_load_on_current_page());
+    }
+
+    /**
+     * GIVEN a buyer on a regular pay-for-order page (not a change-payment-method page)
+     *      with ACDC and smart buttons enabled
+     * WHEN checking whether the v6 SDK should load on the current page
+     * THEN the SDK loads as usual
+     */
+    public function testShouldLoadOnPayNowPageWhenNotSubscriptionChangePayment(): void
+    {
+        $this->context->shouldReceive('context')->andReturn('pay-now');
+        $this->context->shouldReceive('is_paypal_continuation')->andReturn(false);
+        $this->card_payments_configuration->shouldReceive('is_acdc_enabled')->andReturn(true);
+        $this->settings_status->shouldReceive('is_smart_button_enabled_for_location')->andReturn(true);
+
+        $testee = $this->createTestee();
+
+        $this->assertTrue($testee->should_load_on_current_page());
+    }
+
+    /**
+     * GIVEN a buyer on the WooCommerce Subscriptions change-payment-method page
+     * WHEN determining which locations should render on the current page
+     * THEN no v6 location renders, leaving the page entirely to the v5 stack
+     */
+    public function testDetermineRenderPlacesEmptyOnSubscriptionChangePaymentPage(): void
+    {
+        $this->subscription_helper->shouldReceive('is_subscription_change_payment')->andReturn(true);
+
+        $testee = $this->createTestee();
 
         $this->assertSame(
             [
@@ -610,6 +1151,129 @@ class SdkV6ManagerTest extends TestCase
 
         $this->assertSame('FR', $data['merchant_country']);
         $this->assertSame('DE', $data['buyer_country']);
+    }
+
+    /**
+     * GIVEN a merchant whose partner attribution BN code is configured
+     * WHEN the SDK bootstrap data is generated
+     * THEN bn_code carries that BN code so the frontend can pass it to the SDK as partnerAttributionId
+     */
+    public function testScriptDataIncludesBnCode(): void
+    {
+        $this->stub_common_script_data_dependencies();
+
+        $testee = $this->createTestee([], true, 'US', false, 'SCA_WHEN_REQUIRED', null, false, ['checkout', 'pay-now'], 'WooPPCP_Ecom_PS_CoreProfiler');
+        $data   = $testee->script_data();
+
+        $this->assertSame('WooPPCP_Ecom_PS_CoreProfiler', $data['bn_code']);
+    }
+
+    /**
+     * GIVEN the buyer saved their PayPal account for a free-trial cart and must still place the order
+     * WHEN the SDK bootstrap data is generated
+     * THEN the continuation is flagged as a free trial with PayPal as funding source
+     * AND it carries the cancel link markup
+     * AND it carries no PayPal order, as none exists for a free trial
+     */
+    public function testScriptDataContinuationForFreeTrialCarriesNoOrder(): void
+    {
+        $this->stub_common_script_data_dependencies();
+        $this->context->shouldReceive('is_paypal_continuation')->andReturn(true);
+        $this->context->shouldReceive('is_free_trial_continuation')->andReturn(true);
+        $this->session_handler->shouldReceive('funding_source')->andReturn('paypal');
+        $this->cancel_view->shouldReceive('render_session_cancellation')->andReturn('<a>Cancel</a>');
+        when('add_query_arg')->justReturn('https://example.com/checkout?cancel=1');
+
+        $data = $this->createTestee()->script_data();
+
+        $this->assertSame(
+            [
+                'free_trial'     => true,
+                'funding_source' => 'paypal',
+                'cancel'         => ['html' => '<a>Cancel</a>'],
+            ],
+            $data['continuation']
+        );
+    }
+
+    /**
+     * GIVEN the buyer is not in a PayPal continuation
+     * WHEN the SDK bootstrap data is generated
+     * THEN no continuation payload is sent
+     */
+    public function testScriptDataOmitsContinuationOutsideContinuation(): void
+    {
+        $this->stub_common_script_data_dependencies();
+
+        $data = $this->createTestee()->script_data();
+
+        $this->assertArrayNotHasKey('continuation', $data);
+    }
+
+    /**
+     * GIVEN a merchant whose PayPal country code may be a non-ISO code such as C2 (China)
+     * WHEN the SDK bootstrap data is generated
+     * THEN merchant_country carries a valid ISO 3166-1 code, so wallet sheets accept it
+     * AND codes that are already ISO codes, or empty, are passed through unchanged
+     *
+     * @dataProvider merchantCountryProvider
+     */
+    public function testScriptDataMapsPayPalMerchantCountryToIsoCode(string $paypal_country, string $expected): void
+    {
+        $this->context->shouldReceive('context')->andReturn('checkout');
+        $this->card_payments_configuration->shouldReceive('is_acdc_enabled')->andReturn(false);
+        $this->card_payments_configuration->shouldReceive('gateway_title')->andReturn('Credit Card');
+        $this->card_payments_configuration->shouldReceive('show_name_on_card')->andReturn('no');
+
+        $this->settings_status->shouldReceive('is_smart_button_enabled_for_location')->andReturn(false);
+        $this->session_handler->shouldReceive('order')->andReturn(null);
+        $this->context->shouldReceive('is_paypal_continuation')->andReturn(false);
+        $this->environment->shouldReceive('is_sandbox')->andReturn(false);
+        $this->style_mapper->shouldReceive('styles_for_context')->andReturn(['borderRadius' => '4px']);
+
+        $wc = $this->create_wc_stub();
+        $wc->customer = Mockery::mock();
+        $wc->customer->shouldReceive('get_billing_country')->andReturn('US');
+
+        when('WC')->justReturn($wc);
+        when('wc_get_base_location')->justReturn(['country' => 'US']);
+        when('get_woocommerce_currency')->justReturn('USD');
+        when('get_locale')->justReturn('en_US');
+        when('is_product')->justReturn(false);
+        when('rest_url')->justReturn('https://example.com/wp-json/wc/store/v1/cart');
+        when('wc_get_checkout_url')->justReturn('https://example.com/checkout');
+
+        $testee = $this->createTestee([], true, $paypal_country);
+        $data   = $testee->script_data();
+
+        $this->assertSame($expected, $data['merchant_country']);
+    }
+
+    public function merchantCountryProvider(): array
+    {
+        return [
+            'PayPal China code C2 maps to CN' => ['C2', 'CN'],
+            'ISO code DE passes through'      => ['DE', 'DE'],
+            'ISO code CN passes through'      => ['CN', 'CN'],
+            'empty country stays empty'       => ['', ''],
+        ];
+    }
+
+    /**
+     * GIVEN a configured list of contexts in which the PayPal popup commits the payment
+     * WHEN the SDK bootstrap data is generated
+     * THEN pay_now_contexts carries that list exactly as configured, so the front end can
+     *      decide the popup's commit flag per context
+     */
+    public function testScriptDataIncludesPayNowContextsAsConfigured(): void
+    {
+        $pay_now_contexts = ['checkout', 'pay-now', 'cart', 'product', 'mini-cart'];
+        $this->stubScriptDataBaseline('checkout', 'checkout');
+
+        $testee = $this->createTestee([], true, 'US', false, 'SCA_WHEN_REQUIRED', null, false, $pay_now_contexts);
+        $data   = $testee->script_data();
+
+        $this->assertSame($pay_now_contexts, $data['pay_now_contexts']);
     }
 
     /**
@@ -1248,6 +1912,8 @@ class SdkV6ManagerTest extends TestCase
         $product = $this->create_product_stub(false, false);
         when('wc_get_product')->justReturn($product);
         when('wc_get_price_including_tax')->justReturn(29.99);
+        when('wc_shipping_enabled')->justReturn(true);
+        when('wc_get_shipping_method_count')->justReturn(1);
 
         $cart = Mockery::mock();
         $cart->shouldReceive('is_empty')->andReturn(false);
@@ -1516,6 +2182,50 @@ class SdkV6ManagerTest extends TestCase
             'product'                          => ['product', 'product'],
             'pay-now uses pay_order segment'  => ['pay-now', 'pay_order'],
         ];
+    }
+
+    /**
+     * GIVEN the product page location
+     * WHEN the message wrapper is rendered for the viewed product
+     * THEN the Pay Later message wrapper is printed only if the product can be bought
+     *
+     * @dataProvider product_buyability_provider
+     */
+    public function testRenderMessageWrapperOnProductPageFollowsWhetherProductCanBeBought(
+        string $type,
+        bool $in_stock,
+        array $variation_stock,
+        bool $expected
+    ): void {
+        $this->context->shouldReceive('location')->andReturn('product');
+        when('wc_get_product')->justReturn($this->create_product($type, $in_stock, $variation_stock));
+
+        ob_start();
+        $this->createTestee()->render_message_wrapper();
+        $output = ob_get_clean();
+
+        $this->assertSame($expected ? '<div class="ppcp-messages"></div>' : '', $output);
+    }
+
+    /**
+     * GIVEN the product page location and a merchant filter on PayPal button support
+     * WHEN the message wrapper is rendered for an in-stock simple product
+     * THEN the Pay Later message wrapper follows the filter result
+     *
+     * @dataProvider payment_support_filter_provider
+     */
+    public function testRenderMessageWrapperOnProductPageFollowsPaymentSupportFilter(bool $filter_result): void
+    {
+        expectApplied('woocommerce_paypal_payments_product_supports_payment_request_button')
+            ->andReturn($filter_result);
+        $this->context->shouldReceive('location')->andReturn('product');
+        when('wc_get_product')->justReturn($this->create_product('simple', true));
+
+        ob_start();
+        $this->createTestee()->render_message_wrapper();
+        $output = ob_get_clean();
+
+        $this->assertSame($filter_result ? '<div class="ppcp-messages"></div>' : '', $output);
     }
 
     // -------------------------------------------------------------------------
@@ -1788,6 +2498,22 @@ class SdkV6ManagerTest extends TestCase
         $data   = $testee->script_data();
 
         $this->assertSame('SCA_ALWAYS', $data['verification_method']);
+    }
+
+    /**
+     * GIVEN a page whose HTML a full-page cache may keep for longer than a nonce lives
+     * WHEN the SDK bootstrap data is generated
+     * THEN the client token endpoint is printed without a nonce
+     */
+    public function testScriptDataPrintsTheClientTokenEndpointWithoutANonce(): void
+    {
+        $this->stub_common_script_data_dependencies();
+        when('wp_create_nonce')->alias(static fn (string $action) => 'nonce-' . $action);
+
+        $data = $this->createTestee()->script_data();
+
+        $this->assertSame(ClientTokenEndpoint::ENDPOINT, $data['ajax']['client_token']['endpoint']);
+        $this->assertArrayNotHasKey('nonce', $data['ajax']['client_token']);
     }
 
     /**
@@ -2384,9 +3110,9 @@ class SdkV6ManagerTest extends TestCase
      *      and the pay-for-order page pays an order already priced from itself, so neither page
      *      can let a wallet sheet collect a destination or total the order can't use; the block
      *      cart/checkout contexts enable it unconditionally, since the block components already
-     *      gate on their own live cart state; the product page is decided solely by the viewed
-     *      product being physical and non-downloadable; and every remaining context (cart) falls
-     *      back to whether the cart needs shipping at all
+     *      gate on their own live cart state; the product page needs the store to ship at all
+     *      and the viewed product to be physical and non-downloadable; and every remaining
+     *      context (cart) falls back to whether the cart needs shipping at all
      * AND the mini-cart entry is always present alongside the current page's own entry,
      *     since the mini-cart can render on any page independently of it
      *
@@ -2397,7 +3123,9 @@ class SdkV6ManagerTest extends TestCase
         string $page_context,
         bool $cart_needs_shipping,
         string $product_state,
-        array $expected_in_context
+        array $expected_in_context,
+        bool $shipping_enabled = true,
+        int $shipping_method_count = 1
     ): void {
         $this->context->shouldReceive('context')->andReturn($page_context);
         $this->card_payments_configuration->shouldReceive('is_acdc_enabled')->andReturn(false);
@@ -2439,6 +3167,8 @@ class SdkV6ManagerTest extends TestCase
         when('rest_url')->justReturn('https://example.com/wp-json/wc/store/v1/cart');
         when('wc_get_checkout_url')->justReturn('https://example.com/checkout');
         when('wc_get_product')->justReturn($product);
+        when('wc_shipping_enabled')->justReturn($shipping_enabled);
+        when('wc_get_shipping_method_count')->justReturn($shipping_method_count);
 
         $testee = $this->createTestee([], true, 'US', $final_review_enabled);
         $data   = $testee->script_data();
@@ -2496,6 +3226,16 @@ class SdkV6ManagerTest extends TestCase
             'product page with no resolvable product disables shipping only for the product context' => [
                 false, 'product', true, 'none',
                 ['product' => false, 'mini-cart' => true],
+            ],
+            'product page with a physical product disables shipping when the store has shipping disabled' => [
+                false, 'product', true, 'physical',
+                ['product' => false, 'mini-cart' => true],
+                false, 1,
+            ],
+            'product page with a physical product disables shipping when the store has no shipping methods' => [
+                false, 'product', true, 'physical',
+                ['product' => false, 'mini-cart' => true],
+                true, 0,
             ],
             'cart-block context enables shipping without consulting the cart' => [
                 false, 'cart-block', false, 'none',
@@ -2592,15 +3332,13 @@ class SdkV6ManagerTest extends TestCase
     /**
      * GIVEN the SDK bootstrap data is generated
      * WHEN reading the labels payload
-     * THEN it carries exactly the documented keys — the shipping-unserviceable key
-     *      shown when a wallet sheet's address cannot be served, and the itemization
-     *      keys the Apple Pay sheet uses to break down the total — since a missing
-     *      or renamed key is what would break those consumers, not the wording
+     * THEN it carries exactly the expected keys, since a missing or renamed
+     *      key breaks the frontend consumers, not the wording
      * AND every label is a non-empty string, since the exact copy is not the
      *     contract: the frontend renders whatever text arrives, and this project
      *     revises user-facing copy independently of this test
      */
-    public function testScriptDataIncludesShippingAndItemizationLabels(): void
+    public function testScriptDataLabelsHaveTheExpectedKeys(): void
     {
         $this->context->shouldReceive('context')->andReturn('checkout-block');
         $this->card_payments_configuration->shouldReceive('is_acdc_enabled')->andReturn(false);
@@ -2626,7 +3364,17 @@ class SdkV6ManagerTest extends TestCase
         $data   = $testee->script_data();
 
         $this->assertSame(
-            ['generic_error', 'card_declined', 'shipping_unserviceable', 'subtotal', 'shipping', 'tax', 'discount'],
+            [
+                'generic_error',
+                'card_declined',
+                'shipping_unserviceable',
+                'fields_empty',
+                'fields_not_valid',
+                'subtotal',
+                'shipping',
+                'tax',
+                'discount',
+            ],
             array_keys($data['labels'])
         );
 
@@ -2832,6 +3580,128 @@ class SdkV6ManagerTest extends TestCase
     }
 
     /**
+     * GIVEN the smart button is enabled for every location and the viewed product is
+     *       priced, free, or a variable product whose cheapest variation is free
+     * WHEN determining which locations should render
+     * THEN the product location is suppressed only when the product is free and has
+     *      no possible shipping cost, since PayPal rejects a zero-total order
+     * AND a free product that still needs paid shipping keeps its button
+     * AND the cart, checkout, mini-cart and pay-now locations are unaffected
+     *
+     * @dataProvider unpayable_free_product_provider
+     */
+    public function testDetermineRenderPlacesProductSuppressedOnlyForFreeProductWithoutShippingCost(
+        bool $is_variable,
+        float $price,
+        bool $needs_shipping,
+        bool $shipping_enabled,
+        bool $expected_product
+    ): void {
+        $this->settings_status->shouldReceive('is_smart_button_enabled_for_location')->andReturn(true);
+
+        $cart = Mockery::mock();
+        $cart->shouldReceive('needs_payment')->andReturn(true);
+        when('WC')->justReturn((object) ['cart' => $cart]);
+
+        $product = $this->create_product($is_variable ? 'variable' : 'simple', true, [true]);
+        $product->shouldReceive('needs_shipping')->andReturn($needs_shipping);
+        when('wc_get_product')->justReturn($product);
+        when('wc_get_price_including_tax')->justReturn($price);
+        when('wc_shipping_enabled')->justReturn($shipping_enabled);
+
+        $this->assertSame(
+            [
+                'product'   => $expected_product,
+                'cart'      => true,
+                'checkout'  => true,
+                'pay-now'   => true,
+                'mini-cart' => true,
+            ],
+            $this->createTestee()->determine_render_places()
+        );
+    }
+
+    public function unpayable_free_product_provider(): array
+    {
+        return [
+            'free product needing no shipping is suppressed' => [false, 0.0, false, true, false],
+            'free product needing shipping with shipping enabled keeps the button' => [false, 0.0, true, true, true],
+            'free product needing shipping with shipping disabled is suppressed' => [false, 0.0, true, false, false],
+            'priced product keeps the button' => [false, 10.0, false, true, true],
+            'variable product priced at zero keeps the button' => [true, 0.0, false, true, true],
+        ];
+    }
+
+    public function product_buyability_provider(): array
+    {
+        return [
+            'in-stock simple product can be bought' => ['simple', true, [], true],
+            'out-of-stock simple product cannot be bought' => ['simple', false, [], false],
+            'external product cannot be bought' => ['external', true, [], false],
+            'grouped product cannot be bought' => ['grouped', true, [], false],
+            'variable product with an in-stock variation can be bought' => ['variable', false, [false, true], true],
+            'variable product with only out-of-stock variations cannot be bought' => ['variable', true, [false, false], false],
+            'variable product without variations cannot be bought' => ['variable', true, [], false],
+        ];
+    }
+
+    /**
+     * GIVEN the smart button is enabled for the product location
+     * WHEN determining which locations should render for the viewed product
+     * THEN the product location renders only if the product can be bought
+     *
+     * @dataProvider product_buyability_provider
+     */
+    public function testDetermineRenderPlacesProductFollowsWhetherProductCanBeBought(
+        string $type,
+        bool $in_stock,
+        array $variation_stock,
+        bool $expected
+    ): void {
+        $this->settings_status->shouldReceive('is_smart_button_enabled_for_location')->andReturn(true);
+
+        $cart = Mockery::mock();
+        $cart->shouldReceive('needs_payment')->andReturn(true);
+        when('WC')->justReturn((object) ['cart' => $cart]);
+
+        when('wc_get_product')->justReturn($this->create_product($type, $in_stock, $variation_stock));
+        when('wc_get_price_including_tax')->justReturn(10.0);
+
+        $this->assertSame($expected, $this->createTestee()->determine_render_places()['product']);
+    }
+
+    /**
+     * GIVEN a product page where a merchant filter decides if the product supports PayPal buttons
+     * WHEN determining which locations should render for an in-stock simple product
+     * THEN the product location follows the filter result
+     *
+     * @dataProvider payment_support_filter_provider
+     */
+    public function testDetermineRenderPlacesProductFollowsPaymentSupportFilter(bool $filter_result): void
+    {
+        expectApplied('woocommerce_paypal_payments_product_supports_payment_request_button')
+            ->andReturn($filter_result);
+        $this->settings_status->shouldReceive('is_smart_button_enabled_for_location')->andReturn(true);
+
+        $cart = Mockery::mock();
+        $cart->shouldReceive('needs_payment')->andReturn(true);
+        when('WC')->justReturn((object) ['cart' => $cart]);
+
+        when('wc_get_product')->justReturn($this->create_product('simple', true));
+        when('wc_get_price_including_tax')->justReturn(10.0);
+
+        $this->assertSame($filter_result, $this->createTestee()->determine_render_places()['product']);
+    }
+
+    public function payment_support_filter_provider(): array
+    {
+        return [
+            'filter denies support' => [false],
+            'filter allows support' => [true],
+        ];
+    }
+
+    /**
      * GIVEN an earlier callback on the filter returned something other than an array
      *       (e.g. a string, or null)
      * WHEN the variation data is assembled
@@ -2942,6 +3812,115 @@ class SdkV6ManagerTest extends TestCase
         $data = $this->createTestee()->script_data();
 
         $this->assertSame([], $data['venmo_button']);
+    }
+
+    private function stub_customer_with_billing_country(?string $billing_country): void
+    {
+        $wc = $this->create_wc_stub();
+
+        if (null !== $billing_country) {
+            $customer = Mockery::mock(\WC_Customer::class);
+            $customer->shouldReceive('get_billing_country')->andReturn($billing_country);
+            $wc->customer = $customer;
+        }
+
+        when('WC')->justReturn($wc);
+    }
+
+    /**
+     * GIVEN a live (production) PayPal environment and a buyer with a billing country
+     * WHEN the SDK bootstrap data is generated
+     * THEN no test buyer country is sent, so real buyers are never relocated
+     */
+    public function testScriptDataSendsNoTestBuyerCountryInProduction(): void
+    {
+        $this->stub_common_script_data_dependencies();
+        $this->environment->shouldReceive('is_sandbox')->andReturn(false);
+        $this->stub_customer_with_billing_country('DE');
+
+        $data = $this->createTestee()->script_data();
+
+        $this->assertSame('', $data['test_buyer_country']);
+    }
+
+    /**
+     * GIVEN the sandbox environment on a site where WP_DEBUG is not defined
+     * AND a buyer with a billing country
+     * WHEN the SDK bootstrap data is generated
+     * THEN no test buyer country is sent
+     */
+    public function testScriptDataSendsNoTestBuyerCountryInSandboxWithoutWpDebug(): void
+    {
+        if (defined('WP_DEBUG')) {
+            $this->markTestSkipped('WP_DEBUG is already defined in this process.');
+        }
+
+        $this->stub_common_script_data_dependencies();
+        $this->environment->shouldReceive('is_sandbox')->andReturn(true);
+        $this->stub_customer_with_billing_country('DE');
+
+        $data = $this->createTestee()->script_data();
+
+        $this->assertSame('', $data['test_buyer_country']);
+    }
+
+    /**
+     * GIVEN the sandbox environment with WP_DEBUG on
+     * AND a customer whose billing country is set, empty or malformed, or no customer at all
+     * WHEN the SDK bootstrap data is generated
+     * THEN the test buyer country is the billing country only when it is a two-letter code
+     * AND it is empty otherwise
+     *
+     * WP_DEBUG is a constant that cannot be undefined again, so each case runs in its own process.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     * @dataProvider test_buyer_country_in_sandbox_provider
+     */
+    public function testScriptDataTestBuyerCountryInSandboxWithWpDebug(?string $billing_country, string $expected): void
+    {
+        define('WP_DEBUG', true);
+
+        $this->stub_common_script_data_dependencies();
+        $this->environment->shouldReceive('is_sandbox')->andReturn(true);
+        $this->stub_customer_with_billing_country($billing_country);
+
+        $data = $this->createTestee()->script_data();
+
+        $this->assertSame($expected, $data['test_buyer_country']);
+    }
+
+    public function test_buyer_country_in_sandbox_provider(): array
+    {
+        return [
+            'two-letter billing country is simulated'    => ['US', 'US'],
+            'empty billing country sends nothing'        => ['', ''],
+            'three-letter billing country sends nothing' => ['USA', ''],
+            'one-letter billing country sends nothing'   => ['U', ''],
+            'no customer sends nothing'                  => [null, ''],
+        ];
+    }
+
+    /**
+     * GIVEN the sandbox environment with WP_DEBUG defined but false
+     * AND a buyer with a billing country
+     * WHEN the SDK bootstrap data is generated
+     * THEN no test buyer country is sent
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     */
+    public function testScriptDataSendsNoTestBuyerCountryInSandboxWhenWpDebugIsFalse(): void
+    {
+        define('WP_DEBUG', false);
+
+        $this->stub_common_script_data_dependencies();
+        $this->environment->shouldReceive('is_sandbox')->andReturn(true);
+        $this->stub_customer_with_billing_country('DE');
+
+        $data = $this->createTestee()->script_data();
+
+        $this->assertSame('', $data['test_buyer_country']);
     }
 }
 

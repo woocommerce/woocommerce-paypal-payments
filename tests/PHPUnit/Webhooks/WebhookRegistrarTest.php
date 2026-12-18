@@ -11,7 +11,6 @@ use WooCommerce\PayPalCommerce\ApiClient\Entity\Webhook;
 use WooCommerce\PayPalCommerce\ApiClient\Exception\RuntimeException;
 use WooCommerce\PayPalCommerce\ApiClient\Factory\WebhookFactory;
 use WooCommerce\PayPalCommerce\TestCase;
-use WooCommerce\PayPalCommerce\Webhooks\Status\WebhookSimulation;
 use function Brain\Monkey\Functions\expect;
 use function Brain\Monkey\Functions\when;
 
@@ -31,9 +30,6 @@ class WebhookRegistrarTest extends TestCase
 
 	/** @var WebhookEventStorage&Mockery\MockInterface */
 	private $last_webhook_event_storage;
-
-	/** @var WebhookSimulation&Mockery\MockInterface */
-	private $webhook_simulation;
 
 	/** @var WebhookOrchestrator&Mockery\MockInterface */
 	private $webhook_orchestrator;
@@ -55,7 +51,6 @@ class WebhookRegistrarTest extends TestCase
 		$this->endpoint                   = Mockery::mock(WebhookEndpoint::class);
 		$this->incoming_webhook_endpoint  = Mockery::mock(IncomingWebhookEndpoint::class);
 		$this->last_webhook_event_storage = Mockery::mock(WebhookEventStorage::class);
-		$this->webhook_simulation         = Mockery::mock(WebhookSimulation::class);
 		$this->webhook_orchestrator       = Mockery::mock(WebhookOrchestrator::class);
 		$this->logger                     = Mockery::mock(LoggerInterface::class)->shouldIgnoreMissing();
 
@@ -72,7 +67,6 @@ class WebhookRegistrarTest extends TestCase
 			$this->endpoint,
 			$this->incoming_webhook_endpoint,
 			$this->last_webhook_event_storage,
-			$this->webhook_simulation,
 			$this->webhook_orchestrator,
 			$this->logger,
 			new OwnWebhookResolver($this->incoming_webhook_endpoint)
@@ -282,8 +276,7 @@ class WebhookRegistrarTest extends TestCase
 	/**
 	 * GIVEN no webhook is currently registered for this site
 	 * WHEN registering webhooks
-	 * THEN a new webhook is created for this site's incoming endpoint, stored,
-	 * and webhook simulation is started
+	 * THEN a new webhook is created for this site's incoming endpoint and stored
 	 * AND the operation reports success
 	 */
 	public function test_register_creates_webhook_and_reports_success(): void
@@ -305,7 +298,6 @@ class WebhookRegistrarTest extends TestCase
 		expect('delete_option')->once();
 
 		$this->last_webhook_event_storage->shouldReceive('clear')->twice();
-		$this->webhook_simulation->shouldReceive('start')->once()->with($created_webhook);
 
 		$result = $this->createRegistrar()->register();
 
@@ -334,7 +326,6 @@ class WebhookRegistrarTest extends TestCase
 
 		expect('delete_option')->once();
 		$this->last_webhook_event_storage->shouldReceive('clear')->once();
-		$this->webhook_simulation->shouldNotReceive('start');
 
 		$result = $this->createRegistrar()->register();
 

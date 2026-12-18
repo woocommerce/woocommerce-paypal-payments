@@ -15,7 +15,6 @@ use WP_REST_Server;
 use WooCommerce\PayPalCommerce\ApiClient\Endpoint\WebhookEndpoint;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\Webhook;
 use WooCommerce\PayPalCommerce\Webhooks\OwnWebhookResolver;
-use WooCommerce\PayPalCommerce\Webhooks\Status\WebhookSimulation;
 use WooCommerce\PayPalCommerce\Webhooks\WebhookRegistrar;
 use stdClass;
 
@@ -47,13 +46,6 @@ class WebhookSettingsEndpoint extends RestEndpoint {
 	private WebhookRegistrar $webhook_registrar;
 
 	/**
-	 * A service that allows webhook simulations
-	 *
-	 * @var WebhookSimulation
-	 */
-	private WebhookSimulation $webhook_simulation;
-
-	/**
 	 * Tells this site's own webhook apart from other sites' webhooks on the same app.
 	 */
 	private OwnWebhookResolver $own_webhook_resolver;
@@ -63,8 +55,6 @@ class WebhookSettingsEndpoint extends RestEndpoint {
 	 *                                                 webhook endpoint URL.
 	 * @param WebhookRegistrar   $webhook_registrar    A service that allows resubscribing
 	 *                                                 webhooks.
-	 * @param WebhookSimulation  $webhook_simulation   A service that allows webhook
-	 *                                                 simulations.
 	 * @param OwnWebhookResolver $own_webhook_resolver Tells this site's own webhook apart
 	 *                                                 from other sites' webhooks on the same
 	 *                                                 app.
@@ -72,12 +62,10 @@ class WebhookSettingsEndpoint extends RestEndpoint {
 	public function __construct(
 		WebhookEndpoint $webhook_endpoint,
 		WebhookRegistrar $webhook_registrar,
-		WebhookSimulation $webhook_simulation,
 		OwnWebhookResolver $own_webhook_resolver
 	) {
 		$this->webhook_endpoint     = $webhook_endpoint;
 		$this->webhook_registrar    = $webhook_registrar;
-		$this->webhook_simulation   = $webhook_simulation;
 		$this->own_webhook_resolver = $own_webhook_resolver;
 	}
 
@@ -101,27 +89,6 @@ class WebhookSettingsEndpoint extends RestEndpoint {
 				array(
 					'methods'             => WP_REST_Server::CREATABLE,
 					'callback'            => array( $this, 'resubscribe_webhooks' ),
-					'permission_callback' => array( $this, 'check_permission' ),
-				),
-			)
-		);
-
-		/**
-		 * GET /wp-json/wc/v3/wc_paypal/webhooks/simulate
-		 * POST /wp-json/wc/v3/wc_paypal/webhooks/simulate
-		 */
-		register_rest_route(
-			static::NAMESPACE,
-			'/' . $this->rest_base . '/simulate',
-			array(
-				array(
-					'methods'             => WP_REST_Server::READABLE,
-					'callback'            => array( $this, 'check_simulated_webhook_state' ),
-					'permission_callback' => array( $this, 'check_permission' ),
-				),
-				array(
-					'methods'             => WP_REST_Server::CREATABLE,
-					'callback'            => array( $this, 'simulate_webhooks_start' ),
 					'permission_callback' => array( $this, 'check_permission' ),
 				),
 			)
@@ -169,40 +136,6 @@ class WebhookSettingsEndpoint extends RestEndpoint {
 
 		return $this->get_webhooks();
 	}
-
-	/**
-	 * Starts webhook simulation
-	 *
-	 * @return WP_REST_Response
-	 */
-	public function simulate_webhooks_start(): WP_REST_Response {
-		try {
-			$this->webhook_simulation->start();
-
-			return $this->return_success( array() );
-		} catch ( \Exception $error ) {
-			return $this->return_error( $error->getMessage() );
-		}
-	}
-
-	/**
-	 * Checks webhook simulation state
-	 *
-	 * @return WP_REST_Response
-	 */
-	public function check_simulated_webhook_state(): WP_REST_Response {
-		try {
-			$state = $this->webhook_simulation->get_state();
-
-			return $this->return_success(
-				array( 'state' => $state )
-			);
-
-		} catch ( \Exception $error ) {
-			return $this->return_error( $error->getMessage() );
-		}
-	}
-
 
 	/**
 	 * Retrieves this site's own webhook from the PayPal app
