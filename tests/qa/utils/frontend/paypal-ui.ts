@@ -59,24 +59,10 @@ export class PayPalUi {
 		this.page.locator(
 			'.wc-block-components-express-payment__event-buttons'
 		);
-	// SDK v5 zoid iframe: the plugin still loads v5 on a native PayPal Subscription page
-	payPalIframeV5 = () =>
-		this.page.frameLocator(
-			'#express-payment-method-ppcp-gateway-paypal .component-frame'
-		);
 	payPalButton = () =>
 		this.page.locator(
 			'#express-payment-method-ppcp-gateway-paypal paypal-button, #ppc-button-ppcp-gateway-v6 paypal-button, #ppc-button-ppcp-gateway-save-payment-method paypal-button'
 		);
-	/**
-	 * [Temporary] The express PayPal button on a native PayPal Subscription checkout
-	 * (SubscriptionHelper::resolve_subscription_mode() === subscriptions_api:
-	 * "Save PayPal and Venmo" is off and the cart holds a subscription).
-	 * SdkV6Manager::is_native_paypal_subscription_page() withholds the v6
-	 * module on such pages, so the button is in the v5 iframe.
-	 */
-	nativeSubscriptionPayPalButton = () =>
-		this.payPalIframeV5().locator( '[data-funding-source="paypal"]' );
 	payLaterButton = () =>
 		this.page.locator(
 			'#express-payment-method-ppcp-gateway-paylater paypal-pay-later-button, #ppc-button-ppcp-gateway-v6 paypal-pay-later-button'
@@ -282,44 +268,6 @@ export class PayPalUi {
 	}
 
 	/**
-	 * [Temporary] Clicks PayPal button to open popup - native PayPal Subscription checkout
-	 * variant (see nativeSubscriptionPayPalButton()). Temporary duplicate of
-	 * openPayPalPopup() with the locator swapped; consolidate once there's a
-	 * single reliable way to pick the right button for both cases.
-	 */
-	async openPayPalSubscriptionPopup(): Promise< PayPalPopup > {
-		const popupPromise = this.page.waitForEvent( 'popup', {
-			timeout: 20 * 1000,
-		} );
-		await expect(
-			this.nativeSubscriptionPayPalButton(),
-			'Assert PayPal button is visible'
-		).toBeVisible();
-		// By design v5, also on a v6 site
-		await this.assertPageSdk( 'v5' );
-		await this.nativeSubscriptionPayPalButton().click();
-		// Popup opens directly or PayPal shows "Click to Continue" overlay
-		await Promise.race( [
-			popupPromise,
-			( async () => {
-				try {
-					const clickToContinue = this.page.getByRole( 'link', {
-						name: 'Click to Continue',
-					} );
-					await clickToContinue.waitFor( { state: 'visible' } );
-					await clickToContinue.click();
-				} catch {
-					// popup opened directly (normal case)
-				}
-			} )(),
-		] );
-
-		const popup = await popupPromise;
-		await popup.waitForLoadState();
-		return new PayPalPopup( popup );
-	}
-
-	/**
 	 * Clicks Pay Later button to open popup
 	 */
 	async openPayLaterPopup(): Promise< PayPalPopup > {
@@ -412,9 +360,11 @@ export class PayPalUi {
 					break;
 				}
 
-				popup = isPayPalSubscription
-					? await this.openPayPalSubscriptionPopup()
-					: await this.openPayPalPopup();
+				if ( isPayPalSubscription ) {
+					// Native PayPal Subscriptions run on SDK v6 since PCP-6860
+					await this.assertPageSdk( 'v6' );
+				}
+				popup = await this.openPayPalPopup();
 				// pay with given PayPal account
 				await popup.completePayPalPayment( payPalAccount );
 				// PayPal popap occasionally shows "Try again" error need to assert the hang
