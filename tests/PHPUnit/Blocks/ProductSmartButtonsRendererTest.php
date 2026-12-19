@@ -66,13 +66,14 @@ class ProductSmartButtonsRendererTest extends TestCase
     /**
      * @param bool[] $variation_stock In-stock flag of each available variation (variable products only).
      */
-    private function create_product(string $type, bool $in_stock, array $variation_stock = []): object
+    private function create_product(string $type, bool $in_stock, array $variation_stock = [], bool $purchasable = true): object
     {
         $class = 'variable' === $type ? WC_Product_Variable::class : WC_Product::class;
 
         $product = Mockery::mock($class);
         $product->shouldReceive('is_type')
             ->andReturnUsing(static fn ($types): bool => in_array($type, (array) $types, true));
+        $product->shouldReceive('is_purchasable')->andReturn($purchasable);
         $product->shouldReceive('is_in_stock')->andReturn($in_stock);
         $product->shouldReceive('needs_shipping')->andReturn(false)->byDefault();
 
@@ -128,6 +129,26 @@ class ProductSmartButtonsRendererTest extends TestCase
             'variable product with only out-of-stock variations renders nothing' => ['variable', true, [false, false], false],
             'variable product without variations renders nothing' => ['variable', true, [], false],
         ];
+    }
+
+    /**
+     * GIVEN the product Smart Buttons placement is enabled and the viewed product
+     *       is in stock but not purchasable, so WooCommerce prints no add-to-cart form
+     * WHEN the block is rendered
+     * THEN no button wrapper is rendered, since there is nothing for the button to buy
+     */
+    public function testWrapperIsNotRenderedForNonPurchasableProduct(): void
+    {
+        when('is_product')->justReturn(true);
+        $this->settings_status->shouldReceive('is_smart_button_enabled_for_location')
+            ->with('product')
+            ->andReturn(true);
+        when('wc_get_product')->justReturn($this->create_product('simple', true, [], false));
+        when('wc_get_price_including_tax')->justReturn(10.0);
+
+        $html = (new ProductSmartButtonsRenderer())->render(array(), $this->create_container(false));
+
+        $this->assertSame('', $html);
     }
 
     /**

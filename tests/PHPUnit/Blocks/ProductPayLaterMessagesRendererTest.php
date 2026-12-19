@@ -72,13 +72,14 @@ class ProductPayLaterMessagesRendererTest extends TestCase
     /**
      * @param bool[] $variation_stock In-stock flag of each available variation (variable products only).
      */
-    private function create_product(string $type, bool $in_stock, array $variation_stock = []): object
+    private function create_product(string $type, bool $in_stock, array $variation_stock = [], bool $purchasable = true): object
     {
         $class = 'variable' === $type ? WC_Product_Variable::class : WC_Product::class;
 
         $product = Mockery::mock($class);
         $product->shouldReceive('is_type')
             ->andReturnUsing(static fn ($types): bool => in_array($type, (array) $types, true));
+        $product->shouldReceive('is_purchasable')->andReturn($purchasable);
         $product->shouldReceive('is_in_stock')->andReturn($in_stock);
 
         if ('variable' === $type) {
