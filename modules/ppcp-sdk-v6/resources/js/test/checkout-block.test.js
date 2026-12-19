@@ -43,8 +43,8 @@ jest.mock( '../blocks/V6CardFieldsComponent', () => ( {
 jest.mock( '../blocks/V6EditorPreview', () => ( {
 	V6EditorPreview: () => null,
 } ) );
-jest.mock( '@ppcp-blocks/Components/paypal-saved-token', () => ( {
-	PayPalSavedToken: () => null,
+jest.mock( '../blocks/V6SavedPayPalToken', () => ( {
+	V6SavedPayPalToken: () => null,
 } ) );
 jest.mock( '../wallets/applePay', () => ( {
 	isDeviceEligible: jest.fn( () => true ),
@@ -477,7 +477,7 @@ describe( 'checkout-block', () => {
 				expect( regularCallFor( 'ppcp-gateway' ) ).toBeDefined();
 			} );
 
-			test( 'does not show saved cards when the vault component is not eligible', () => {
+			test( 'does not show saved cards when the buyer has no saved PayPal method', () => {
 				loadCheckoutBlock(
 					baseConfig( {
 						place_order_enabled: true,
@@ -548,18 +548,26 @@ describe( 'checkout-block', () => {
 			);
 		} );
 
-		describe( 'when only the saved-PayPal vault row is eligible', () => {
-			test( 'registers ppcp-gateway with a savedTokenComponent, no placeOrderButtonLabel, and unconditional canMakePayment', () => {
+		describe( 'when only the saved-PayPal row is eligible', () => {
+			const savedMethods = { wc_token_id: '42' };
+
+			test( 'registers ppcp-gateway with the V6 saved-token component, no placeOrderButtonLabel, and unconditional canMakePayment', () => {
 				loadCheckoutBlock(
-					baseConfig( {
-						vault_component: { is_eligible: true },
-					} )
+					baseConfig( { saved_payment_methods: savedMethods } )
 				);
 
 				const call = regularCallFor( 'ppcp-gateway' );
 
 				expect( call.supports.showSavedCards ).toBe( true );
-				expect( call.savedTokenComponent ).toBeDefined();
+				// By name: each isolated load gets its own copy of the mocked module.
+				expect( call.savedTokenComponent.type.name ).toBe(
+					'V6SavedPayPalToken'
+				);
+				expect( call.savedTokenComponent.props.config ).toEqual(
+					expect.objectContaining( {
+						saved_payment_methods: savedMethods,
+					} )
+				);
 				expect( call ).not.toHaveProperty( 'placeOrderButtonLabel' );
 				expect(
 					call.canMakePayment( {
@@ -569,6 +577,30 @@ describe( 'checkout-block', () => {
 						},
 					} )
 				).toBe( true );
+			} );
+
+			test( 'also gives the place-order row a saved-token component and shows saved cards when both apply', () => {
+				loadCheckoutBlock(
+					baseConfig( {
+						place_order_enabled: true,
+						saved_payment_methods: savedMethods,
+					} )
+				);
+
+				const call = regularCallFor( 'ppcp-gateway' );
+
+				expect( call.supports.showSavedCards ).toBe( true );
+				expect( call.savedTokenComponent.type.name ).toBe(
+					'V6SavedPayPalToken'
+				);
+			} );
+
+			test( 'ignores the legacy vault_component flag', () => {
+				loadCheckoutBlock(
+					baseConfig( { vault_component: { is_eligible: true } } )
+				);
+
+				expect( regularCallFor( 'ppcp-gateway' ) ).toBeUndefined();
 			} );
 		} );
 
@@ -595,7 +627,7 @@ describe( 'checkout-block', () => {
 				baseConfig( {
 					continuation: { funding_source: 'paypal' },
 					place_order_enabled: true,
-					vault_component: { is_eligible: true },
+					saved_payment_methods: { wc_token_id: '42' },
 				} )
 			);
 

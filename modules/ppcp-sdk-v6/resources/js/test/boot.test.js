@@ -121,6 +121,12 @@ jest.mock( '../messages/productAmount', () => ( {
 	watchProductAmount: ( ...args ) => mockWatchProductAmount( ...args ),
 } ) );
 
+const mockInitSavedPaymentMethod = jest.fn();
+jest.mock( '../savedPaymentMethods/classic', () => ( {
+	initSavedPaymentMethod: ( ...args ) =>
+		mockInitSavedPaymentMethod( ...args ),
+} ) );
+
 const WRAPPER_SELECTOR = '#ppcp-button-checkout';
 const MINI_CART_WRAPPER_SELECTOR = '#ppcp-mini-cart-button';
 
@@ -239,6 +245,18 @@ describe( 'boot', () => {
 		const options = mockCheckEligibility.mock.calls[ 0 ][ 1 ];
 		expect( options ).not.toHaveProperty( 'countryCode' );
 		expect( options ).toHaveProperty( 'currencyCode', 'USD' );
+	} );
+
+	test( 'starts the saved PayPal payment method with the config', async () => {
+		const config = baseConfig( {
+			saved_payment_methods: { wc_token_id: '42' },
+		} );
+		buildDom();
+		boot( config );
+		await flush();
+
+		expect( mockInitSavedPaymentMethod ).toHaveBeenCalledTimes( 1 );
+		expect( mockInitSavedPaymentMethod ).toHaveBeenCalledWith( config );
 	} );
 
 	describe( 'eligibility refresh on cart/checkout events', () => {

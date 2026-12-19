@@ -6,10 +6,9 @@ namespace WooCommerce\PayPalCommerce\VaultComponent;
 use WC_Order;
 use WC_Payment_Token;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\Order;
-use WooCommerce\PayPalCommerce\Assets\AssetGetterFactory;
-use WooCommerce\PayPalCommerce\Button\Assets\SmartButtonInterface;
 use WooCommerce\PayPalCommerce\WcPaymentTokens\PaymentTokenPayPal;
 use WooCommerce\PayPalCommerce\VaultComponent\Endpoint\CreateVaultOrderEndpoint;
+use WooCommerce\PayPalCommerce\VaultComponent\Endpoint\VaultClientTokenEndpoint;
 use WooCommerce\PayPalCommerce\Vendor\Inpsyde\Modularity\Module\ExecutableModule;
 use WooCommerce\PayPalCommerce\Vendor\Inpsyde\Modularity\Module\ModuleClassNameIdTrait;
 use WooCommerce\PayPalCommerce\Vendor\Inpsyde\Modularity\Module\ServiceModule;
@@ -53,6 +52,19 @@ class VaultComponentModule implements ServiceModule, ExecutableModule {
 			}
 		);
 
+		add_action(
+			'wc_ajax_' . VaultClientTokenEndpoint::ENDPOINT,
+			static function () use ( $c, $eligibility_check ) {
+				if ( ! $eligibility_check() ) {
+					return;
+				}
+				$endpoint = $c->get( 'vault-component.endpoint.client-token' );
+				assert( $endpoint instanceof VaultClientTokenEndpoint );
+
+				$endpoint->handle_request();
+			}
+		);
+
 		$vault_injected = false;
 		add_filter(
 			'woocommerce_payment_gateway_get_saved_payment_method_option_html',
@@ -72,6 +84,17 @@ class VaultComponentModule implements ServiceModule, ExecutableModule {
 				// can still select the already-saved PayPal token.
 				if ( $free_trial_helper->is_free_trial_cart() ) {
 					return $html;
+				}
+
+				// The v6 saved method builds its order from the cart, so it renders on
+				// checkout only. The order-pay page (pay for order, change payment
+				// method) keeps the native label.
+				if ( is_checkout_pay_page() && $c->has( 'sdk-v6.owns-current-page' ) ) {
+					$v6_owns_current_page = $c->get( 'sdk-v6.owns-current-page' );
+					assert( is_callable( $v6_owns_current_page ) );
+					if ( $v6_owns_current_page() ) {
+						return $html;
+					}
 				}
 				$vault_injected = true;
 				$html           = preg_replace( '/<label\b/', '<label style="display:none"', $html, 1 ) ?? $html;
@@ -110,94 +133,6 @@ class VaultComponentModule implements ServiceModule, ExecutableModule {
 
 						return $data->add_localized_data( $localized_script_data );
 					}
-				);
-			}
-		);
-
-		// Standalone renderer for pages the SDK v6 stack owns, where the smart
-		// button (which carries the v5 vault renderer) is replaced by a no-op.
-		// Enqueued only when that renderer will not run, so the two never both
-		// render into #ppcp-vault-component.
-		add_action(
-			'wp_enqueue_scripts',
-			static function () use ( $c, $eligibility_check ) {
-				if ( ! is_checkout() || ! $eligibility_check() ) {
-					return;
-				}
-
-				$smart_button = $c->get( 'button.smart-button' );
-				assert( $smart_button instanceof SmartButtonInterface );
-
-				// The v5 stack is live here; it renders the vault component itself.
-				if ( $smart_button->should_load_ppcp_script() ) {
-					return;
-				}
-
-				$data = $c->get( 'vault-component.data' );
-				assert( $data instanceof VaultComponentData );
-
-				$vault_component = $data->add_localized_data( array() )['vault_component'] ?? null;
-				if ( ! $vault_component ) {
-					return;
-				}
-
-				$factory = $c->get( 'assets.asset_getter_factory' );
-				assert( $factory instanceof AssetGetterFactory );
-				$asset_getter = $factory->for_module( 'ppcp-vault-component' );
-
-				$script_url = $asset_getter->get_asset_url( 'checkout.js' );
-				if ( ! $script_url ) {
-					return;
-				}
-
-				$version   = $c->get( 'ppcp.asset-version' );
-				$asset_php = $asset_getter->get_asset_php_path( 'checkout.js' );
-				$asset     = file_exists( $asset_php )
-					? require $asset_php
-					: array(
-						'dependencies' => array(),
-						'version'      => $version,
-					);
-
-				$free_trial = $c->get( 'wc-subscriptions.free-trial-subscription-helper' );
-				assert( $free_trial instanceof FreeTrialSubscriptionHelper );
-
-				wp_register_script(
-					'ppcp-vault-component',
-					$script_url,
-					array_merge( $asset['dependencies'], array( 'jquery' ) ),
-					$asset['version'],
-					true
-				);
-
-				wp_localize_script(
-					'ppcp-vault-component',
-					'ppcp_vault_component',
-					array(
-						'vault_component'    => $vault_component,
-						// The vault SDK (saved-payment-methods) is a v5 component that
-						// needs a client-id; v6 uses a client token, so source it here.
-						'url_params'         => array(
-							'client-id' => $c->get( 'button.client_id' ),
-						),
-						'script_attributes'  => (object) array(),
-						'is_free_trial_cart' => $free_trial->is_free_trial_cart(),
-						'gateway_id'         => PayPalGateway::ID,
-					)
-				);
-
-				wp_enqueue_script( 'ppcp-vault-component' );
-
-				// The button module's stylesheet (which lays the vault widget out
-				// inside the saved-token row so its iframe does not overlap the
-				// "Use a new payment method" option) is not enqueued under v6, so
-				// ship the same rules here.
-				wp_register_style( 'ppcp-vault-component', false, array(), $asset['version'] );
-				wp_enqueue_style( 'ppcp-vault-component' );
-				wp_add_inline_style(
-					'ppcp-vault-component',
-					'.woocommerce-SavedPaymentMethods-token:has(#ppcp-vault-component){display:flex;align-items:center;gap:8px;}'
-					. '.woocommerce-SavedPaymentMethods-token:has(#ppcp-vault-component) #ppcp-vault-component{flex:1;overflow:hidden;}'
 				);
 			}
 		);

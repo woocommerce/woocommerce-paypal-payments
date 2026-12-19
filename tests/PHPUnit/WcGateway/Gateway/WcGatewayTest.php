@@ -447,6 +447,7 @@ class WcGatewayTest extends TestCase
 	 * @preserveGlobalState disabled
 	 * GIVEN the current WC session has `ppcp_vault_component_order` set
 	 *   AND a saved PayPal payment token id was also posted along with the checkout
+	 *   AND the posted PayPal order id is the one the Vault Component created
 	 * WHEN process_payment() runs
 	 * THEN the saved-token capture path is skipped and the order is processed through
 	 *   the normal PayPal order flow
@@ -454,6 +455,7 @@ class WcGatewayTest extends TestCase
 	public function test_process_payment_skips_saved_token_capture_when_vault_component_order_flag_is_set(): void {
 		$orderId = 1;
 		$_POST['wc-ppcp-gateway-payment-token'] = '99';
+		$_POST['paypal_order_id'] = 'PAYPAL-VAULT-ORDER-1';
 
 		$wcOrder = Mockery::mock(\WC_Order::class);
 		$wcOrder->shouldReceive('get_customer_id')->andReturn(1);
@@ -552,6 +554,81 @@ class WcGatewayTest extends TestCase
 		$result = $testee->process_payment($orderId);
 
 		$this->assertEquals('failure', $result['result']);
+	}
+
+	/**
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 * GIVEN the buyer opened the Vault Component paysheet, so the session flags the created order
+	 *   AND the buyer did not approve it, so no PayPal order id, or a different one, is posted
+	 *   AND a saved PayPal payment token id was posted with the checkout
+	 * WHEN process_payment() runs
+	 * THEN the stale flag is cleared
+	 * AND the saved token is charged through a new PayPal order
+	 *
+	 * @dataProvider unapproved_vault_component_order_provider
+	 */
+	public function test_process_payment_charges_saved_token_when_vault_component_order_was_not_approved(?string $posted_paypal_order_id): void {
+		$orderId = 1;
+		$_POST['wc-ppcp-gateway-payment-token'] = '99';
+		if (null !== $posted_paypal_order_id) {
+			$_POST['paypal_order_id'] = $posted_paypal_order_id;
+		}
+
+		$wcOrder = Mockery::mock(\WC_Order::class);
+		$wcOrder->shouldReceive('get_customer_id')->andReturn(1);
+		$wcOrder->shouldReceive('get_meta')->andReturn('');
+		$wcOrder->shouldReceive('get_id')->andReturn($orderId);
+		$wcOrder->shouldReceive('update_status')->andReturn(true);
+
+		when('get_current_user_id')->justReturn(1);
+		when('wc_add_notice')->justReturn(null);
+		when('wc_get_checkout_url')->justReturn('http://example.com/checkout');
+		when('is_checkout_pay_page')->justReturn(false);
+		expect('wc_get_order')->with($orderId)->andReturn($wcOrder);
+
+		$payment_token = Mockery::mock(\WC_Payment_Token::class);
+		$payment_token->shouldReceive('get_id')->andReturn(99);
+		$payment_token->shouldReceive('get_token')->andReturn('vault-token-abc');
+
+		$tokens_alias = Mockery::mock('alias:WC_Payment_Tokens');
+		$tokens_alias->shouldReceive('get_customer_tokens')->with(1)->andReturn([$payment_token]);
+
+		$this->capturePayPalPayment
+			->shouldReceive('create_order')
+			->once()
+			->with('vault-token-abc', $wcOrder, 'paypal')
+			->andThrow(new PayPalRuntimeException('capture failed'));
+
+		$this->sessionHandler->shouldReceive('destroy_session_data');
+
+		$flag_writes = [];
+		$session = Mockery::mock(\WC_Session::class);
+		$session->shouldReceive('get')->with('ppcp_vault_component_order')->andReturn('PAYPAL-VAULT-ORDER-1');
+		$session->shouldReceive('get')->andReturn(null);
+		$session->shouldReceive('set')->andReturnUsing(
+			static function (string $key, $value) use (&$flag_writes): void {
+				if ('ppcp_vault_component_order' === $key) {
+					$flag_writes[] = $value;
+				}
+			}
+		);
+		$woocommerce = Mockery::mock(\WooCommerce::class);
+		$woocommerce->session = $session;
+		when('WC')->justReturn($woocommerce);
+
+		$result = $this->createGateway()->process_payment($orderId);
+
+		$this->assertSame('failure', $result['result']);
+		$this->assertSame(null, $flag_writes[0]);
+	}
+
+	public function unapproved_vault_component_order_provider(): array {
+		return [
+			'no PayPal order id posted'            => [null],
+			'empty PayPal order id posted'         => [''],
+			'different PayPal order id posted'     => ['PAYPAL-OTHER-ORDER'],
+		];
 	}
 
 	/**

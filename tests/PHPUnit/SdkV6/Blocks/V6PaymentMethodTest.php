@@ -36,9 +36,6 @@ class V6PaymentMethodTest extends TestCase
             '1.0.0',
             $this->gateway,
             $this->card_gateway,
-            null,
-            null,
-            '',
             $place_order_enabled
         );
     }

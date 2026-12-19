@@ -19,7 +19,6 @@ import {
 	registerPaymentMethod,
 } from '@woocommerce/blocks-registry';
 import { createElement } from '@wordpress/element';
-import { useSelect } from '@wordpress/data';
 import { __, sprintf } from '@wordpress/i18n';
 import { loadSdkV6 } from './sdkLoader';
 import { checkEligibility, checkSubscriptionEligibility } from './eligibility';
@@ -28,10 +27,8 @@ import { V6WalletComponent } from './blocks/V6WalletComponent';
 import { V6ContinuationComponent } from './blocks/V6ContinuationComponent';
 import { V6CardFieldsComponent } from './blocks/V6CardFieldsComponent';
 import { V6EditorPreview } from './blocks/V6EditorPreview';
-// Reused as-is from the blocks module: renders the saved-PayPal vault approval
-// into the selected saved-token row (its own namespaced SDK, no v6 clash).
-import { PayPalSavedToken } from '@ppcp-blocks/Components/paypal-saved-token';
-// Reused for the same reason, so the regular PayPal row cannot drift from the
+import { V6SavedPayPalToken } from './blocks/V6SavedPayPalToken';
+// Reused from the blocks module so the regular PayPal row cannot drift from the
 // v5 one it exists to match.
 import { PaypalLabel } from '@ppcp-blocks/Components/paypal-label';
 import { PayPalPlaceOrderContent } from '@ppcp-blocks/Components/paypal-place-order-content';
@@ -512,7 +509,7 @@ if ( config?.card_fields?.enabled && ! config.continuation ) {
 // Either alone is enough to register; in continuation mode the branch at the top
 // of this file owns the name instead.
 const savedPayPalEligible =
-	Boolean( config?.vault_component?.is_eligible ) && ! config?.continuation;
+	Boolean( config?.saved_payment_methods ) && ! config?.continuation;
 const placeOrderEnabled =
 	Boolean( config?.place_order_enabled ) && ! config?.continuation;
 
@@ -560,37 +557,6 @@ const SavedTokenNote = () =>
 	);
 
 if ( savedPayPalEligible || placeOrderEnabled ) {
-	/**
-	 * The saved-PayPal row, with its free-trial state answered per render.
-	 *
-	 * PayPalSavedToken suppresses its Vault Component on a zero-total cart, which
-	 * would create a $0 order. It reads that from the config it is handed, so the
-	 * config is rebuilt per render against the live total.
-	 *
-	 * @param {Object} props - The props WooCommerce Blocks injects into a
-	 *                       saved-token component.
-	 * @return {Object} The wrapped saved-token element.
-	 */
-	const SavedPayPalToken = ( props ) => {
-		const total = useSelect( ( selectStore ) => {
-			const cartStore = selectStore( 'wc/store/cart' );
-
-			return amountFromCartTotals( cartStore?.getCartTotals?.() );
-		}, [] );
-
-		return createElement( PayPalSavedToken, {
-			...props,
-			config: {
-				scriptData: {
-					vault_component: config.vault_component,
-					is_free_trial_cart: isFreeTrialCart( config, total ),
-					client_id: config.vault_client_id,
-					script_attributes: config.script_attributes || {},
-				},
-			},
-		} );
-	};
-
 	// The props that differ between this row's two variants, so which belongs to
 	// which is one decision rather than a test per field.
 	let rowProps;
@@ -623,7 +589,9 @@ if ( savedPayPalEligible || placeOrderEnabled ) {
 
 	if ( savedPayPalEligible ) {
 		// WooCommerce Blocks injects the selected token plus event props here.
-		rowProps.savedTokenComponent = createElement( SavedPayPalToken );
+		rowProps.savedTokenComponent = createElement( V6SavedPayPalToken, {
+			config,
+		} );
 	}
 
 	registerPaymentMethod( {

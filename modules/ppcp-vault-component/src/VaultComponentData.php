@@ -19,6 +19,7 @@ use WooCommerce\PayPalCommerce\ApiClient\Exception\PayPalApiException;
 use WooCommerce\PayPalCommerce\ApiClient\Exception\RuntimeException;
 use WooCommerce\PayPalCommerce\VaultComponent\Authentication\VaultClientToken;
 use WooCommerce\PayPalCommerce\VaultComponent\Endpoint\CreateVaultOrderEndpoint;
+use WooCommerce\PayPalCommerce\VaultComponent\Endpoint\VaultClientTokenEndpoint;
 use WooCommerce\PayPalCommerce\WcGateway\Gateway\PayPalGateway;
 use WooCommerce\PayPalCommerce\WcPaymentTokens\PaymentTokenPayPal;
 
@@ -47,26 +48,12 @@ class VaultComponentData {
 	 * @return array
 	 */
 	public function add_localized_data( array $localized_script_data ): array {
-		if ( ! is_user_logged_in() ) {
+		$primary_token = $this->primary_paypal_token();
+		if ( ! $primary_token ) {
 			return $localized_script_data;
 		}
 
-		$customer_id = get_current_user_id();
-		$wc_tokens   = WC_Payment_Tokens::get_customer_tokens( $customer_id, PayPalGateway::ID );
-
-		$paypal_tokens = array_filter(
-			$wc_tokens,
-			static function ( $token ) {
-				return $token instanceof PaymentTokenPayPal;
-			}
-		);
-
-		if ( empty( $paypal_tokens ) ) {
-			return $localized_script_data;
-		}
-
-		$primary_token = reset( $paypal_tokens );
-		$vault_id      = (string) $primary_token->get_token();
+		$vault_id = (string) $primary_token->get_token();
 
 		$localized_script_data['vault_component'] = array(
 			'is_eligible' => true,
@@ -91,6 +78,53 @@ class VaultComponentData {
 		}
 
 		return $localized_script_data;
+	}
+
+	/**
+	 * The saved-payment-methods configuration for the SDK v6 front end, or an empty
+	 * array for guests and buyers without a saved PayPal token. Carries no client
+	 * token: the browser requests one when it renders the component.
+	 *
+	 * @return array{wc_token_id?: string, ajax?: array<string, array{endpoint: string, nonce: string}>}
+	 */
+	public function sdk_v6_data(): array {
+		$primary_token = $this->primary_paypal_token();
+		if ( ! $primary_token ) {
+			return array();
+		}
+
+		return array(
+			'wc_token_id' => (string) $primary_token->get_id(),
+			'ajax'        => array(
+				'client_token' => array(
+					'endpoint' => \WC_AJAX::get_endpoint( VaultClientTokenEndpoint::ENDPOINT ),
+					'nonce'    => wp_create_nonce( VaultClientTokenEndpoint::nonce() ),
+				),
+				'create_order' => array(
+					'endpoint' => \WC_AJAX::get_endpoint( CreateVaultOrderEndpoint::ENDPOINT ),
+					'nonce'    => wp_create_nonce( CreateVaultOrderEndpoint::nonce() ),
+				),
+			),
+		);
+	}
+
+	/**
+	 * The current buyer's saved PayPal token that the vault component shows: the first
+	 * one, or null for guests and buyers without one.
+	 */
+	public function primary_paypal_token(): ?PaymentTokenPayPal {
+		if ( ! is_user_logged_in() ) {
+			return null;
+		}
+
+		$wc_tokens = WC_Payment_Tokens::get_customer_tokens( get_current_user_id(), PayPalGateway::ID );
+		foreach ( $wc_tokens as $token ) {
+			if ( $token instanceof PaymentTokenPayPal ) {
+				return $token;
+			}
+		}
+
+		return null;
 	}
 
 	/**
