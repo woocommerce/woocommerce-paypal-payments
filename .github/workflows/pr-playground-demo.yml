@@ -24,7 +24,7 @@ jobs:
       plugin_version: ${{ steps.version.outputs.plugin_version }}
       has_build: ${{ steps.fetch.outputs.has_build }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set plugin version and artifact name
         id: version
@@ -151,7 +151,7 @@ jobs:
       issues: write
       pull-requests: write
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Create or update PR playground comment
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
