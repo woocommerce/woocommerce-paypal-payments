@@ -40,9 +40,17 @@
     "e2e:test:shard:settings:smoke": "npx playwright test --project \"shard:settings\" --grep \"@Smoke\"",
     "e2e:test:shard:settings:critical": "npx playwright test --project \"shard:settings\" --grep \"@Critical\"",
 
-    "e2e:test:shard:transaction-usa": "npx playwright test --project \"shard:transaction-usa\"",
-    "e2e:test:shard:transaction-usa:smoke": "npx playwright test --project \"shard:transaction-usa\" --grep \"@Smoke\"",
-    "e2e:test:shard:transaction-usa:critical": "npx playwright test --project \"shard:transaction-usa\" --grep \"@Critical\"",
+    "e2e:test:shard:transaction-usa-paypal": "npx playwright test --project \"shard:transaction-usa-paypal\"",
+    "e2e:test:shard:transaction-usa-paypal:smoke": "npx playwright test --project \"shard:transaction-usa-paypal\" --grep \"@Smoke\"",
+    "e2e:test:shard:transaction-usa-paypal:critical": "npx playwright test --project \"shard:transaction-usa-paypal\" --grep \"@Critical\"",
+
+    "e2e:test:shard:transaction-usa-pay-later": "npx playwright test --project \"shard:transaction-usa-pay-later\"",
+    "e2e:test:shard:transaction-usa-pay-later:smoke": "npx playwright test --project \"shard:transaction-usa-pay-later\" --grep \"@Smoke\" --pass-with-no-tests",
+    "e2e:test:shard:transaction-usa-pay-later:critical": "npx playwright test --project \"shard:transaction-usa-pay-later\" --grep \"@Critical\"",
+
+    "e2e:test:shard:transaction-usa-cards": "npx playwright test --project \"shard:transaction-usa-cards\"",
+    "e2e:test:shard:transaction-usa-cards:smoke": "npx playwright test --project \"shard:transaction-usa-cards\" --grep \"@Smoke\"",
+    "e2e:test:shard:transaction-usa-cards:critical": "npx playwright test --project \"shard:transaction-usa-cards\" --grep \"@Critical\"",
 
     "e2e:test:shard:transaction-mexico": "npx playwright test --project \"shard:transaction-mexico\"",
     "e2e:test:shard:transaction-mexico:smoke": "npx playwright test --project \"shard:transaction-mexico\" --grep \"@Smoke\"",

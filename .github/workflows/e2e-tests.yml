@@ -19,7 +19,9 @@ on:
           - shard:plugin-foundation
           - shard:onboarding
           - shard:settings
-          - shard:transaction-usa
+          - shard:transaction-usa-paypal
+          - shard:transaction-usa-pay-later
+          - shard:transaction-usa-cards
           - shard:transaction-mexico
           - shard:transaction-germany
           - shard:refund
@@ -101,7 +103,9 @@ jobs:
             plugin-foundation
             onboarding
             settings
-            transaction-usa
+            transaction-usa-paypal
+            transaction-usa-pay-later
+            transaction-usa-cards
             transaction-mexico
             transaction-germany
             refund

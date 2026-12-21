@@ -207,10 +207,25 @@ export default defineConfig< BaseExtend >( {
 			dependencies: [ 'setup-woocommerce' ],
 			testMatch: /03-plugin-settings\/.*\.spec\.ts/,
 		},
+		// transaction-usa split by payment method in the title (block and classic pages together)
 		{
-			name: 'shard:transaction-usa',
+			name: 'shard:transaction-usa-paypal',
 			dependencies: [ 'setup-transaction-usa' ],
 			testMatch: /05-transactions\/transaction-usa.*\.spec\.ts/,
+			grep: / - PayPal - /,
+		},
+		{
+			name: 'shard:transaction-usa-pay-later',
+			dependencies: [ 'setup-transaction-usa' ],
+			testMatch: /05-transactions\/transaction-usa.*\.spec\.ts/,
+			grep: / - Pay Later - /,
+		},
+		{
+			// ACDC, Fastlane, Google Pay
+			name: 'shard:transaction-usa-cards',
+			dependencies: [ 'setup-transaction-usa' ],
+			testMatch: /05-transactions\/transaction-usa.*\.spec\.ts/,
+			grepInvert: / - (PayPal|Pay Later) - /,
 		},
 		{
 			name: 'shard:transaction-mexico',
