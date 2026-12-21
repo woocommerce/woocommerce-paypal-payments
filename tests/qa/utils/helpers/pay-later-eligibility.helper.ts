@@ -32,6 +32,8 @@ const readPageConfig = async ( response: Response ) => {
 				path: location.pathname,
 				classic: pick( classic ),
 				block: pick( block ),
+				// Runtime values from the e2e-snippets plugin (CI only)
+				runtime: w.ppcpQaDebug ?? null,
 			};
 		} );
 	} catch ( error ) {
