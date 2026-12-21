@@ -11,7 +11,7 @@ use WooCommerce\PayPalCommerce\StoreSync\Enums\ContextShippingIssue;
  *
  * All props are optional and included in to_array() only when set.
  */
-class ShippingErrorContext extends IssueContext {
+class ShippingErrorContext extends \WooCommerce\PayPalCommerce\StoreSync\Validation\Context\IssueContext {
 
 	public static function create_missing_shipping_address(): self {
 		return new self( ContextShippingIssue::MISSING_SHIPPING_ADDRESS );

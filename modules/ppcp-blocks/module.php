@@ -9,6 +9,6 @@ declare(strict_types=1);
 
 namespace WooCommerce\PayPalCommerce\Blocks;
 
-return static function (): BlocksModule {
-	return new BlocksModule();
+return static function (): \WooCommerce\PayPalCommerce\Blocks\BlocksModule {
+	return new \WooCommerce\PayPalCommerce\Blocks\BlocksModule();
 };

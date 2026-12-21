@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace WooCommerce\PayPalCommerce\Vendor\Inpsyde\Modularity\Properties;
 
-class PluginProperties extends BaseProperties
+class PluginProperties extends \WooCommerce\PayPalCommerce\Vendor\Inpsyde\Modularity\Properties\BaseProperties
 {
     // Custom properties for Plugins
     public const PROP_NETWORK = 'network';
@@ -40,7 +40,7 @@ class PluginProperties extends BaseProperties
      * @param string $pluginMainFile
      * @return PluginProperties
      */
-    public static function new(string $pluginMainFile): PluginProperties
+    public static function new(string $pluginMainFile): \WooCommerce\PayPalCommerce\Vendor\Inpsyde\Modularity\Properties\PluginProperties
     {
         return new self($pluginMainFile);
     }
@@ -59,7 +59,7 @@ class PluginProperties extends BaseProperties
         // @see https://core.trac.wordpress.org/ticket/49965
         // @see https://core.trac.wordpress.org/ticket/34114
         $pluginData = (array) get_plugin_data($pluginMainFile, false, false);
-        $properties = Properties::DEFAULT_PROPERTIES;
+        $properties = \WooCommerce\PayPalCommerce\Vendor\Inpsyde\Modularity\Properties\Properties::DEFAULT_PROPERTIES;
 
         // Map pluginData to internal structure.
         foreach (self::HEADERS as $key => $pluginDataKey) {

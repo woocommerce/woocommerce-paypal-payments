@@ -100,8 +100,8 @@ class PaymentToken {
 	/**
 	 * Returns the PaymentSource object.
 	 */
-	public function to_payment_source(): PaymentSource {
-		return new PaymentSource(
+	public function to_payment_source(): \WooCommerce\PayPalCommerce\ApiClient\Entity\PaymentSource {
+		return new \WooCommerce\PayPalCommerce\ApiClient\Entity\PaymentSource(
 			'token',
 			(object) $this->to_array()
 		);

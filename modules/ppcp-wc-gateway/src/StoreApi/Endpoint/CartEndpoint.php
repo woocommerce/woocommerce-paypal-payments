@@ -5,7 +5,7 @@ declare( strict_types=1 );
 namespace WooCommerce\PayPalCommerce\WcGateway\StoreApi\Endpoint;
 
 use Exception;
-use Psr\Log\LoggerInterface;
+use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
 use WooCommerce\PayPalCommerce\ApiClient\Endpoint\RequestTrait;
 use WooCommerce\PayPalCommerce\WcGateway\StoreApi\Entity\CartResponse;
 use WooCommerce\PayPalCommerce\WcGateway\StoreApi\Factory\CartFactory;

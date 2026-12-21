@@ -30,17 +30,17 @@ class AbilitiesRegistrar {
 	 * @deprecated 4.1.0 Use AbilityNames::CATEGORY_SLUG. Kept as an alias so
 	 *             external code reading this constant keeps working.
 	 */
-	public const CATEGORY_SLUG = AbilityNames::CATEGORY_SLUG;
+	public const CATEGORY_SLUG = \WooCommerce\PayPalCommerce\Abilities\AbilityNames::CATEGORY_SLUG;
 
 	/**
 	 * The ::class constants don't autoload; they resolve only when Woo's loader
 	 * iterates them on WC 10.9+.
 	 */
 	private const ABILITY_CLASSES = array(
-		Domain\GetConnectionStatus::class,
-		Domain\GetPaymentMethods::class,
-		Domain\GetOrderTracking::class,
-		Domain\GetPaypalOrder::class,
+		\WooCommerce\PayPalCommerce\Abilities\Domain\GetConnectionStatus::class,
+		\WooCommerce\PayPalCommerce\Abilities\Domain\GetPaymentMethods::class,
+		\WooCommerce\PayPalCommerce\Abilities\Domain\GetOrderTracking::class,
+		\WooCommerce\PayPalCommerce\Abilities\Domain\GetPaypalOrder::class,
 	);
 
 	/**

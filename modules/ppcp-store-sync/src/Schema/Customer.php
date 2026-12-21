@@ -14,12 +14,12 @@ use WooCommerce\PayPalCommerce\StoreSync\Validation\StoreValidation;
 /**
  * @see CustomerTest - Unit tests for this class.
  */
-class Customer extends AgenticSchema {
+class Customer extends \WooCommerce\PayPalCommerce\StoreSync\Schema\AgenticSchema {
 	private ?string $email_address = null;
 
-	private ?CustomerName $name = null;
+	private ?\WooCommerce\PayPalCommerce\StoreSync\Schema\CustomerName $name = null;
 
-	private ?CustomerPhone $phone = null;
+	private ?\WooCommerce\PayPalCommerce\StoreSync\Schema\CustomerPhone $phone = null;
 
 	protected function parse_fields( array $input, StoreValidation $validation ): void {
 		// Reset all fields.
@@ -42,14 +42,14 @@ class Customer extends AgenticSchema {
 			}
 		}
 		if ( isset( $input['name'] ) && is_array( $input['name'] ) ) {
-			$this->name = CustomerName::from_array(
+			$this->name = \WooCommerce\PayPalCommerce\StoreSync\Schema\CustomerName::from_array(
 				$input['name'],
 				$validation,
 				$this->field( 'name' )
 			);
 		}
 		if ( isset( $input['phone'] ) && is_array( $input['phone'] ) ) {
-			$this->phone = CustomerPhone::from_array(
+			$this->phone = \WooCommerce\PayPalCommerce\StoreSync\Schema\CustomerPhone::from_array(
 				$input['phone'],
 				$validation,
 				$this->field( 'phone' )
@@ -61,11 +61,11 @@ class Customer extends AgenticSchema {
 		return $this->email_address ?? $default;
 	}
 
-	public function name( ?CustomerName $default = null ): ?CustomerName {
+	public function name( ?\WooCommerce\PayPalCommerce\StoreSync\Schema\CustomerName $default = null ): ?\WooCommerce\PayPalCommerce\StoreSync\Schema\CustomerName {
 		return $this->name ?? $default;
 	}
 
-	public function phone( ?CustomerPhone $default = null ): ?CustomerPhone {
+	public function phone( ?\WooCommerce\PayPalCommerce\StoreSync\Schema\CustomerPhone $default = null ): ?\WooCommerce\PayPalCommerce\StoreSync\Schema\CustomerPhone {
 		return $this->phone ?? $default;
 	}
 

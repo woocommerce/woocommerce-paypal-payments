@@ -9,6 +9,6 @@ declare(strict_types=1);
 
 namespace WooCommerce\PayPalCommerce\Axo;
 
-return static function (): AxoModule {
-	return new AxoModule();
+return static function (): \WooCommerce\PayPalCommerce\Axo\AxoModule {
+	return new \WooCommerce\PayPalCommerce\Axo\AxoModule();
 };

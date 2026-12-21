@@ -5,7 +5,7 @@ declare( strict_types = 1 );
 namespace WooCommerce\PayPalCommerce\StoreSync\Ingestion;
 
 use RuntimeException;
-use Psr\Log\LoggerInterface;
+use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
 use JsonException;
 use WooCommerce\PayPalCommerce\StoreSync\Helper\ProductManager;
 
@@ -26,7 +26,7 @@ class SyncJob {
 	private string $api_endpoint;
 	private string $merchant_store_url;
 	private ProductManager $product_manager;
-	private ProductFilter $product_filter;
+	private \WooCommerce\PayPalCommerce\StoreSync\Ingestion\ProductFilter $product_filter;
 
 	public function __construct(
 		string $api_endpoint,
@@ -34,7 +34,7 @@ class SyncJob {
 		array $product_ids,
 		LoggerInterface $logger,
 		ProductManager $product_manager,
-		ProductFilter $product_filter
+		\WooCommerce\PayPalCommerce\StoreSync\Ingestion\ProductFilter $product_filter
 	) {
 
 		$this->api_endpoint       = $api_endpoint;
@@ -56,7 +56,7 @@ class SyncJob {
 		);
 
 		// Transform products into DTOs.
-		$payload_container = new ProductsPayload(
+		$payload_container = new \WooCommerce\PayPalCommerce\StoreSync\Ingestion\ProductsPayload(
 			$this->merchant_store_url,
 			$this->product_ids,
 			$this->product_manager
@@ -85,7 +85,7 @@ class SyncJob {
 		$body = array(
 			'merchant_url' => $this->merchant_store_url,
 			'products'     => array_map(
-				static fn( ProductDTO $product ): array => $product->to_array(),
+				static fn( \WooCommerce\PayPalCommerce\StoreSync\Ingestion\ProductDTO $product ): array => $product->to_array(),
 				$products
 			),
 		);

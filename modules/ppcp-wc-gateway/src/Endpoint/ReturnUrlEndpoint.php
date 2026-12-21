@@ -10,7 +10,7 @@ declare(strict_types=1);
 namespace WooCommerce\PayPalCommerce\WcGateway\Endpoint;
 
 use DomainException;
-use Psr\Log\LoggerInterface;
+use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
 use Exception;
 use WooCommerce\PayPalCommerce\ApiClient\Endpoint\OrderEndpoint;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\Order;
@@ -65,7 +65,7 @@ class ReturnUrlEndpoint {
 	 */
 	protected ReturnUrlSecret $return_url_secret;
 
-	private CompletedReturnSession $completed_return_session;
+	private \WooCommerce\PayPalCommerce\WcGateway\Endpoint\CompletedReturnSession $completed_return_session;
 
 	/**
 	 * Holds the moment at which an update bound return-URL secrets to new orders.
@@ -99,7 +99,7 @@ class ReturnUrlEndpoint {
 		SessionHandler $session_handler,
 		LoggerInterface $logger,
 		OrderProcessor $order_processor,
-		CompletedReturnSession $completed_return_session,
+		\WooCommerce\PayPalCommerce\WcGateway\Endpoint\CompletedReturnSession $completed_return_session,
 		?ReturnUrlSecret $return_url_secret = null
 	) {
 		$this->gateway                  = $gateway;

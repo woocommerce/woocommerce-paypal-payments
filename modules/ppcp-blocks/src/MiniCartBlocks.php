@@ -49,7 +49,7 @@ class MiniCartBlocks {
 		self::register_block( $c );
 
 		$hooked_blocks_registrar = $c->get( 'blocks.mini-cart-hooked-blocks-registrar' );
-		assert( $hooked_blocks_registrar instanceof HookedBlocksRegistrar );
+		assert( $hooked_blocks_registrar instanceof \WooCommerce\PayPalCommerce\Blocks\HookedBlocksRegistrar );
 		$hooked_blocks_registrar->register();
 	}
 
@@ -61,7 +61,7 @@ class MiniCartBlocks {
 	 * @return array{sdkV6: ?array, buttonStyle: ?array}
 	 */
 	private static function sdk_v6_preview_data( ContainerInterface $c ): array {
-		$sdk_v6 = SdkV6EditorPreview::config( $c );
+		$sdk_v6 = \WooCommerce\PayPalCommerce\Blocks\SdkV6EditorPreview::config( $c );
 		if ( null === $sdk_v6 || ! $c->has( 'sdk-v6.button-style-mapper' ) ) {
 			return array(
 				'sdkV6'       => null,
@@ -128,7 +128,7 @@ class MiniCartBlocks {
 			array(
 				'render_callback' => static function ( array $attributes ) use ( $c ): string {
 					$renderer = $c->get( 'blocks.mini-cart-buttons-renderer' );
-					assert( $renderer instanceof MiniCartSmartButtonsRenderer );
+					assert( $renderer instanceof \WooCommerce\PayPalCommerce\Blocks\MiniCartSmartButtonsRenderer );
 					return $renderer->render( $attributes, $c );
 				},
 			)

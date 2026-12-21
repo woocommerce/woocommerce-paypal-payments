@@ -6,7 +6,7 @@ namespace WooCommerce\PayPalCommerce\StoreSync\Ingestion;
 
 use Automattic\WooCommerce\Enums\ProductStatus;
 use Automattic\WooCommerce\Enums\ProductType;
-use Psr\Log\LoggerInterface;
+use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
 use WC_Product;
 
 /**

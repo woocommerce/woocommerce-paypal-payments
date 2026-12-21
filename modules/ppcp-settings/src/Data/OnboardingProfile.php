@@ -20,7 +20,7 @@ use RuntimeException;
  * This profile impacts the onboarding wizard and help to apply default
  * settings. The details here should not be used outside the onboarding process.
  */
-class OnboardingProfile extends AbstractDataModel {
+class OnboardingProfile extends \WooCommerce\PayPalCommerce\Settings\Data\AbstractDataModel {
 
 	/**
 	 * Option key where profile details are stored.
