@@ -517,7 +517,7 @@ class PayPalGateway extends \WC_Payment_Gateway {
 			&& ! $this->subscription_helper->paypal_plan_id_from_cart()
 		) {
 			$ppcp_guest_payment_for_free_trial = WC()->session->get( 'ppcp_guest_payment_for_free_trial' ) ?? null;
-			if ( is_object( $ppcp_guest_payment_for_free_trial ) ) {
+			if ( $ppcp_guest_payment_for_free_trial instanceof \stdClass ) {
 				$customer_id = (string) ( $ppcp_guest_payment_for_free_trial->customer->id ?? '' );
 				try {
 					$this->vault_customer_ownership->assign_for_order( $wc_order, $customer_id );
