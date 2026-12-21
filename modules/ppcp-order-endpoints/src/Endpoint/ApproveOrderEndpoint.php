@@ -57,11 +57,6 @@ class ApproveOrderEndpoint implements EndpointInterface {
 	 */
 	private $api_endpoint;
 
-	/**
-	 * The 3d secure helper object.
-	 *
-	 * @var ThreeDSecure
-	 */
 	private ThreeDSecure $three_d_secure;
 
 	private SettingsProvider $settings_provider;
