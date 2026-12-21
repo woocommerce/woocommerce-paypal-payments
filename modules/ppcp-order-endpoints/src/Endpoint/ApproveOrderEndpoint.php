@@ -62,7 +62,7 @@ class ApproveOrderEndpoint implements EndpointInterface {
 	 *
 	 * @var ThreeDSecure
 	 */
-	private $three_d_secure;
+	private ThreeDSecure $three_d_secure;
 
 	private SettingsProvider $settings_provider;
 
