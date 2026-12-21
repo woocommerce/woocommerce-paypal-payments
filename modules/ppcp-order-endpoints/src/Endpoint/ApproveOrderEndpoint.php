@@ -62,7 +62,7 @@ class ApproveOrderEndpoint implements EndpointInterface {
 	 *
 	 * @var ThreeDSecure
 	 */
-	private $threed_secure;
+	private $three_d_secure;
 
 	private SettingsProvider $settings_provider;
 
@@ -107,7 +107,7 @@ class ApproveOrderEndpoint implements EndpointInterface {
 		$this->request_data          = $request_data;
 		$this->api_endpoint          = $order_endpoint;
 		$this->session_handler       = $session_handler;
-		$this->threed_secure         = $three_d_secure;
+		$this->three_d_secure        = $three_d_secure;
 		$this->settings_provider     = $settings_provider;
 		$this->settings_model        = $settings_model;
 		$this->dcc_applies           = $dcc_applies;
@@ -287,10 +287,10 @@ class ApproveOrderEndpoint implements EndpointInterface {
 		 * we could drop the condition and always run proceed_with_order().
 		 */
 		if ( $order_status->is( OrderStatus::PAYER_ACTION_REQUIRED ) ) {
-			$proceed = $this->threed_secure->proceed_with_order( $order );
+			$proceed = $this->three_d_secure->proceed_with_order( $order );
 		} elseif ( 'card' === $source_name ) {
 			// For credit cards, we also check the 3DS response.
-			$proceed = $this->threed_secure->proceed_with_order( $order );
+			$proceed = $this->three_d_secure->proceed_with_order( $order );
 		}
 
 		// Handle the verification result based on the proceed value.
