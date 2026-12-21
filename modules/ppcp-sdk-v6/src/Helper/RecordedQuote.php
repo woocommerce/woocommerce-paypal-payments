@@ -16,7 +16,7 @@ namespace WooCommerce\PayPalCommerce\SdkV6\Helper;
 
 use WC_Order;
 
-class RecordedQuote extends SessionRecord {
+class RecordedQuote extends \WooCommerce\PayPalCommerce\SdkV6\Helper\SessionRecord {
 
 	protected const SESSION_KEY = 'ppcp_wallet_quoted_total';
 

@@ -10,18 +10,18 @@ class OXXOPaymentMethod extends AbstractPaymentMethodType {
 
 	private AssetGetter $asset_getter;
 	private string $version;
-	private OXXOGateway $gateway;
+	private \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\OXXOGateway $gateway;
 
 	public function __construct(
 		AssetGetter $asset_getter,
 		string $version,
-		OXXOGateway $gateway
+		\WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\OXXOGateway $gateway
 	) {
 		$this->asset_getter = $asset_getter;
 		$this->version      = $version;
 		$this->gateway      = $gateway;
 
-		$this->name = OXXOGateway::ID;
+		$this->name = \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\OXXOGateway::ID;
 	}
 
 	public function initialize(): void {}

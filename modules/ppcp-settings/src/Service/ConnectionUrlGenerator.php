@@ -11,7 +11,7 @@ namespace WooCommerce\PayPalCommerce\Settings\Service;
 
 use Exception;
 use RuntimeException;
-use Psr\Log\LoggerInterface;
+use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
 use WooCommerce\PayPalCommerce\ApiClient\Endpoint\PartnerReferrals;
 use WooCommerce\PayPalCommerce\ApiClient\Repository\PartnerReferralsData;
 use WooCommerce\WooCommerce\Logging\Logger\NullLogger;
@@ -40,7 +40,7 @@ class ConnectionUrlGenerator {
 	 *
 	 * @var OnboardingUrlManager
 	 */
-	protected OnboardingUrlManager $url_manager;
+	protected \WooCommerce\PayPalCommerce\Settings\Service\OnboardingUrlManager $url_manager;
 
 	/**
 	 * The logger
@@ -64,7 +64,7 @@ class ConnectionUrlGenerator {
 	public function __construct(
 		EnvironmentConfig $partner_referrals,
 		PartnerReferralsData $referrals_data,
-		OnboardingUrlManager $url_manager,
+		\WooCommerce\PayPalCommerce\Settings\Service\OnboardingUrlManager $url_manager,
 		?LoggerInterface $logger = null
 	) {
 		$this->partner_referrals = $partner_referrals;
@@ -146,7 +146,7 @@ class ConnectionUrlGenerator {
 	 *
 	 * @return string The cached URL, or an empty string if no URL is found.
 	 */
-	protected function try_get_from_cache( OnboardingUrl $onboarding_url, string $cache_key ): string {
+	protected function try_get_from_cache( \WooCommerce\PayPalCommerce\Settings\Service\OnboardingUrl $onboarding_url, string $cache_key ): string {
 		if ( $onboarding_url->load() ) {
 			$this->logger->debug( 'Loaded onboarding URL from cache: ' . $cache_key );
 
@@ -176,7 +176,7 @@ class ConnectionUrlGenerator {
 	 * @return string The generated URL.
 	 * @throws RuntimeException If the onboarding token or signup URL cannot be generated.
 	 */
-	protected function generate_new_url( bool $for_sandbox, array $products, array $flags, OnboardingUrl $onboarding_url, string $cache_key ): string {
+	protected function generate_new_url( bool $for_sandbox, array $products, array $flags, \WooCommerce\PayPalCommerce\Settings\Service\OnboardingUrl $onboarding_url, string $cache_key ): string {
 		$query_args = array( 'displayMode' => 'minibrowser' );
 		$onboarding_url->init();
 		$onboarding_token = $onboarding_url->onboarding_token();
@@ -223,7 +223,7 @@ class ConnectionUrlGenerator {
 	 * @param OnboardingUrl $onboarding_url The OnboardingUrl object.
 	 * @param string        $url            The URL to persist.
 	 */
-	protected function persist_url( OnboardingUrl $onboarding_url, string $url ): void {
+	protected function persist_url( \WooCommerce\PayPalCommerce\Settings\Service\OnboardingUrl $onboarding_url, string $url ): void {
 		$onboarding_url->set_onboarding_url( $url );
 		$onboarding_url->persist();
 	}

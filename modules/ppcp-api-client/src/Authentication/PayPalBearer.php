@@ -13,13 +13,13 @@ use WooCommerce\PayPalCommerce\ApiClient\Endpoint\RequestTrait;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\Token;
 use WooCommerce\PayPalCommerce\ApiClient\Exception\RuntimeException;
 use WooCommerce\PayPalCommerce\ApiClient\Helper\Cache;
-use Psr\Log\LoggerInterface;
+use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
 use WooCommerce\PayPalCommerce\Settings\Data\SettingsProvider;
 
 /**
  * Class PayPalBearer
  */
-class PayPalBearer implements Bearer {
+class PayPalBearer implements \WooCommerce\PayPalCommerce\ApiClient\Authentication\Bearer {
 
 	use RequestTrait;
 
@@ -72,7 +72,7 @@ class PayPalBearer implements Bearer {
 	 */
 	private $logger;
 
-	private TokenRateLimiter $rate_limiter;
+	private \WooCommerce\PayPalCommerce\ApiClient\Authentication\TokenRateLimiter $rate_limiter;
 
 	public function __construct(
 		Cache $cache,
@@ -81,7 +81,7 @@ class PayPalBearer implements Bearer {
 		string $secret,
 		LoggerInterface $logger,
 		?SettingsProvider $settings,
-		TokenRateLimiter $rate_limiter
+		\WooCommerce\PayPalCommerce\ApiClient\Authentication\TokenRateLimiter $rate_limiter
 	) {
 
 		$this->cache        = $cache;

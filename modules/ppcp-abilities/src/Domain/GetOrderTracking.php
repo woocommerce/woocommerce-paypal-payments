@@ -24,7 +24,7 @@ use WooCommerce\PayPalCommerce\Abilities\AbilityNames;
  *
  * @internal
  */
-class GetOrderTracking extends AbstractPpcpAbility implements AbilityDefinition {
+class GetOrderTracking extends \WooCommerce\PayPalCommerce\Abilities\Domain\AbstractPpcpAbility implements AbilityDefinition {
 
 	public static function get_name(): string {
 		return AbilityNames::GET_ORDER_TRACKING;

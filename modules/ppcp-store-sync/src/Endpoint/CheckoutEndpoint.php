@@ -15,7 +15,7 @@ use WC_Order;
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
-use Psr\Log\LoggerInterface;
+use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
 
 use WooCommerce\PayPalCommerce\StoreSync\Errors\AgenticError;
 use WooCommerce\PayPalCommerce\StoreSync\Validation\Context\PaymentErrorContext;
@@ -32,7 +32,7 @@ use WooCommerce\PayPalCommerce\StoreSync\StoreData\StorePayPalCart;
 /**
  * Checkout REST endpoint.
  */
-class CheckoutEndpoint extends AgenticRestEndpoint {
+class CheckoutEndpoint extends \WooCommerce\PayPalCommerce\StoreSync\Endpoint\AgenticRestEndpoint {
 
 	/**
 	 * The endpoint path following PayPal specs.

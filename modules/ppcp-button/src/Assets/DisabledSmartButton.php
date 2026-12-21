@@ -12,7 +12,7 @@ namespace WooCommerce\PayPalCommerce\Button\Assets;
 /**
  * Class DisabledSmartButton
  */
-class DisabledSmartButton implements SmartButtonInterface {
+class DisabledSmartButton implements \WooCommerce\PayPalCommerce\Button\Assets\SmartButtonInterface {
 
 	/**
 	 * Renders the necessary HTML.

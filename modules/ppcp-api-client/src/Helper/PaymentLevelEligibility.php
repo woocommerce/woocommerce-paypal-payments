@@ -14,9 +14,9 @@ use WooCommerce\PayPalCommerce\WcGateway\Gateway\CreditCardGateway;
 class PaymentLevelEligibility {
 
 	protected string $country;
-	protected CurrencyGetter $shop_currency;
+	protected \WooCommerce\PayPalCommerce\ApiClient\Helper\CurrencyGetter $shop_currency;
 
-	public function __construct( string $country, CurrencyGetter $shop_currency ) {
+	public function __construct( string $country, \WooCommerce\PayPalCommerce\ApiClient\Helper\CurrencyGetter $shop_currency ) {
 		$this->country       = $country;
 		$this->shop_currency = $shop_currency;
 	}

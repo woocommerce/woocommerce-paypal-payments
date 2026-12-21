@@ -9,7 +9,7 @@ declare(strict_types=1);
 
 namespace WooCommerce\PayPalCommerce\ApiClient\Endpoint;
 
-use Psr\Log\LoggerInterface;
+use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
 use stdClass;
 use WooCommerce\PayPalCommerce\ApiClient\Authentication\Bearer;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\PaymentSource;
@@ -21,7 +21,7 @@ use WooCommerce\PayPalCommerce\ApiClient\Exception\RuntimeException;
  */
 class PaymentMethodTokensEndpoint {
 
-	use RequestTrait;
+	use \WooCommerce\PayPalCommerce\ApiClient\Endpoint\RequestTrait;
 
 	/**
 	 * The host.

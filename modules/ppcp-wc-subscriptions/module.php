@@ -9,6 +9,6 @@ declare(strict_types=1);
 
 namespace WooCommerce\PayPalCommerce\WcSubscriptions;
 
-return static function (): WcSubscriptionsModule {
-	return new WcSubscriptionsModule();
+return static function (): \WooCommerce\PayPalCommerce\WcSubscriptions\WcSubscriptionsModule {
+	return new \WooCommerce\PayPalCommerce\WcSubscriptions\WcSubscriptionsModule();
 };

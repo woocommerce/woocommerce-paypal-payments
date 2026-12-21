@@ -47,7 +47,7 @@ class CancelController {
 	 */
 	public function __construct(
 		SessionHandler $session_handler,
-		CancelView $view,
+		\WooCommerce\PayPalCommerce\Session\Cancellation\CancelView $view,
 		Context $context
 	) {
 

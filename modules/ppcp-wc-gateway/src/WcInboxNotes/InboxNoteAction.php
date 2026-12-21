@@ -10,7 +10,7 @@ namespace WooCommerce\PayPalCommerce\WcGateway\WcInboxNotes;
 /**
  * An action that can be performed on a WooCommerce inbox note.
  */
-class InboxNoteAction implements InboxNoteActionInterface {
+class InboxNoteAction implements \WooCommerce\PayPalCommerce\WcGateway\WcInboxNotes\InboxNoteActionInterface {
 
 
 	protected string $name;

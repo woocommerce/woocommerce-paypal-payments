@@ -16,12 +16,12 @@ use WooCommerce\PayPalCommerce\StoreSync\Validation\StoreValidation;
 /**
  * @see ShippingOptionTest - Unit tests for this class.
  */
-class ShippingOption extends AgenticSchema {
+class ShippingOption extends \WooCommerce\PayPalCommerce\StoreSync\Schema\AgenticSchema {
 	private string $id = '';
 
 	private string $name = '';
 
-	private ?Money $price = null;
+	private ?\WooCommerce\PayPalCommerce\StoreSync\Schema\Money $price = null;
 
 	private bool $is_selected = false;
 
@@ -68,7 +68,7 @@ class ShippingOption extends AgenticSchema {
 		if ( ! isset( $input['price'] ) || ! is_array( $input['price'] ) ) {
 			$validation->add_missing_field( 'price', 'Please provide a shipping price' );
 		} else {
-			$this->price = Money::from_array( $input['price'], $validation );
+			$this->price = \WooCommerce\PayPalCommerce\StoreSync\Schema\Money::from_array( $input['price'], $validation );
 		}
 
 		// Required field: is_selected.
@@ -118,7 +118,7 @@ class ShippingOption extends AgenticSchema {
 		return $this->name;
 	}
 
-	public function price( ?Money $default = null ): ?Money {
+	public function price( ?\WooCommerce\PayPalCommerce\StoreSync\Schema\Money $default = null ): ?\WooCommerce\PayPalCommerce\StoreSync\Schema\Money {
 		return $this->price ?? $default;
 	}
 
