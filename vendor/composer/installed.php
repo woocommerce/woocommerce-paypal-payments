@@ -4,7 +4,7 @@
             'name' => 'woocommerce/woocommerce-paypal-payments',
             'pretty_version' => 'dev-develop',
             'version' => 'dev-develop',
-            'reference' => '6cfccf80ad2b71442c4003d3503fc27d5b8fdbf9',
+            'reference' => 'b2aed88283f89c7f80d82739cdf512c070e933da',
             'type' => 'wordpress-plugin',
             'install_path' => __DIR__ . '/../../',
             'aliases' => array(),
@@ -59,7 +59,7 @@
             'woocommerce/woocommerce-paypal-payments' => array(
                 'pretty_version' => 'dev-develop',
                 'version' => 'dev-develop',
-                'reference' => '6cfccf80ad2b71442c4003d3503fc27d5b8fdbf9',
+                'reference' => 'b2aed88283f89c7f80d82739cdf512c070e933da',
                 'type' => 'wordpress-plugin',
                 'install_path' => __DIR__ . '/../../',
                 'aliases' => array(),

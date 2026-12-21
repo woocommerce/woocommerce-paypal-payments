@@ -3,8 +3,8 @@
  * Plugin Name: WooCommerce PayPal Payments
  * Plugin URI:  https://woocommerce.com/products/woocommerce-paypal-payments/
  * Description: PayPal's latest complete payments processing solution. Accept PayPal, Pay Later, credit/debit cards, alternative digital wallets local payment types and bank accounts. Turn on only PayPal options or process a full suite of payment methods. Enable global transaction with extensive currency and country coverage.
- * Version: 4.2.3-alpha20261215+develop.242282e
- * SHA: 242282e95ae86e485ff2cc3c45f9138c36a38c5b
+ * Version: 4.2.3-alpha20261215+develop.7157161
+ * SHA: 7157161f979ff5b8cacd70572dea430c2b86e1d5
  * Author:      PayPal
  * Author URI:  https://paypal.com/
  * License:     GPL-2.0
