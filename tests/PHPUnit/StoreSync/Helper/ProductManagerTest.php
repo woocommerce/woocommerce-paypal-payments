@@ -15,15 +15,21 @@ use function Brain\Monkey\Functions\when;
  */
 class ProductManagerTest extends TestCase {
 
-	/**
-	 * @var ProductManager
-	 */
-	private $testee;
+	private ProductManager $testee;
+
+	private array $strip_tags_inputs = array();
 
 	public function setUp(): void {
 		parent::setUp();
 
-		when( 'wp_strip_all_tags' )->alias( 'strip_tags' );
+		$this->strip_tags_inputs = array();
+		when( 'wp_strip_all_tags' )->alias(
+			function ( $text ): string {
+				$this->strip_tags_inputs[] = $text;
+
+				return strip_tags( $text );
+			}
+		);
 
 		$this->testee = new ProductManager( Mockery::mock( StoreCurrencyValue::class ) );
 	}
@@ -107,5 +113,72 @@ class ProductManagerTest extends TestCase {
 			->andReturn( " \u{A0}\u{3000} \n" );
 
 		$this->assertSame( '', $this->testee->get_product_description( $product ) );
+	}
+
+	private function create_product_with_id( int $id ): WC_Product {
+		$product = Mockery::mock( WC_Product::class );
+		$product->allows( 'get_id' )->andReturn( $id );
+
+		return $product;
+	}
+
+	/**
+	 * GIVEN a product assigned to categories rendered by WooCommerce as HTML links
+	 * WHEN the product type is requested
+	 * THEN it is the plain category text with entities decoded and whitespace collapsed
+	 */
+	public function test_get_product_type_returns_plain_text_of_category_list(): void {
+		$product = $this->create_product_with_id( 42 );
+
+		when( 'wc_get_product_category_list' )->justReturn(
+			"  <a href=\"/c/a\" rel=\"tag\">Home &amp;\n  Garden</a>,\n\t<a href=\"/c/b\" rel=\"tag\">Tools</a>  "
+		);
+
+		$this->assertSame( 'Home & Garden, Tools', $this->testee->get_product_type( $product ) );
+	}
+
+	/**
+	 * GIVEN WooCommerce cannot return a category list for the product
+	 * WHEN the product type is requested
+	 * THEN it is an empty string
+	 * AND tag stripping only ever receives a string
+	 *
+	 * @dataProvider unusable_category_list_provider
+	 *
+	 * @param mixed $category_list
+	 */
+	public function test_get_product_type_returns_empty_string_when_category_list_is_not_a_string( $category_list ): void {
+		$product = $this->create_product_with_id( 42 );
+
+		when( 'wc_get_product_category_list' )->justReturn( $category_list );
+
+		$this->assertSame( '', $this->testee->get_product_type( $product ) );
+		$this->assertSame( array( '' ), $this->strip_tags_inputs );
+	}
+
+	public function unusable_category_list_provider(): array {
+		return array(
+			'product has no categories'     => array( false ),
+			'category taxonomy is missing'  => array( new \WP_Error( 'invalid_taxonomy', 'Invalid taxonomy.' ) ),
+		);
+	}
+
+	/**
+	 * GIVEN a filter that overrides the product type
+	 * WHEN the product type is requested
+	 * THEN the filter receives the computed text and the product
+	 * AND the filtered value is returned
+	 */
+	public function test_get_product_type_returns_value_from_filter(): void {
+		$product = $this->create_product_with_id( 42 );
+
+		when( 'wc_get_product_category_list' )->justReturn( '<a href="/c/a">Gadgets</a>' );
+
+		expectApplied( 'woocommerce_paypal_payments_store_sync_item_product_type' )
+			->once()
+			->with( 'Gadgets', $product )
+			->andReturn( 'Custom type' );
+
+		$this->assertSame( 'Custom type', $this->testee->get_product_type( $product ) );
 	}
 }
