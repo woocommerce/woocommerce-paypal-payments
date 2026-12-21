@@ -26,6 +26,7 @@ trait ProductPaymentSupportTrait {
 
 	protected function product_supports_payment( WC_Product $product ): bool {
 		$enable_button = ! $product->is_type( array( 'external', 'grouped' ) )
+				&& $product->is_purchasable()
 			&& $this->has_stock( $product )
 			&& ! $this->is_subscription_switch( $product );
 
