@@ -16,6 +16,7 @@ import {
  * Internal dependencies
  */
 import { PayPalApi, PcpApi, Utils } from '.';
+import { logPayLaterEligibility } from './helpers/pay-later-eligibility.helper';
 
 // PCP tabs
 import {
@@ -117,6 +118,11 @@ const test = base.extend< BaseExtend >( {
 
 		const page = await context.newPage();
 
+		// [Temporary] PCP-7300: remove together with the helper
+		const reportNoEligibilityCall = testInfo.title.includes( 'Pay Later' )
+			? logPayLaterEligibility( context, testInfo )
+			: undefined;
+
 		const record = shouldRecordScreencast( screencastOptions, testInfo );
 
 		if ( record ) {
@@ -139,6 +145,7 @@ const test = base.extend< BaseExtend >( {
 			);
 		}
 
+		reportNoEligibilityCall?.();
 		await page.close();
 		await context.close();
 	},
