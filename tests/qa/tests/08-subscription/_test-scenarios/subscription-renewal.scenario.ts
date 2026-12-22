@@ -408,9 +408,14 @@ export const testDuplicateRenewalWebhook = ( testOrder: ShopOrder ) => {
 				} );
 
 				let renewalCount: number;
+				// One sale, delivered twice
+				const saleId = `SALE-${ subscriptionId }-${ Date.now() }`;
 
 				await test.step( `Trigger one renewal`, async () => {
-					await pcpApi.triggerPayPalSubscriptionRenewal( subscriptionId );
+					await pcpApi.triggerPayPalSubscriptionRenewal(
+						subscriptionId,
+						saleId
+					);
 					renewalCount =
 						await pcpApi.getSubscriptionRenewalCount( subscriptionId );
 					expect( renewalCount, 'Assert one renewal order' ).toBe( 1 );
@@ -419,7 +424,8 @@ export const testDuplicateRenewalWebhook = ( testOrder: ShopOrder ) => {
 				await test.step( `Send the same webhook again`, async () => {
 					const response =
 						await pcpApi.sendPayPalSubscriptionRenewalWebhook(
-							subscriptionId
+							subscriptionId,
+							saleId
 						);
 					expect(
 						response.ok(),

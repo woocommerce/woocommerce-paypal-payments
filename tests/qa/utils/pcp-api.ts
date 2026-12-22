@@ -206,22 +206,26 @@ export class PcpApi extends WooCommerceApiBase {
 
 	/**
 	 * Sends a simulated PayPal PAYMENT.SALE.COMPLETED webhook for a PayPal subscription.
-	 * The same call twice is a re-delivery of the same event, as PayPal does on timeouts.
+	 * Each call is a new sale; pass the same saleId twice to re-deliver one event, as PayPal does on timeouts.
 	 *
 	 * @param subscriptionId
+	 * @param saleId
 	 */
-	sendPayPalSubscriptionRenewalWebhook = async ( subscriptionId: number ) => {
+	sendPayPalSubscriptionRenewalWebhook = async (
+		subscriptionId: number,
+		saleId = `SALE-${ subscriptionId }-${ Date.now() }`
+	) => {
 		const billingId =
 			await this.getPayPalSubscriptionBillingId( subscriptionId );
 		const subscription = await this.getSubscription( subscriptionId );
 
 		return await this.requestUtils.request.post( urls.payPalWebhook, {
 			data: {
-				id: 'NOT-IMPORTANT',
+				id: `WH-${ saleId }`,
 				event_type: 'PAYMENT.SALE.COMPLETED',
 				resource: {
 					billing_agreement_id: billingId,
-					id: 'NOT-IMPORTANT',
+					id: saleId,
 					// Send the subscription's total and currency as the sale amount.
 					amount: {
 						total: subscription.total,
@@ -235,11 +239,15 @@ export class PcpApi extends WooCommerceApiBase {
 	/**
 	 * Triggers PayPal Subscription Renewal process by mocking paypal webhook.
 	 * Sometimes it is required to send double request, so the retry
-	 * mechanism is implemented
+	 * mechanism is implemented. The resend re-delivers the same sale.
 	 *
 	 * @param subscriptionId
+	 * @param saleId
 	 */
-	triggerPayPalSubscriptionRenewal = async ( subscriptionId: number ) => {
+	triggerPayPalSubscriptionRenewal = async (
+		subscriptionId: number,
+		saleId = `SALE-${ subscriptionId }-${ Date.now() }`
+	) => {
 		const initialRenewalCount =
 			await this.getSubscriptionRenewalCount( subscriptionId );
 
@@ -249,8 +257,10 @@ export class PcpApi extends WooCommerceApiBase {
 		while ( ! isRenewalTriggered && i < 2 ) {
 			i++;
 
-			const response =
-				await this.sendPayPalSubscriptionRenewalWebhook( subscriptionId );
+			const response = await this.sendPayPalSubscriptionRenewalWebhook(
+				subscriptionId,
+				saleId
+			);
 
 			expect
 				.soft(
