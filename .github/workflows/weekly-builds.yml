@@ -98,6 +98,20 @@ jobs:
                 return null;
               } );
 
+            // A re-run of an older run must not replace a newer weekly build.
+            const weeklyTagRef = await orNullIfMissing( github.rest.git.getRef( { ...context.repo, ref: `tags/${ tag }` } ) );
+            if ( weeklyTagRef ) {
+              const comparison = await github.rest.repos.compareCommits( {
+                ...context.repo,
+                base: weeklyTagRef.data.object.sha,
+                head: context.sha,
+              } );
+              if ( comparison.data.status === 'behind' ) {
+                core.warning( `${ context.sha } is older than the current weekly build; nothing is published.` );
+                return;
+              }
+            }
+
             const release =
               ( await orNullIfMissing( github.rest.repos.getReleaseByTag( { ...context.repo, tag } ) ) )?.data ??
               ( await github.rest.repos.createRelease( {
