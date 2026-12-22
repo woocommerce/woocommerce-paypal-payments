@@ -2,7 +2,10 @@
  * External dependencies
  */
 import { defineConfig, devices, ViewportSize } from '@playwright/test';
-import { WpCliEnvType } from '@inpsyde/playwright-utils/build/@types/wp-cli';
+import {
+	WpCliEnvType,
+	WpEnvContainer,
+} from '@inpsyde/playwright-utils/build/@types/wp-cli';
 import dotenv from 'dotenv';
 import path from 'path';
 /**
@@ -98,6 +101,10 @@ export default defineConfig< BaseExtend >( {
 		cliConfig: {
 			envType: process.env.WPCLI_ENV_TYPE as WpCliEnvType,
 			path: process.env.WPCLI_PATH,
+			// Only used by wpenv: PCP tests run on the wp-env tests site
+			wpEnvContainer:
+				( process.env.WPCLI_WPENV_CONTAINER as WpEnvContainer ) ??
+				'tests-cli',
 			ssh: {
 				login: process.env.SSH_LOGIN,
 				host: process.env.SSH_HOST,
@@ -207,10 +214,25 @@ export default defineConfig< BaseExtend >( {
 			dependencies: [ 'setup-woocommerce' ],
 			testMatch: /03-plugin-settings\/.*\.spec\.ts/,
 		},
+		// transaction-usa split by payment method in the title (block and classic pages together)
 		{
-			name: 'shard:transaction-usa',
+			name: 'shard:transaction-usa-paypal',
 			dependencies: [ 'setup-transaction-usa' ],
 			testMatch: /05-transactions\/transaction-usa.*\.spec\.ts/,
+			grep: / - PayPal - /,
+		},
+		{
+			name: 'shard:transaction-usa-pay-later',
+			dependencies: [ 'setup-transaction-usa' ],
+			testMatch: /05-transactions\/transaction-usa.*\.spec\.ts/,
+			grep: / - Pay Later - /,
+		},
+		{
+			// ACDC, Fastlane, Google Pay
+			name: 'shard:transaction-usa-cards',
+			dependencies: [ 'setup-transaction-usa' ],
+			testMatch: /05-transactions\/transaction-usa.*\.spec\.ts/,
+			grepInvert: / - (PayPal|Pay Later) - /,
 		},
 		{
 			name: 'shard:transaction-mexico',
@@ -231,11 +253,36 @@ export default defineConfig< BaseExtend >( {
 			name: 'shard:vaulting',
 			dependencies: [ 'setup-vaulting' ],
 			testMatch: /07-vaulting\/.*\.spec\.ts/,
+			// Own shard for the Pay Now (express) tests below
+			grepInvert: /Pay Now (Enabled|Disabled)/,
+		},
+		{
+			// Split by title, not by file: the express keys have rows in several vaulting specs, and each key must stay in one shard (one Xray import)
+			name: 'shard:vaulting-express',
+			dependencies: [ 'setup-vaulting' ],
+			testMatch: /07-vaulting\/.*\.spec\.ts/,
+			grep: /Pay Now (Enabled|Disabled)/,
 		},
 		{
 			name: 'shard:subscription',
 			dependencies: [ 'setup-subscription' ],
 			testMatch: /08-subscription\/.*\.spec\.ts/,
+			// Own shards for the long specs below
+			testIgnore:
+				/08-subscription\/subscription-(express|manual-renewal)(-classic)?\.spec\.ts/,
+		},
+		{
+			name: 'shard:subscription-express',
+			dependencies: [ 'setup-subscription' ],
+			testMatch:
+				/08-subscription\/subscription-express(-classic)?\.spec\.ts/,
+		},
+		{
+			// Changes global settings (manual renewals on, vaulting off), so it runs on its own site in CI
+			name: 'shard:subscription-manual-renewal',
+			dependencies: [ 'setup-subscription' ],
+			testMatch:
+				/08-subscription\/subscription-manual-renewal(-classic)?\.spec\.ts/,
 		},
 		{
 			name: 'shard:transaction-international',

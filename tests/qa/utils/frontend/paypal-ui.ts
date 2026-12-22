@@ -17,7 +17,6 @@ import { ApmHostedCheckout } from './apm-hosted-checkout';
 // TODO: get resolution about OXXO voucher popup
 // import { OxxoVoucherPopup } from './oxxo-voucher-popup';
 import { PayPalApi } from '../paypal-api';
-import { sdkVersion } from '../helpers/sdk-version.helper';
 
 /**
  * Class for common dashboard locators, actions, assertions
@@ -38,12 +37,15 @@ export class PayPalUi {
 			.locator( '#payment-method' )
 			.locator( '.wc-block-components-radio-control' );
 
-	// "Place Order" or "Pay for order" or "Sign up now" button
+	// "Place Order", "Pay for order", "Sign up now" or "Renew subscription" (manual renewal on checkout) button
 	placeOrderButton = () =>
 		this.page
 			.getByRole( 'button', { name: 'Place order' } )
 			.or( this.page.getByRole( 'button', { name: 'Pay for order' } ) )
-			.or( this.page.getByRole( 'button', { name: 'Sign up now' } ) );
+			.or( this.page.getByRole( 'button', { name: 'Sign up now' } ) )
+			.or(
+				this.page.getByRole( 'button', { name: 'Renew subscription' } )
+			);
 
 	// Classic (and PCP) error notices, and block checkout error notices
 	errorNotice = () =>
@@ -57,47 +59,18 @@ export class PayPalUi {
 		this.page.locator(
 			'.wc-block-components-express-payment__event-buttons'
 		);
-	/** v5 (legacy): unified zoid iframe for My Account and checkout pages. */
-	payPalIframeV5 = () =>
-		this.page.frameLocator(
-			'#express-payment-method-ppcp-gateway-paypal .component-frame'
-		);
 	payPalButton = () =>
-		sdkVersion() === 'v5'
-			? this.payPalIframeV5().locator( '[data-funding-source="paypal"]' )
-			: this.page.locator(
-					'#express-payment-method-ppcp-gateway-paypal paypal-button, #ppc-button-ppcp-gateway-v6 paypal-button, #ppc-button-ppcp-gateway-save-payment-method paypal-button'
-			  );
-	/**
-	 * [Temporary] The express PayPal button on a native PayPal Subscription checkout
-	 * (SubscriptionHelper::resolve_subscription_mode() === subscriptions_api:
-	 * "Save PayPal and Venmo" is off and the cart holds a subscription).
-	 * SdkV6Manager::is_native_paypal_subscription_page() withholds the v6
-	 * module on such pages unconditionally, so unlike payPalButton() this
-	 * never depends on sdkVersion() / the sitewide v6 flag.
-	 */
-	nativeSubscriptionPayPalButton = () =>
-		this.payPalIframeV5().locator( '[data-funding-source="paypal"]' );
+		this.page.locator(
+			'#express-payment-method-ppcp-gateway-paypal paypal-button, #ppc-button-ppcp-gateway-v6 paypal-button, #ppc-button-ppcp-gateway-save-payment-method paypal-button'
+		);
 	payLaterButton = () =>
-		sdkVersion() === 'v5'
-			? this.page
-					.frameLocator(
-						'#express-payment-method-ppcp-gateway-paylater .component-frame'
-					)
-					.locator( '[data-funding-source="paylater"]' )
-			: this.page.locator(
-					'#express-payment-method-ppcp-gateway-paylater paypal-pay-later-button, #ppc-button-ppcp-gateway-v6 paypal-pay-later-button'
-			  );
+		this.page.locator(
+			'#express-payment-method-ppcp-gateway-paylater paypal-pay-later-button, #ppc-button-ppcp-gateway-v6 paypal-pay-later-button'
+		);
 	venmoButton = () =>
-		sdkVersion() === 'v5'
-			? this.page
-					.frameLocator(
-						'#express-payment-method-ppcp-gateway-venmo .component-frame'
-					)
-					.locator( '[data-funding-source="venmo"]' )
-			: this.page.locator(
-					'#express-payment-method-ppcp-gateway-venmo venmo-button, #ppc-button-ppcp-gateway-v6 venmo-button'
-			  );
+		this.page.locator(
+			'#express-payment-method-ppcp-gateway-venmo venmo-button, #ppc-button-ppcp-gateway-v6 venmo-button'
+		);
 
 	googlePayButton = () =>
 		this.page
@@ -119,20 +92,20 @@ export class PayPalUi {
 		} );
 	payPalVaultComponent = () =>
 		this.page.locator( '#ppcp-vault-component' );
+	// PayPal JS SDK scripts; the vault component loads its own v5 SDK under a namespace
+	sdkV6Script = () => this.page.locator( 'script[src*="/web-sdk/v6/"]' );
+	sdkV5Script = () =>
+		this.page.locator(
+			'script[src*="/sdk/js"]:not([data-namespace="ppcpVaultComponent"])'
+		);
+	vaultComponentSdkScript = () =>
+		this.page.locator( 'script[data-namespace="ppcpVaultComponent"]' );
 	// "You are currently paying with ..." notice on the review (Pay Now off) page
 	payPalCancelNotice = () => this.page.locator( '#ppcp-cancel' );
 
-	/** v5 (legacy): the Message component's zoid iframe. */
-	payLaterMessageIframeV5 = () =>
-		this.page.locator( 'iframe[title^="PayPal Message"]' ).first();
-
-	/** v6: the Message component's own custom element (no wrapping iframe). */
-	payLaterMessageElementV6 = () => this.page.locator( 'paypal-message' ).first();
-
+	// The Message component's own custom element (no wrapping iframe)
 	payLaterMessageContainer = () =>
-		sdkVersion() === 'v5'
-			? this.payLaterMessageIframeV5()
-			: this.payLaterMessageElementV6();
+		this.page.locator( 'paypal-message' ).first();
 
 	fastlaneContinueButton = () =>
 		this.page
@@ -186,48 +159,22 @@ export class PayPalUi {
 			has: this.acdcGateway(),
 		} );
 	acdcCardholderNameInput = () =>
-		sdkVersion() === 'v5'
-			? this.acdcContainer()
-					.frameLocator(
-						'[id^="zoid-paypal-card-name-field"] iframe[name^="__zoid__paypal_card_name_field__"]'
-					)
-					.locator( 'input.card-field-name' )
-			: this.acdcContainer().locator(
-					'.ppcp-sdk-v6-card-field--name input'
-			  );
+		this.acdcContainer().locator( '.ppcp-sdk-v6-card-field--name input' );
 	acdcCardNumberInput = () =>
-		sdkVersion() === 'v5'
-			? this.acdcContainer()
-					.frameLocator(
-						'[id^="zoid-paypal-card-number-field"] iframe[name^="__zoid__paypal_card_number_field__"]'
-					)
-					.locator( 'input.card-field-number' )
-			: this.acdcContainer()
-					.locator( '.ppcp-sdk-v6-card-field--number' )
-					.frameLocator( 'iframe[title="Number PayPal Card Field"]' )
-					.locator( 'input' );
+		this.acdcContainer()
+			.locator( '.ppcp-sdk-v6-card-field--number' )
+			.frameLocator( 'iframe[title="Number PayPal Card Field"]' )
+			.locator( 'input' );
 	acdcCardExpirationInput = () =>
-		sdkVersion() === 'v5'
-			? this.acdcContainer()
-					.frameLocator(
-						'[id^="zoid-paypal-card-expiry-field"] iframe[name^="__zoid__paypal_card_expiry_field__"]'
-					)
-					.locator( 'input.card-field-expiry' )
-			: this.acdcContainer()
-					.locator( '.ppcp-sdk-v6-card-field--expiry' )
-					.frameLocator( 'iframe[title="Expiry PayPal Card Field"]' )
-					.locator( 'input' );
+		this.acdcContainer()
+			.locator( '.ppcp-sdk-v6-card-field--expiry' )
+			.frameLocator( 'iframe[title="Expiry PayPal Card Field"]' )
+			.locator( 'input' );
 	acdcCardCvvInput = () =>
-		sdkVersion() === 'v5'
-			? this.acdcContainer()
-					.frameLocator(
-						'[id^="zoid-paypal-card-cvv-field"] iframe[name^="__zoid__paypal_card_cvv_field__"]'
-					)
-					.locator( 'input.card-field-cvv' )
-			: this.acdcContainer()
-					.locator( '.ppcp-sdk-v6-card-field--cvv' )
-					.frameLocator( 'iframe[title="Cvv PayPal Card Field"]' )
-					.locator( 'input' );
+		this.acdcContainer()
+			.locator( '.ppcp-sdk-v6-card-field--cvv' )
+			.frameLocator( 'iframe[title="Cvv PayPal Card Field"]' )
+			.locator( 'input' );
 	acdcSaveToAccountCheckbox = () =>
 		this.acdcContainer().locator( 'input[type="checkbox"]' );
 	acdcSavedCard = ( card: WooCommerce.CreditCard ) =>
@@ -308,42 +255,6 @@ export class PayPalUi {
 					await clickToContinue.waitFor( {
 						state: 'visible',
 					} );
-					await clickToContinue.click();
-				} catch {
-					// popup opened directly (normal case)
-				}
-			} )(),
-		] );
-
-		const popup = await popupPromise;
-		await popup.waitForLoadState();
-		return new PayPalPopup( popup );
-	}
-
-	/**
-	 * [Temporary] Clicks PayPal button to open popup - native PayPal Subscription checkout
-	 * variant (see nativeSubscriptionPayPalButton()). Temporary duplicate of
-	 * openPayPalPopup() with the locator swapped; consolidate once there's a
-	 * single reliable way to pick the right button for both cases.
-	 */
-	async openPayPalSubscriptionPopup(): Promise< PayPalPopup > {
-		const popupPromise = this.page.waitForEvent( 'popup', {
-			timeout: 20 * 1000,
-		} );
-		await expect(
-			this.nativeSubscriptionPayPalButton(),
-			'Assert PayPal button is visible'
-		).toBeVisible();
-		await this.nativeSubscriptionPayPalButton().click();
-		// Popup opens directly or PayPal shows "Click to Continue" overlay
-		await Promise.race( [
-			popupPromise,
-			( async () => {
-				try {
-					const clickToContinue = this.page.getByRole( 'link', {
-						name: 'Click to Continue',
-					} );
-					await clickToContinue.waitFor( { state: 'visible' } );
 					await clickToContinue.click();
 				} catch {
 					// popup opened directly (normal case)
@@ -443,12 +354,17 @@ export class PayPalUi {
 				if ( payment.isVaulted ) {
 					// pay with vaulted account
 					await this.completePayPalVaultedPayment( payment );
+					if ( ! isPayNowEnabled ) {
+						await this.assertReturnedToReview( gateway.title );
+					}
 					break;
 				}
 
-				popup = isPayPalSubscription
-					? await this.openPayPalSubscriptionPopup()
-					: await this.openPayPalPopup();
+				if ( isPayPalSubscription ) {
+					// Native PayPal Subscriptions run on SDK v6 since PCP-6860
+					await this.assertPageSdk( 'v6' );
+				}
+				popup = await this.openPayPalPopup();
 				// pay with given PayPal account
 				await popup.completePayPalPayment( payPalAccount );
 				// PayPal popap occasionally shows "Try again" error need to assert the hang
@@ -509,6 +425,25 @@ export class PayPalUi {
 				await this.completeFastlanePayment( payment );
 				break;
 		}
+	};
+
+	/**
+	 * Pays with the PayPal gateway from the payment list on block checkout.
+	 * "Place order" redirects the whole page to PayPal, no popup.
+	 *
+	 * @param payment
+	 */
+	completePayPalGatewayPayment = async ( payment: Pcp.Payment ) => {
+		await this.expandPaymentGateway( payment );
+		await this.submitOrder();
+		await this.page.waitForURL( /paypal\.com/, { timeout: 30_000 } );
+		await new PayPalPopup( this.page ).completePayPalRedirectPayment(
+			payment.payPalAccount
+		);
+		await expect(
+			this.page,
+			'Assert redirected to order received page after PayPal payment'
+		).toHaveURL( /order-received/, { timeout: 30_000 } );
 	};
 
 	/**
@@ -585,13 +520,76 @@ export class PayPalUi {
 			return;
 		}
 		// On block cart
+		await this.completePayPalVaultedPopupPayment();
+	}
+
+	/**
+	 * Asserts the page loads only the given PayPal JS SDK (the vault component's SDK is ignored).
+	 *
+	 * @param version
+	 */
+	assertPageSdk = async ( version: 'v5' | 'v6' ) => {
+		const [ expected, other ] =
+			version === 'v5'
+				? [ this.sdkV5Script(), this.sdkV6Script() ]
+				: [ this.sdkV6Script(), this.sdkV5Script() ];
+		await expect(
+			expected,
+			`Assert page loads PayPal JS SDK ${ version }`
+		).not.toHaveCount( 0 );
+		await expect(
+			other,
+			`Assert page loads no other PayPal JS SDK than ${ version }`
+		).toHaveCount( 0 );
+	};
+
+	/**
+	 * Asserts the vault component loads its own v5 SDK on a v6 site.
+	 * The vault component has no v6 version, so the v5 SDK is expected.
+	 */
+	assertVaultComponentSdk = async () => {
+		await expect(
+			this.vaultComponentSdkScript(),
+			'Assert vault component loads its own PayPal JS SDK v5'
+		).not.toHaveCount( 0 );
+		await expect(
+			this.sdkV6Script(),
+			'Assert page loads PayPal JS SDK v6'
+		).not.toHaveCount( 0 );
+	};
+
+	/**
+	 * Asserts the card fields offer no "save" checkbox (e.g. for guests).
+	 * Waits for the card fields first, so a not yet rendered checkbox can't pass.
+	 */
+	assertAcdcSaveCheckboxNotAvailable = async () => {
+		await this.acdcGateway().click();
+		await expect(
+			this.acdcCardNumberInput(),
+			'Assert ACDC card number field is visible'
+		).toBeVisible();
+		await expect(
+			this.acdcSaveToAccountCheckbox(),
+			'Assert ACDC save to account checkbox is not visible'
+		).toBeHidden();
+	};
+
+	/**
+	 * Pays with the saved PayPal account in the popup of the PayPal button.
+	 * PayPal skips the login step for a saved account.
+	 */
+	completePayPalVaultedPopupPayment = async () => {
 		const popup = await this.openPayPalPopup();
 		await expect(
 			popup.submitPaymentButton(),
 			'Assert submit payment button is visible'
 		).toBeVisible();
+		await expect(
+			popup.loginInput(),
+			'Assert PayPal popup has no login step'
+		).toBeHidden();
 		await popup.completePayment();
-	}
+	};
 
 	/**
 	 * Completes payment with ACDC
@@ -893,6 +891,7 @@ export class PayPalUi {
 						this.payPalVaultComponent(),
 						'Assert PayPal vault component is visible'
 					).toBeVisible();
+					await this.assertVaultComponentSdk();
 					break;
 				}
 				// On block cart
@@ -942,19 +941,13 @@ export class PayPalUi {
 	};
 
 	/**
-	 * Asserts the Pay Later Messaging container is visible (v5: its zoid
-	 * iframe; v6: the `<paypal-message>` custom element — see
+	 * Asserts the Pay Later Messaging `<paypal-message>` element is visible (see
 	 * modules/ppcp-sdk-v6/resources/js/messages/renderer.js). Uses
 	 * retry-with-reload for SDK-loaded content.
 	 * Returns false if not found after retry (caller should test.skip()).
 	 */
 	assertPayLaterMessageVisibleWithContent = async (): Promise< boolean > =>
-		assertIframeWithRetry(
-			this.page,
-			sdkVersion() === 'v5'
-				? 'iframe[title^="PayPal Message"]'
-				: 'paypal-message'
-		);
+		assertIframeWithRetry( this.page, 'paypal-message' );
 
 	/**
 	 * Asserts PayPal buttons block container is visible and contains PayPal payment button.

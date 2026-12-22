@@ -205,33 +205,51 @@ export class PcpApi extends WooCommerceApiBase {
 	};
 
 	/**
-	 * Triggers PayPal Subscription Renewal process by mocking paypal webhook.
-	 * Sometimes it is required to send double request, so the retry
-	 * mechanism is implemented
+	 * Sends a simulated PayPal PAYMENT.SALE.COMPLETED webhook for a PayPal subscription.
+	 * Each call is a new sale; pass the same saleId twice to re-deliver one event, as PayPal does on timeouts.
 	 *
 	 * @param subscriptionId
+	 * @param saleId
 	 */
-	triggerPayPalSubscriptionRenewal = async ( subscriptionId: number ) => {
-		const initialRenewalCount =
-			await this.getSubscriptionRenewalCount( subscriptionId );
-
+	sendPayPalSubscriptionRenewalWebhook = async (
+		subscriptionId: number,
+		saleId = `SALE-${ subscriptionId }-${ Date.now() }`
+	) => {
 		const billingId =
 			await this.getPayPalSubscriptionBillingId( subscriptionId );
 		const subscription = await this.getSubscription( subscriptionId );
 
-		const data = {
-			id: 'NOT-IMPORTANT',
-			event_type: 'PAYMENT.SALE.COMPLETED',
-			resource: {
-				billing_agreement_id: billingId,
-				id: 'NOT-IMPORTANT',
-				// Send the subscription's total and currency as the sale amount.
-				amount: {
-					total: subscription.total,
-					currency: subscription.currency,
+		return await this.requestUtils.request.post( urls.payPalWebhook, {
+			data: {
+				id: `WH-${ saleId }`,
+				event_type: 'PAYMENT.SALE.COMPLETED',
+				resource: {
+					billing_agreement_id: billingId,
+					id: saleId,
+					// Send the subscription's total and currency as the sale amount.
+					amount: {
+						total: subscription.total,
+						currency: subscription.currency,
+					},
 				},
 			},
-		};
+		} );
+	};
+
+	/**
+	 * Triggers PayPal Subscription Renewal process by mocking paypal webhook.
+	 * Sometimes it is required to send double request, so the retry
+	 * mechanism is implemented. The resend re-delivers the same sale.
+	 *
+	 * @param subscriptionId
+	 * @param saleId
+	 */
+	triggerPayPalSubscriptionRenewal = async (
+		subscriptionId: number,
+		saleId = `SALE-${ subscriptionId }-${ Date.now() }`
+	) => {
+		const initialRenewalCount =
+			await this.getSubscriptionRenewalCount( subscriptionId );
 
 		let isRenewalTriggered = false;
 		let i = 0;
@@ -239,9 +257,9 @@ export class PcpApi extends WooCommerceApiBase {
 		while ( ! isRenewalTriggered && i < 2 ) {
 			i++;
 
-			const response = await this.requestUtils.request.post(
-				urls.payPalWebhook,
-				{ data }
+			const response = await this.sendPayPalSubscriptionRenewalWebhook(
+				subscriptionId,
+				saleId
 			);
 
 			expect

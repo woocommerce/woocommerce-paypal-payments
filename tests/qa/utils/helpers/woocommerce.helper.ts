@@ -22,9 +22,7 @@ import {
 	disableWcOrderMilestoneEgg,
 	disableWebhookVerificationPlugin,
 	negative12FeePlugin,
-	pcpSdkVersionFlag,
 } from '../../resources';
-import { sdkVersion } from './sdk-version.helper';
 
 const country = process.env.WC_DEFAULT_COUNTRY || 'usa';
 
@@ -44,21 +42,6 @@ const installPluginResolveActiveState = async ( {
 	} else {
 		await requestUtils.deactivatePlugin( slug );
 	}
-};
-
-/**
- * Asserts the site loads correct PayPal JS SDK version
- *
- * @param requestUtils The request utils.
- */
-export const assertSdkVersion = async ( requestUtils ) => {
-	const { version } = await requestUtils.rest( {
-		path: '/pcp-qa/v1/sdk-version',
-	} );
-	expect(
-		version,
-		`Assert the site loads PayPal JS SDK ${ sdkVersion() }`
-	).toEqual( sdkVersion() );
 };
 
 /**
@@ -83,25 +66,6 @@ const isWooCommerceApiKeyValid = async (
 };
 
 export const setupWooCommerce = async () => {
-	setup(
-		`Setup PCP SDK Version Flag (${ sdkVersion() })`,
-		async ( { requestUtils, plugins } ) => {
-			await installPluginResolveActiveState( {
-				requestUtils,
-				plugins,
-				...pcpSdkVersionFlag,
-				isActive: true,
-				forceReinstall: true,
-			} );
-			// v6 is PCP's default; only v5 is forced via the feature flag.
-			await requestUtils.rest( {
-				method: 'POST',
-				path: '/pcp-qa/v1/sdk-version',
-				data: { version: sdkVersion() },
-			} );
-		}
-	);
-
 	// In CI wp-env is used and following setup is already done by wp-env, so skip it in CI to save time
 	if ( ! process.env.CI ) {
 		setup( 'Setup Permalinks', async ( { requestUtils } ) => {

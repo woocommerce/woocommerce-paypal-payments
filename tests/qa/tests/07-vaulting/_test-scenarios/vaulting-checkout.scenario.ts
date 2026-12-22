@@ -2,10 +2,16 @@
  * Internal dependencies
  */
 import { cards, payments, PayPalPaymentDetails, ShopOrder } from '../../../resources';
-import { annotateVisitor, expect, test } from '../../../utils';
+import {
+	annotateTest,
+	annotateVisitor,
+	expect,
+	getTestTitle,
+	test,
+} from '../../../utils';
 
 const testSavePaymentMethod = ( testOrder: ShopOrder ) => {
-	const { title, payment, products, customer, merchant } = testOrder;
+	const { payment, products, customer, merchant } = testOrder;
 
 	test.describe( () => {
 		// Restore customer and his storage state to remove vaulted payment methods.
@@ -15,8 +21,8 @@ const testSavePaymentMethod = ( testOrder: ShopOrder ) => {
 		} );
 
 		test(
-			title,
-			annotateVisitor( customer ),
+			getTestTitle( testOrder ),
+			annotateTest( testOrder ),
 			async ( {
 				utils,
 				customerPaymentMethods,
@@ -34,7 +40,12 @@ const testSavePaymentMethod = ( testOrder: ShopOrder ) => {
 				await utils.fillVisitorsCart( products );
 				await checkout.visit();
 				await checkout.completeCheckoutDetails( testOrder );
-				await checkout.payPalUi.makePayment( { merchant, payment } );
+				// PayPal from the payment list (Place order), not the express button that makePayment clicks
+				if ( payment.gateway.shortcut === 'paypal' ) {
+					await checkout.payPalUi.completePayPalGatewayPayment( payment );
+				} else {
+					await checkout.payPalUi.makePayment( { merchant, payment } );
+				}
 				await orderReceived.assertOrderDetails( testOrder );
 
 				await customerPaymentMethods.visit();

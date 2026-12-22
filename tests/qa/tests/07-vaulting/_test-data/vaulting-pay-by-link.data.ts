@@ -5,6 +5,8 @@ import { customers, orders, payments, ShopOrder } from '../../../resources';
 
 const customer = customers.usa;
 
+// TODO: guest pays an order without customer (PCP-7258 row): no save checkbox, nothing vaulted
+
 const savePaymentMethodData: ShopOrder[] = [
 	{
 		title: 'PCP-5390 | Vaulting - Transaction - Pay by link - PayPal - Save payment method @Critical',

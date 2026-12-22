@@ -40,9 +40,17 @@
     "e2e:test:shard:settings:smoke": "npx playwright test --project \"shard:settings\" --grep \"@Smoke\"",
     "e2e:test:shard:settings:critical": "npx playwright test --project \"shard:settings\" --grep \"@Critical\"",
 
-    "e2e:test:shard:transaction-usa": "npx playwright test --project \"shard:transaction-usa\"",
-    "e2e:test:shard:transaction-usa:smoke": "npx playwright test --project \"shard:transaction-usa\" --grep \"@Smoke\"",
-    "e2e:test:shard:transaction-usa:critical": "npx playwright test --project \"shard:transaction-usa\" --grep \"@Critical\"",
+    "e2e:test:shard:transaction-usa-paypal": "npx playwright test --project \"shard:transaction-usa-paypal\"",
+    "e2e:test:shard:transaction-usa-paypal:smoke": "npx playwright test --project \"shard:transaction-usa-paypal\" --grep \"@Smoke\"",
+    "e2e:test:shard:transaction-usa-paypal:critical": "npx playwright test --project \"shard:transaction-usa-paypal\" --grep \"@Critical\"",
+
+    "e2e:test:shard:transaction-usa-pay-later": "npx playwright test --project \"shard:transaction-usa-pay-later\"",
+    "e2e:test:shard:transaction-usa-pay-later:smoke": "npx playwright test --project \"shard:transaction-usa-pay-later\" --grep \"@Smoke\" --pass-with-no-tests",
+    "e2e:test:shard:transaction-usa-pay-later:critical": "npx playwright test --project \"shard:transaction-usa-pay-later\" --grep \"@Critical\"",
+
+    "e2e:test:shard:transaction-usa-cards": "npx playwright test --project \"shard:transaction-usa-cards\"",
+    "e2e:test:shard:transaction-usa-cards:smoke": "npx playwright test --project \"shard:transaction-usa-cards\" --grep \"@Smoke\"",
+    "e2e:test:shard:transaction-usa-cards:critical": "npx playwright test --project \"shard:transaction-usa-cards\" --grep \"@Critical\"",
 
     "e2e:test:shard:transaction-mexico": "npx playwright test --project \"shard:transaction-mexico\"",
     "e2e:test:shard:transaction-mexico:smoke": "npx playwright test --project \"shard:transaction-mexico\" --grep \"@Smoke\"",
@@ -60,9 +68,21 @@
     "e2e:test:shard:vaulting:smoke": "npx playwright test --project \"shard:vaulting\" --grep \"@Smoke\"",
     "e2e:test:shard:vaulting:critical": "npx playwright test --project \"shard:vaulting\" --grep \"@Critical\"",
 
+    "e2e:test:shard:vaulting-express": "npx playwright test --project \"shard:vaulting-express\"",
+    "e2e:test:shard:vaulting-express:smoke": "npx playwright test --project \"shard:vaulting-express\" --grep \"@Smoke\" --pass-with-no-tests",
+    "e2e:test:shard:vaulting-express:critical": "npx playwright test --project \"shard:vaulting-express\" --grep \"@Critical\" --pass-with-no-tests",
+
     "e2e:test:shard:subscription": "npx playwright test --project \"shard:subscription\"",
     "e2e:test:shard:subscription:smoke": "npx playwright test --project \"shard:subscription\" --grep \"@Smoke\"",
     "e2e:test:shard:subscription:critical": "npx playwright test --project \"shard:subscription\" --grep \"@Critical\"",
+
+    "e2e:test:shard:subscription-express": "npx playwright test --project \"shard:subscription-express\"",
+    "e2e:test:shard:subscription-express:smoke": "npx playwright test --project \"shard:subscription-express\" --grep \"@Smoke\" --pass-with-no-tests",
+    "e2e:test:shard:subscription-express:critical": "npx playwright test --project \"shard:subscription-express\" --grep \"@Critical\" --pass-with-no-tests",
+
+    "e2e:test:shard:subscription-manual-renewal": "npx playwright test --project \"shard:subscription-manual-renewal\"",
+    "e2e:test:shard:subscription-manual-renewal:smoke": "npx playwright test --project \"shard:subscription-manual-renewal\" --grep \"@Smoke\" --pass-with-no-tests",
+    "e2e:test:shard:subscription-manual-renewal:critical": "npx playwright test --project \"shard:subscription-manual-renewal\" --grep \"@Critical\" --pass-with-no-tests",
 
     "e2e:test:shard:transaction-international": "npx playwright test --project \"shard:transaction-international\"",
     "e2e:test:shard:transaction-international:smoke": "npx playwright test --project \"shard:transaction-international\" --grep \"@Smoke\"",
@@ -109,7 +129,7 @@
     "@babel/plugin-proposal-class-properties": "^7.18.6",
     "@babel/preset-env": "^7.29.5",
     "@babel/preset-react": "^7.28.5",
-    "@inpsyde/playwright-utils": "^6.1.0",
+    "@inpsyde/playwright-utils": "^6.3.0",
     "@playwright/test": "^1.66.1",
     "@testing-library/dom": "^10.1.0",
     "@testing-library/jest-dom": "^6.4.6",

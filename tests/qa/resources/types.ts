@@ -29,7 +29,24 @@ export type ShopOrder = WooCommerce.ShopOrder & {
 	products?: ShopProduct[];
 	isPayNowEnabled?: boolean; // Is Pay Now Experience option enabled in PCP Settings > Payment Methods
 	isCheckoutFormEmpty?: boolean; // Pay with an express button before filling the checkout form (guest only)
+	isVaultTokenChecked?: boolean; // Vaulting guest tests: ask PayPal API that no vault token was created
+	knownBug?: string; // Bug that fails this row: shown as an annotation, the result stays real
+	testParameters?: XrayParameters; // Iteration of a parameterized Xray test
 };
+
+// Dataset values of one Xray iteration, keyed by dataset column name, in column order
+export type XrayParameters = Record< string, string >;
+
+// Where the buyer starts the payment: a page, and on block checkout the express button or the gateway list.
+// Classic checkout has no express section: its PayPal button belongs to the PayPal gateway.
+export type PaymentLocation =
+	| 'product'
+	| 'cart'
+	| 'miniCart'
+	| 'classicCart'
+	| 'checkoutExpress'
+	| 'checkoutGateway'
+	| 'classicCheckoutGateway';
 
 export type ShopRefund = ShopOrder & {
 	isApiOrder?: boolean;
@@ -117,7 +134,7 @@ export namespace Pcp {
 		isAuthorized?: boolean;
 		saveToAccount?: boolean;
 		isFreeTrialSubscription?: boolean; // cart total is 0 (free trial or 100% coupon) - PayPal renders the saved-token radio instead of the vault component, see FreeTrialSubscriptionHelper::is_free_trial_cart()
-		isPayPalSubscription?: boolean; // native PayPal Subscription (subscriptions_api mode, "Save PayPal and Venmo" off) rather than a vaulted WC Subscriptions renewal - see SdkV6Manager::is_native_paypal_subscription_page()
+		isPayPalSubscription?: boolean; // native PayPal Subscription (subscriptions_api mode, "Save PayPal and Venmo" off) rather than a vaulted WC Subscriptions renewal - see SubscriptionHelper::resolve_subscription_mode()
 	};
 
 	export namespace Api {

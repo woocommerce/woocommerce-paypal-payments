@@ -37,7 +37,7 @@ export const payPalPayByLink: ShopOrder[] = [
 
 export const payPalPayByLinkExcludingTax: ShopOrder[] = [
 	{
-		title: 'PCP-6495 | Transaction - Pay by link - PayPal - Guest - Order with price excluding tax',
+		title: 'PCP-6574 | Transaction - Pay by link - PayPal - Guest - Order with price excluding tax',
 		payment: payPal,
 		...orders.excludingTax,
 		customer: guest,

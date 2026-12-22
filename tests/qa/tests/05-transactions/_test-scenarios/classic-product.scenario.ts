@@ -8,11 +8,6 @@ import {
 	expect,
 	waitForTransactionId,
 } from '../../../utils';
-import {
-	getTestedGatewayButton,
-	assertPaymentBlockedBeforeVariationSelected,
-	assertPaymentEnabledAfterVariationSelected,
-} from './product.scenario'
 
 export const transactionsOnClassicProduct = ( testOrder: ShopOrder ) => {
 	const { products, payment, merchant, isPayNowEnabled = true } = testOrder;
@@ -33,23 +28,25 @@ export const transactionsOnClassicProduct = ( testOrder: ShopOrder ) => {
 			await test.step( `Visit product page and assert ${ gatewayTitle } button visibility`, async () => {
 				await product.visit( products[ 0 ].slug );
 				await expect(
-					getTestedGatewayButton( product, gatewayShortcut ),
+					product.payPalUi.gatewayButton( gatewayShortcut ),
 					`Assert ${ gatewayTitle } button is visible on product page`,
 				).toBeVisible();
 			} );
 
 			if ( productType === 'variable' && variationToSelect ) {
-				await assertPaymentBlockedBeforeVariationSelected(
-					product,
-					gatewayTitle,
-					gatewayShortcut,
-				);
-				await assertPaymentEnabledAfterVariationSelected(
-					product,
-					gatewayTitle,
-					gatewayShortcut,
-					variationToSelect
-				);
+				await test.step( `Assert payment impossible with ${ gatewayTitle } before selecting variations`, async () => {
+					await product.assertPaymentBlockedBeforeVariationSelected(
+						gatewayTitle,
+						gatewayShortcut
+					);
+				} );
+				await test.step( `Assert ${ gatewayTitle } button enabled after selecting variations`, async () => {
+					await product.assertPaymentEnabledAfterVariationSelected(
+						gatewayTitle,
+						gatewayShortcut,
+						variationToSelect
+					);
+				} );
 			}
 			
 			await test.step( `Complete payment with ${ gatewayTitle }`, async () => {

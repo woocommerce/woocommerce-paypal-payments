@@ -2,8 +2,15 @@
  * Internal dependencies
  */
 import { test } from '../../utils';
-import { vaultingClassicCheckout } from './_test-data';
-import { testVaultingClassicCheckout } from './_test-scenarios';
+import {
+	vaultingClassicCheckout,
+	vaultingExpress,
+	vaultingGateway,
+} from './_test-data';
+import {
+	testVaultingClassicCheckout,
+	testVaultingExpress,
+} from './_test-scenarios';
 
 const {
 	savePaymentMethodData,
@@ -21,6 +28,10 @@ test.beforeAll( async ( { utils } ) => {
 	await utils.configureStore( { enableClassicPages: true } );
 } );
 
+for ( const testOrder of vaultingGateway.classicCheckoutGatewayData ) {
+	testSavePaymentMethod( testOrder );
+}
+
 for ( const testOrder of savePaymentMethodData ) {
 	testSavePaymentMethod( testOrder );
 }
@@ -31,4 +42,8 @@ for ( const testOrder of acdcAdditionalCardData ) {
 
 for ( const testOrder of vaultedPaymentMethodData ) {
 	testVaultedPaymentMethod( testOrder );
+}
+
+for ( const testOrder of vaultingExpress.classicCheckoutGatewayData ) {
+	testVaultingExpress( testOrder, 'classicCheckoutGateway' );
 }

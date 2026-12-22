@@ -9,7 +9,6 @@ import { Pcp, ShopOrder } from '../../resources';
 import { PayPalPopup } from './paypal-popup';
 import { PayPalUi } from './paypal-ui';
 import { GooglePayPopup } from './google-pay-popup';
-import { sdkVersion } from '../helpers/sdk-version.helper';
 
 /**
  * Class for common dashboard locators, actions, assertions
@@ -22,22 +21,11 @@ export class PayPalUiClassic extends PayPalUi {
 			'#ppc-button-ppcp-gateway, #ppc-button-ppcp-gateway-v6'
 		);
 
-	/** v5: dedicated Google Pay wrapper. v6: shared with every express method. */
+	// Shared with every express method
 	googlePayGatewayContainer = () =>
-		this.page.locator(
-			'#ppc-button-googlepay-container, #ppc-button-ppcp-gateway-v6'
-		);
-
-	/** v5 (legacy): unified zoid iframe wrapping every funding-source button. */
-	payPalIframeV5 = () =>
-		this.page.frameLocator( 'iframe[name^="__zoid__paypal_buttons__"]' );
+		this.page.locator( '#ppc-button-ppcp-gateway-v6' );
 
 	fundingSourceButton = ( name: string ) => {
-		if ( sdkVersion() === 'v5' ) {
-			return this.payPalIframeV5().locator(
-				`[data-funding-source="${ name }"]`
-			);
-		}
 		switch ( name ) {
 			case 'paypal':
 				return this.payPalButton();
@@ -51,25 +39,29 @@ export class PayPalUiClassic extends PayPalUi {
 	};
 
 	payPalButton = () =>
-		sdkVersion() === 'v5'
-			? this.fundingSourceButton( 'paypal' )
-			: this.page.locator(
-					'#express-payment-method-ppcp-gateway-paypal paypal-button, #ppc-button-ppcp-gateway-v6 paypal-button, #ppc-button-ppcp-gateway-save-payment-method paypal-button'
-			  );
+		this.page.locator(
+			'#express-payment-method-ppcp-gateway-paypal paypal-button, #ppc-button-ppcp-gateway-v6 paypal-button, #ppc-button-ppcp-gateway-save-payment-method paypal-button'
+		);
 	payLaterButton = () =>
-		sdkVersion() === 'v5'
-			? this.fundingSourceButton( 'paylater' )
-			: this.page.locator(
-					'#express-payment-method-ppcp-gateway-paylater paypal-pay-later-button, #ppc-button-ppcp-gateway-v6 paypal-pay-later-button'
-			  );
+		this.page.locator(
+			'#express-payment-method-ppcp-gateway-paylater paypal-pay-later-button, #ppc-button-ppcp-gateway-v6 paypal-pay-later-button'
+		);
 	venmoButton = () =>
-		sdkVersion() === 'v5'
-			? this.fundingSourceButton( 'venmo' )
-			: this.page.locator(
-					'#express-payment-method-ppcp-gateway-venmo venmo-button, #ppc-button-ppcp-gateway-v6 venmo-button'
-			  );
+		this.page.locator(
+			'#express-payment-method-ppcp-gateway-venmo venmo-button, #ppc-button-ppcp-gateway-v6 venmo-button'
+		);
 
 	googlePayButton = () => this.page.locator( '#gpay-button-online-api-id' );
+
+	// Express button of the given gateway and its container (Google Pay has its own)
+	gatewayButtonsContainer = ( gatewayShortcut: string ) =>
+		gatewayShortcut === 'googlepay'
+			? this.googlePayGatewayContainer()
+			: this.payPalButtonsContainer();
+	gatewayButton = ( gatewayShortcut: string ) =>
+		gatewayShortcut === 'googlepay'
+			? this.googlePayButton()
+			: this.fundingSourceButton( gatewayShortcut );
 
 	fundingSourceGateway = ( name: Pcp.GatewayId ) =>
 		this.page.locator( `li.payment_method_${ name }` );
@@ -92,29 +84,17 @@ export class PayPalUiClassic extends PayPalUi {
 	googlePayGateway = () => this.fundingSourceGateway( 'ppcp-googlepay' );
 
 	acdcCardNumberInput = () =>
-		sdkVersion() === 'v5'
-			? this.page
-					.frameLocator( 'iframe[title="paypal_card_number_field"]' )
-					.locator( 'input' )
-			: this.page
-					.frameLocator( 'iframe[title="Number PayPal Card Field"]' )
-					.locator( 'input' );
+		this.page
+			.frameLocator( 'iframe[title="Number PayPal Card Field"]' )
+			.locator( 'input' );
 	acdcCardExpirationInput = () =>
-		sdkVersion() === 'v5'
-			? this.page
-					.frameLocator( 'iframe[title="paypal_card_expiry_field"]' )
-					.locator( 'input' )
-			: this.page
-					.frameLocator( 'iframe[title="Expiry PayPal Card Field"]' )
-					.locator( 'input' );
+		this.page
+			.frameLocator( 'iframe[title="Expiry PayPal Card Field"]' )
+			.locator( 'input' );
 	acdcCardCvvInput = () =>
-		sdkVersion() === 'v5'
-			? this.page
-					.frameLocator( 'iframe[title="paypal_card_cvv_field"]' )
-					.locator( 'input' )
-			: this.page
-					.frameLocator( 'iframe[title="Cvv PayPal Card Field"]' )
-					.locator( 'input' );
+		this.page
+			.frameLocator( 'iframe[title="Cvv PayPal Card Field"]' )
+			.locator( 'input' );
 	addPaymentMethodButton = () => this.page.locator( '#place_order' );
 
 	miniCartButtonContainer = () =>
@@ -125,40 +105,23 @@ export class PayPalUiClassic extends PayPalUi {
 			);
 	// Scoped to the mini cart, so product page buttons don't match
 	miniCartFundingSourceButton = ( name: string ) =>
-		sdkVersion() === 'v5'
-			? this.page
-					.locator( '#ppc-button-minicart' )
-					.frameLocator( 'iframe[name^="__zoid__paypal_buttons__"]' )
-					.locator( `[data-funding-source="${ name }"]` )
-			: this.page
-					.locator( '#ppc-button-minicart-v6' )
-					.locator(
-						name === 'paylater'
-							? 'paypal-pay-later-button'
-							: 'paypal-button'
-					);
+		this.page
+			.locator( '#ppc-button-minicart-v6' )
+			.locator(
+				name === 'paylater'
+					? 'paypal-pay-later-button'
+					: 'paypal-button'
+			);
 
-	/** v5 (legacy): outer zoid iframe wrapping the BCDC button. */
-	bcdcIframeV5 = () =>
-		this.page.frameLocator(
-			'#ppc-button-ppcp-card-button-gateway .component-frame'
-		);
 	bcdcButton = () =>
-		sdkVersion() === 'v5'
-			? this.bcdcIframeV5().locator( `[data-funding-source="card"]` )
-			: this.page.locator(
-					'#ppc-button-ppcp-card-button-gateway-v6 paypal-basic-card-button'
-			  );
-	/**
-	 * v6 excludes an inert, same-titled `about:blank` iframe the SDK also
-	 * renders alongside the real one - both share title="paypal_card_form".
-	 */
+		this.page.locator(
+			'#ppc-button-ppcp-card-button-gateway-v6 paypal-basic-card-button'
+		);
+	// Excludes an inert, same-titled `about:blank` iframe the SDK also renders next to the real one
 	bcdcDetailsIframe = () =>
-		sdkVersion() === 'v5'
-			? this.bcdcIframeV5().frameLocator( 'iframe.zoid-visible' )
-			: this.page.frameLocator(
-					'iframe[title="paypal_card_form"]:not([src="about:blank"])'
-			  );
+		this.page.frameLocator(
+			'iframe[title="paypal_card_form"]:not([src="about:blank"])'
+		);
 	bcdcNumberInput = () =>
 		this.bcdcDetailsIframe().locator( '#credit-card-number' );
 	bcdcExpirationInput = () =>
@@ -249,7 +212,18 @@ export class PayPalUiClassic extends PayPalUi {
 		await popupPage.waitForLoadState();
 		const popup = new PayPalPopup( popupPage );
 
-		if ( gateway.shortcut === 'paylater' ) {
+		if ( payment.isVaulted ) {
+			// Saved account: PayPal skips the login step
+			await expect(
+				popup.submitPaymentButton(),
+				'Assert submit payment button is visible'
+			).toBeVisible();
+			await expect(
+				popup.loginInput(),
+				'Assert PayPal popup has no login step'
+			).toBeHidden();
+			await popup.completePayment();
+		} else if ( gateway.shortcut === 'paylater' ) {
 			await popup.completePayLaterPayment( payPalAccount );
 		} else {
 			await popup.completePayPalPayment( payPalAccount );
@@ -566,6 +540,7 @@ export class PayPalUiClassic extends PayPalUi {
 							this.payPalVaultComponent(),
 							'Assert PayPal vault component is visible',
 						).toBeVisible();
+						await this.assertVaultComponentSdk();
 					}
 
 					await expect(

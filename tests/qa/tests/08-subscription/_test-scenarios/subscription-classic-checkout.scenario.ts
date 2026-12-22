@@ -3,21 +3,17 @@
  */
 import { ShopOrder } from '../../../resources';
 import { annotateVisitor, expect, test } from '../../../utils';
-import { sdkVersion } from '../../../utils/helpers/sdk-version.helper';
 
 const testSubscriptionOrderGuest = ( testOrder: ShopOrder ) => {
 	const { title, payment, products, customer: guest, merchant } = testOrder;
 
 	test.describe( () => {
 		// Delete guest since he becomes registered customer in subscription tests
-		test.beforeAll( async ( { wooCommerceUtils } ) => {
-			const previousEmails = [
+		test.beforeAll( async ( { utils } ) => {
+			await utils.deleteCustomers( [
 				guest.email,
 				payment.payPalAccount?.email,
-			];
-			for ( const email of previousEmails ) {
-				await wooCommerceUtils.deleteCustomer( { email } );
-			}
+			] );
 		} );
 
 		test(
@@ -101,11 +97,6 @@ const testSubscriptionOrderCustomer = ( testOrder: ShopOrder ) => {
 				orderReceived,
 				customerSubscriptions,
 			} ) => {
-				// Fail on v5: PCP-7180
-				test.fail(
-					sdkVersion() === 'v5' && title.startsWith( 'PCP-2948 ' ),
-					'PCP-7180'
-				);
 				test.setTimeout( 2 * 60_000 );
 				// Preconditions
 				await customerPaymentMethods.visit();

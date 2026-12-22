@@ -7,7 +7,6 @@ import { countTotals } from '@inpsyde/playwright-utils/build';
  */
 import { PayPalPaymentDetails, ShopOrder } from '../../../resources';
 import { annotateVisitor, expect, test } from '../../../utils';
-import { sdkVersion } from '../../../utils/helpers/sdk-version.helper';
 
 export const testSubscriptionRenewal = ( testOrder: ShopOrder ) => {
 	const { title, payment, products, customer, merchant, currency } =
@@ -234,11 +233,6 @@ export const testFreeTrialSubscriptionRenewal = ( testOrder: ShopOrder ) => {
 				wooCommerceOrderEdit,
 				wooCommerceSubscriptionEdit,
 			} ) => {
-				// Fail on v5: PCP-7180
-				test.fail(
-					sdkVersion() === 'v5' && title.startsWith( 'PCP-4914 ' ),
-					'PCP-7180'
-				);
 				test.setTimeout( 2 * 60_000 );
 				// Precondition: purchase test subscription
 				await utils.fillVisitorsCart( products );
@@ -377,4 +371,84 @@ const setSubscriptionTrialLength = (
 				: item
 		),
 	};
+};
+
+/**
+ * PayPal re-delivers a webhook when the store answers too slowly.
+ * A second delivery of the same renewal event must not create a second renewal order.
+ *
+ * @param testOrder
+ */
+export const testDuplicateRenewalWebhook = ( testOrder: ShopOrder ) => {
+	const { title, payment, products, customer, merchant } = testOrder;
+
+	test.describe( () => {
+		test.beforeAll( async ( { utils } ) => {
+			await utils.restoreCustomer( customer );
+		} );
+
+		test(
+			title,
+			annotateVisitor( customer ),
+			async ( { utils, classicCheckout, orderReceived, pcpApi } ) => {
+				test.setTimeout( 3 * 60_000 );
+				let subscriptionId: number;
+
+				await test.step( `Buy PayPal subscription`, async () => {
+					await utils.fillVisitorsCart( products );
+					await classicCheckout.visit();
+					await classicCheckout.completeCheckoutDetails( testOrder );
+					await classicCheckout.payPalUi.makePayment( {
+						merchant,
+						payment,
+						isPayPalSubscription: payment.isPayPalSubscription,
+					} );
+					await orderReceived.assertNoErrors();
+					subscriptionId = await orderReceived.getSubscriptionNumber();
+				} );
+
+				let renewalCount: number;
+				// One sale, delivered twice
+				const saleId = `SALE-${ subscriptionId }-${ Date.now() }`;
+
+				await test.step( `Trigger one renewal`, async () => {
+					await pcpApi.triggerPayPalSubscriptionRenewal(
+						subscriptionId,
+						saleId
+					);
+					renewalCount =
+						await pcpApi.getSubscriptionRenewalCount( subscriptionId );
+					expect( renewalCount, 'Assert one renewal order' ).toBe( 1 );
+				} );
+
+				await test.step( `Send the same webhook again`, async () => {
+					const response =
+						await pcpApi.sendPayPalSubscriptionRenewalWebhook(
+							subscriptionId,
+							saleId
+						);
+					expect(
+						response.ok(),
+						'Assert repeated webhook is accepted'
+					).toBeTruthy();
+
+					// Give the store time to (wrongly) create a second renewal order
+					await expect
+						.poll(
+							() =>
+								pcpApi.getSubscriptionRenewalCount(
+									subscriptionId
+								),
+							{
+								message:
+									'Assert repeated webhook creates no second renewal order',
+								timeout: 30_000,
+								intervals: [ 30_000 ],
+							}
+						)
+						.toBe( renewalCount );
+				} );
+			}
+		);
+	} );
 };

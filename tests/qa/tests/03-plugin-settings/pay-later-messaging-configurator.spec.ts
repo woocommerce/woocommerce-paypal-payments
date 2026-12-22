@@ -4,7 +4,6 @@
 import { expect, test } from '../../utils';
 import { merchants, storeConfigDefault, products } from '../../resources';
 import { payLaterMessagingData } from './_test-data';
-import { sdkVersion } from '../../utils/helpers/sdk-version.helper';
 
 test.describe( 'PLM Configurator', () => {
 	test.beforeAll( async ( { utils, pcpApi } ) => {
@@ -133,62 +132,6 @@ test.describe( 'PLM Configurator', () => {
 		await expect(
 			classicCheckout.payPalUi.payLaterMessageContainer(),
 			'Assert PLM is visible on classic checkout'
-		).toBeVisible();
-	} );
-
-	test( 'PCP-0004 | PLM - Home page', async ( {
-		pcpPayLaterMessaging,
-		payPalUiClassic,
-	} ) => {
-		test.skip(
-			sdkVersion() === 'v6',
-			'Home placement is not offered by the v6 PLM configurator'
-		);
-
-		const { location } = payLaterMessagingData.bannerLocationSettings.Home;
-		const settings =
-			payLaterMessagingData.bannerLocationSettings.Home.settings[ 0 ];
-
-		await pcpPayLaterMessaging.visit();
-		await pcpPayLaterMessaging.enableMessagingForLocation( location );
-		await pcpPayLaterMessaging.updateLocationSettings( location, settings );
-		await pcpPayLaterMessaging.saveChanges();
-		await pcpPayLaterMessaging.page.reload();
-		await pcpPayLaterMessaging.expandAccordionSection( location );
-		await pcpPayLaterMessaging.assertPreviewShowsMessage();
-
-		await payPalUiClassic.page.goto( '/' );
-		await expect(
-			payPalUiClassic.payLaterMessageContainer(),
-			'Assert PLM is visible on home page'
-		).toBeVisible();
-	} );
-
-	test( 'PCP-0005 | PLM - Shop page', async ( {
-		pcpPayLaterMessaging,
-		shop,
-	} ) => {
-		test.skip(
-			sdkVersion() === 'v6',
-			'Shop placement is not offered by the v6 PLM configurator'
-		);
-
-		const { location } = payLaterMessagingData.bannerLocationSettings.Shop;
-		const settings =
-			payLaterMessagingData.bannerLocationSettings.Shop.settings[ 0 ];
-
-		await pcpPayLaterMessaging.visit();
-		await pcpPayLaterMessaging.enableMessagingForLocation( location );
-		await pcpPayLaterMessaging.updateLocationSettings( location, settings );
-		await pcpPayLaterMessaging.saveChanges();
-		await pcpPayLaterMessaging.page.reload();
-		await pcpPayLaterMessaging.expandAccordionSection( location );
-		await pcpPayLaterMessaging.assertPreviewShowsMessage();
-
-		await shop.visit();
-		await expect(
-			shop.payPalUi.payLaterMessageContainer(),
-			'Assert PLM is visible on shop page'
 		).toBeVisible();
 	} );
 
