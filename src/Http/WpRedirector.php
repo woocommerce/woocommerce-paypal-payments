@@ -12,7 +12,7 @@ namespace WooCommerce\PayPalCommerce\Http;
 /**
  * Wrapper for HTTP redirection via wp_safe_redirect.
  */
-class WpRedirector implements RedirectorInterface {
+class WpRedirector implements \WooCommerce\PayPalCommerce\Http\RedirectorInterface {
 	/**
 	 * Starts HTTP redirection and shutdowns.
 	 *

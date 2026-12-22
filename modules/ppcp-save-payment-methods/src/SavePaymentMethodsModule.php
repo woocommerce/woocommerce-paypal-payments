@@ -9,7 +9,7 @@ declare(strict_types=1);
 
 namespace WooCommerce\PayPalCommerce\SavePaymentMethods;
 
-use Psr\Log\LoggerInterface;
+use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
 use WC_Order;
 use WooCommerce\PayPalCommerce\ApiClient\Authentication\UserIdToken;
 use WooCommerce\PayPalCommerce\ApiClient\Endpoint\PaymentTokensEndpoint;
@@ -494,7 +494,7 @@ class SavePaymentMethodsModule implements ServiceModule, ExecutableModule {
 						}
 
 						$redirect = $c->get( 'save-payment-methods.free-trial-vault-redirect' );
-						assert( $redirect instanceof FreeTrialVaultRedirect );
+						assert( $redirect instanceof \WooCommerce\PayPalCommerce\SavePaymentMethods\FreeTrialVaultRedirect );
 
 						return $redirect->create_redirect_url( $wc_order );
 					},

@@ -22,7 +22,7 @@ use WooCommerce\PayPalCommerce\Settings\Data\TodosModel;
  *
  * Handles REST API endpoint for resetting dismissed things to do items.
  */
-class ResetDismissedTodosEndpoint extends RestEndpoint {
+class ResetDismissedTodosEndpoint extends \WooCommerce\PayPalCommerce\Settings\Endpoint\RestEndpoint {
 	/**
 	 * The base path for this REST controller.
 	 *

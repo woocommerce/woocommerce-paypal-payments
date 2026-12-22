@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace WooCommerce\PayPalCommerce\Vendor\Inpsyde\Modularity\Properties;
 
-class BaseProperties implements Properties
+class BaseProperties implements \WooCommerce\PayPalCommerce\Vendor\Inpsyde\Modularity\Properties\Properties
 {
     protected ?bool $isDebug = null;
     protected string $baseName;
@@ -35,7 +35,7 @@ class BaseProperties implements Properties
         $this->baseName = $baseName;
         $this->basePath = $basePath;
         $this->baseUrl = $baseUrl;
-        $this->properties = array_replace(Properties::DEFAULT_PROPERTIES, $properties);
+        $this->properties = array_replace(\WooCommerce\PayPalCommerce\Vendor\Inpsyde\Modularity\Properties\Properties::DEFAULT_PROPERTIES, $properties);
     }
 
     /**

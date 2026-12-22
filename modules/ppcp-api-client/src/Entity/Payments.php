@@ -44,19 +44,19 @@ class Payments {
 	 */
 	public function __construct( array $authorizations, array $captures, array $refunds = array() ) {
 		foreach ( $authorizations as $key => $authorization ) {
-			if ( $authorization instanceof Authorization ) {
+			if ( $authorization instanceof \WooCommerce\PayPalCommerce\ApiClient\Entity\Authorization ) {
 				continue;
 			}
 			unset( $authorizations[ $key ] );
 		}
 		foreach ( $captures as $key => $capture ) {
-			if ( $capture instanceof Capture ) {
+			if ( $capture instanceof \WooCommerce\PayPalCommerce\ApiClient\Entity\Capture ) {
 				continue;
 			}
 			unset( $captures[ $key ] );
 		}
 		foreach ( $refunds as $key => $refund ) {
-			if ( $refund instanceof Refund ) {
+			if ( $refund instanceof \WooCommerce\PayPalCommerce\ApiClient\Entity\Refund ) {
 				continue;
 			}
 			unset( $refunds[ $key ] );
@@ -74,19 +74,19 @@ class Payments {
 	public function to_array(): array {
 		return array(
 			'authorizations' => array_map(
-				static function ( Authorization $authorization ): array {
+				static function ( \WooCommerce\PayPalCommerce\ApiClient\Entity\Authorization $authorization ): array {
 					return $authorization->to_array();
 				},
 				$this->authorizations()
 			),
 			'captures'       => array_map(
-				static function ( Capture $capture ): array {
+				static function ( \WooCommerce\PayPalCommerce\ApiClient\Entity\Capture $capture ): array {
 					return $capture->to_array();
 				},
 				$this->captures()
 			),
 			'refunds'        => array_map(
-				static function ( Refund $refund ): array {
+				static function ( \WooCommerce\PayPalCommerce\ApiClient\Entity\Refund $refund ): array {
 					return $refund->to_array();
 				},
 				$this->refunds()

@@ -4,7 +4,7 @@ declare( strict_types = 1 );
 
 namespace WooCommerce\PayPalCommerce\StoreSync\Registration;
 
-use Psr\Log\LoggerInterface;
+use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
 use WooCommerce\PayPalCommerce\StoreSync\Setting\AgenticSettingsDataModel;
 
 /**
@@ -16,12 +16,12 @@ use WooCommerce\PayPalCommerce\StoreSync\Setting\AgenticSettingsDataModel;
 class ReconciliationService {
 
 	private AgenticSettingsDataModel $settings;
-	private RegistrationService $registration;
+	private \WooCommerce\PayPalCommerce\StoreSync\Registration\RegistrationService $registration;
 	private LoggerInterface $logger;
 
 	public function __construct(
 		AgenticSettingsDataModel $settings,
-		RegistrationService $registration,
+		\WooCommerce\PayPalCommerce\StoreSync\Registration\RegistrationService $registration,
 		LoggerInterface $logger
 	) {
 

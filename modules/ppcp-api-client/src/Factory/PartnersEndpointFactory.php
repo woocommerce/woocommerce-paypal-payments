@@ -9,7 +9,7 @@ declare( strict_types = 1 );
 
 namespace WooCommerce\PayPalCommerce\ApiClient\Factory;
 
-use Psr\Log\LoggerInterface;
+use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
 use WooCommerce\PayPalCommerce\ApiClient\Endpoint\PartnersEndpoint;
 use WooCommerce\PayPalCommerce\ApiClient\Helper\Cache;
 use WooCommerce\PayPalCommerce\ApiClient\Helper\FailureRegistry;
@@ -41,13 +41,13 @@ class PartnersEndpointFactory {
 	 */
 	private EnvironmentConfig $partner_id;
 
-	private SellerStatusFactory $seller_status_factory;
+	private \WooCommerce\PayPalCommerce\ApiClient\Factory\SellerStatusFactory $seller_status_factory;
 
 	private FailureRegistry $failure_registry;
 
 	private Cache $cache;
 
-	private PayPalBearerFactory $bearer_factory;
+	private \WooCommerce\PayPalCommerce\ApiClient\Factory\PayPalBearerFactory $bearer_factory;
 
 	private LoggerInterface $logger;
 
@@ -65,10 +65,10 @@ class PartnersEndpointFactory {
 	public function __construct(
 		EnvironmentConfig $paypal_host,
 		EnvironmentConfig $partner_id,
-		SellerStatusFactory $seller_status_factory,
+		\WooCommerce\PayPalCommerce\ApiClient\Factory\SellerStatusFactory $seller_status_factory,
 		FailureRegistry $failure_registry,
 		Cache $cache,
-		PayPalBearerFactory $bearer_factory,
+		\WooCommerce\PayPalCommerce\ApiClient\Factory\PayPalBearerFactory $bearer_factory,
 		LoggerInterface $logger
 	) {
 		$this->paypal_host           = $paypal_host;

@@ -96,7 +96,7 @@ abstract class AgenticError {
 	 * @param WP_Error $wp_error The WordPress error to convert.
 	 * @return static Instance of the called class.
 	 */
-	public static function from_wp_error( WP_Error $wp_error ): AgenticError {
+	public static function from_wp_error( WP_Error $wp_error ): \WooCommerce\PayPalCommerce\StoreSync\Errors\AgenticError {
 		$message = $wp_error->get_error_message();
 		$details = static::extract_wp_error_details( $wp_error );
 

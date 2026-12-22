@@ -18,7 +18,7 @@ class MockGateway extends \WC_Payment_Gateway {
 	 * @param string $title Gateway title.
 	 */
 	public function __construct( $title ) {
-		$this->id    = PPECHelper::PPEC_GATEWAY_ID;
+		$this->id    = \WooCommerce\PayPalCommerce\Compat\PPEC\PPECHelper::PPEC_GATEWAY_ID;
 		$this->title = $title;
 
 		// Deliberately no method_title or method_description: that combination is

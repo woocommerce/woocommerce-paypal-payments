@@ -13,7 +13,7 @@ use WooCommerce\PayPalCommerce\Applepay\ApplePayGateway;
 use WooCommerce\PayPalCommerce\Applepay\Assets\PropertiesDictionary;
 use WooCommerce\PayPalCommerce\Settings\DTO\LocationStylingDTO;
 
-class ApplePayConfig extends MethodRenderGate {
+class ApplePayConfig extends \WooCommerce\PayPalCommerce\SdkV6\Helper\MethodRenderGate {
 
 	/**
 	 * The <apple-pay-button> custom property expects a CSS length, not an integer.

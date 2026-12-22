@@ -14,7 +14,7 @@ use WP_REST_Response;
 use WP_Error;
 use JsonException;
 use WC_REST_Controller;
-use Psr\Log\LoggerInterface;
+use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
 
 use WooCommerce\PayPalCommerce\StoreSync\Errors\Http\InternalServerError;
 use WooCommerce\PayPalCommerce\StoreSync\Errors\Http\NotFoundError;

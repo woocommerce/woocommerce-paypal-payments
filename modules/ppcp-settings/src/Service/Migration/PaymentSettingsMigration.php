@@ -26,7 +26,7 @@ use WooCommerce\PayPalCommerce\WcGateway\Helper\DCCProductStatus;
  *
  * Handles migration of payment settings.
  */
-class PaymentSettingsMigration implements SettingsMigrationInterface {
+class PaymentSettingsMigration implements \WooCommerce\PayPalCommerce\Settings\Service\Migration\SettingsMigrationInterface {
 
 	public const OPTION_NAME_BCDC_MIGRATION_OVERRIDE = 'woocommerce_paypal_payments_bcdc_migration_override';
 

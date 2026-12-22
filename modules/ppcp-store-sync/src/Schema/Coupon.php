@@ -14,7 +14,7 @@ use WooCommerce\PayPalCommerce\StoreSync\Validation\StoreValidation;
 /**
  * @see CouponTest - Unit tests for this class.
  */
-class Coupon extends AgenticSchema {
+class Coupon extends \WooCommerce\PayPalCommerce\StoreSync\Schema\AgenticSchema {
 	private ?string $code = null;
 
 	private ?string $action = null;

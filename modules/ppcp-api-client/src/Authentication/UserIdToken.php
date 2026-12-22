@@ -2,7 +2,7 @@
 
 namespace WooCommerce\PayPalCommerce\ApiClient\Authentication;
 
-use Psr\Log\LoggerInterface;
+use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
 use WooCommerce\PayPalCommerce\ApiClient\Endpoint\RequestTrait;
 use WooCommerce\PayPalCommerce\ApiClient\Exception\PayPalApiException;
 use WooCommerce\PayPalCommerce\ApiClient\Exception\RuntimeException;
@@ -27,18 +27,18 @@ class UserIdToken {
 
 	private LoggerInterface $logger;
 
-	private ClientCredentials $client_credentials;
+	private \WooCommerce\PayPalCommerce\ApiClient\Authentication\ClientCredentials $client_credentials;
 
 	private Cache $cache;
 
-	private TokenRateLimiter $rate_limiter;
+	private \WooCommerce\PayPalCommerce\ApiClient\Authentication\TokenRateLimiter $rate_limiter;
 
 	public function __construct(
 		string $host,
 		LoggerInterface $logger,
-		ClientCredentials $client_credentials,
+		\WooCommerce\PayPalCommerce\ApiClient\Authentication\ClientCredentials $client_credentials,
 		Cache $cache,
-		TokenRateLimiter $rate_limiter
+		\WooCommerce\PayPalCommerce\ApiClient\Authentication\TokenRateLimiter $rate_limiter
 	) {
 		$this->host               = $host;
 		$this->logger             = $logger;

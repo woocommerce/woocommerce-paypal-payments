@@ -10,7 +10,7 @@ declare(strict_types=1);
 namespace WooCommerce\PayPalCommerce\WcPaymentTokens;
 
 use Exception;
-use Psr\Log\LoggerInterface;
+use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
 use stdClass;
 use WC_Order;
 use WC_Payment_Token;
@@ -73,18 +73,18 @@ class WooCommercePaymentTokens {
 		}
 
 		$wc_tokens = WC_Payment_Tokens::get_customer_tokens( $customer_id, PayPalGateway::ID );
-		if ( $this->token_exist( $wc_tokens, $token, PaymentTokenPayPal::class ) ) {
+		if ( $this->token_exist( $wc_tokens, $token, \WooCommerce\PayPalCommerce\WcPaymentTokens\PaymentTokenPayPal::class ) ) {
 			return 0;
 		}
 
 		// Try to update existing token of type before creating a new one.
-		$payment_token_paypal = $this->first_token_of_type( $wc_tokens, PaymentTokenPayPal::class );
+		$payment_token_paypal = $this->first_token_of_type( $wc_tokens, \WooCommerce\PayPalCommerce\WcPaymentTokens\PaymentTokenPayPal::class );
 
 		if ( ! $payment_token_paypal ) {
 			$payment_token_paypal = $this->create_payment_token( 'paypal' );
 		}
 
-		assert( $payment_token_paypal instanceof PaymentTokenPayPal );
+		assert( $payment_token_paypal instanceof \WooCommerce\PayPalCommerce\WcPaymentTokens\PaymentTokenPayPal );
 
 		$payment_token_paypal->set_token( $token );
 		$payment_token_paypal->set_user_id( $customer_id );
@@ -125,18 +125,18 @@ class WooCommercePaymentTokens {
 		}
 
 		$wc_tokens = WC_Payment_Tokens::get_customer_tokens( $customer_id, PayPalGateway::ID );
-		if ( $this->token_exist( $wc_tokens, $token, PaymentTokenVenmo::class ) ) {
+		if ( $this->token_exist( $wc_tokens, $token, \WooCommerce\PayPalCommerce\WcPaymentTokens\PaymentTokenVenmo::class ) ) {
 			return 0;
 		}
 
 		// Try to update existing token of type before creating a new one.
-		$payment_token_venmo = $this->first_token_of_type( $wc_tokens, PaymentTokenVenmo::class );
+		$payment_token_venmo = $this->first_token_of_type( $wc_tokens, \WooCommerce\PayPalCommerce\WcPaymentTokens\PaymentTokenVenmo::class );
 
 		if ( ! $payment_token_venmo ) {
 			$payment_token_venmo = $this->create_payment_token( 'venmo' );
 		}
 
-		assert( $payment_token_venmo instanceof PaymentTokenVenmo );
+		assert( $payment_token_venmo instanceof \WooCommerce\PayPalCommerce\WcPaymentTokens\PaymentTokenVenmo );
 
 		$payment_token_venmo->set_token( $token );
 		$payment_token_venmo->set_user_id( $customer_id );
@@ -175,17 +175,17 @@ class WooCommercePaymentTokens {
 		}
 
 		$wc_tokens = WC_Payment_Tokens::get_customer_tokens( $customer_id, PayPalGateway::ID );
-		if ( $this->token_exist( $wc_tokens, $token, PaymentTokenApplePay::class ) ) {
+		if ( $this->token_exist( $wc_tokens, $token, \WooCommerce\PayPalCommerce\WcPaymentTokens\PaymentTokenApplePay::class ) ) {
 			return 0;
 		}
 
 		// Try to update existing token of type before creating a new one.
-		$payment_token_applepay = $this->first_token_of_type( $wc_tokens, PaymentTokenApplePay::class );
+		$payment_token_applepay = $this->first_token_of_type( $wc_tokens, \WooCommerce\PayPalCommerce\WcPaymentTokens\PaymentTokenApplePay::class );
 		if ( ! $payment_token_applepay ) {
 			$payment_token_applepay = $this->create_payment_token( 'apple_pay' );
 		}
 
-		assert( $payment_token_applepay instanceof PaymentTokenApplePay );
+		assert( $payment_token_applepay instanceof \WooCommerce\PayPalCommerce\WcPaymentTokens\PaymentTokenApplePay );
 
 		$payment_token_applepay->set_token( $token );
 		$payment_token_applepay->set_user_id( $customer_id );
@@ -407,11 +407,11 @@ class WooCommercePaymentTokens {
 	private function create_payment_token( string $type ) {
 		switch ( $type ) {
 			case 'paypal':
-				return new PaymentTokenPayPal();
+				return new \WooCommerce\PayPalCommerce\WcPaymentTokens\PaymentTokenPayPal();
 			case 'venmo':
-				return new PaymentTokenVenmo();
+				return new \WooCommerce\PayPalCommerce\WcPaymentTokens\PaymentTokenVenmo();
 			case 'apple_pay':
-				return new PaymentTokenApplePay();
+				return new \WooCommerce\PayPalCommerce\WcPaymentTokens\PaymentTokenApplePay();
 		}
 	}
 }

@@ -9,6 +9,6 @@ declare(strict_types=1);
 
 namespace WooCommerce\PayPalCommerce\SdkV6;
 
-return static function (): SdkV6Module {
-	return new SdkV6Module();
+return static function (): \WooCommerce\PayPalCommerce\SdkV6\SdkV6Module {
+	return new \WooCommerce\PayPalCommerce\SdkV6\SdkV6Module();
 };

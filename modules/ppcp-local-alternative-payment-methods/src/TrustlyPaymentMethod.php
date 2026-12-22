@@ -40,13 +40,13 @@ class TrustlyPaymentMethod extends AbstractPaymentMethodType {
 	public function __construct(
 		AssetGetter $asset_getter,
 		string $version,
-		TrustlyGateway $gateway
+		\WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\TrustlyGateway $gateway
 	) {
 		$this->asset_getter = $asset_getter;
 		$this->version      = $version;
 		$this->gateway      = $gateway;
 
-		$this->name = TrustlyGateway::ID;
+		$this->name = \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\TrustlyGateway::ID;
 	}
 
 	/**

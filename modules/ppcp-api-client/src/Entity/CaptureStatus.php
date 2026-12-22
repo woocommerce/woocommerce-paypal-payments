@@ -43,7 +43,7 @@ class CaptureStatus {
 	 * @param string                    $status The status.
 	 * @param CaptureStatusDetails|null $details The details.
 	 */
-	public function __construct( string $status, ?CaptureStatusDetails $details = null ) {
+	public function __construct( string $status, ?\WooCommerce\PayPalCommerce\ApiClient\Entity\CaptureStatusDetails $details = null ) {
 		$this->status  = $status;
 		$this->details = $details;
 	}
@@ -73,7 +73,7 @@ class CaptureStatus {
 	 *
 	 * @return CaptureStatusDetails|null
 	 */
-	public function details(): ?CaptureStatusDetails {
+	public function details(): ?\WooCommerce\PayPalCommerce\ApiClient\Entity\CaptureStatusDetails {
 		return $this->details;
 	}
 }

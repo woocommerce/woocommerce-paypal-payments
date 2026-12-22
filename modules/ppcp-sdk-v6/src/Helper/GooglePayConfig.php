@@ -13,7 +13,7 @@ use WooCommerce\PayPalCommerce\Googlepay\GooglePayGateway;
 use WooCommerce\PayPalCommerce\Googlepay\Helper\PropertiesDictionary;
 use WooCommerce\PayPalCommerce\Settings\DTO\LocationStylingDTO;
 
-class GooglePayConfig extends MethodRenderGate {
+class GooglePayConfig extends \WooCommerce\PayPalCommerce\SdkV6\Helper\MethodRenderGate {
 
 	/**
 	 * Google's buttonRadius expects an integer, not a CSS length.

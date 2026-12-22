@@ -9,7 +9,7 @@ declare(strict_types=1);
 
 namespace WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\PayUponInvoice;
 
-use Psr\Log\LoggerInterface;
+use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
 use RuntimeException;
 use WC_Order;
 use WC_Payment_Gateway;
@@ -40,7 +40,7 @@ class PayUponInvoiceGateway extends WC_Payment_Gateway {
 
 	private PayUponInvoiceOrderEndpoint $order_endpoint;
 	private PurchaseUnitFactory $purchase_unit_factory;
-	private PaymentSourceFactory $payment_source_factory;
+	private \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\PayUponInvoice\PaymentSourceFactory $payment_source_factory;
 	private Environment $environment;
 	private TransactionUrlProvider $transaction_url_provider;
 	private LoggerInterface $logger;
@@ -50,7 +50,7 @@ class PayUponInvoiceGateway extends WC_Payment_Gateway {
 	public function __construct(
 		PayUponInvoiceOrderEndpoint $order_endpoint,
 		PurchaseUnitFactory $purchase_unit_factory,
-		PaymentSourceFactory $payment_source_factory,
+		\WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\PayUponInvoice\PaymentSourceFactory $payment_source_factory,
 		Environment $environment,
 		TransactionUrlProvider $transaction_url_provider,
 		LoggerInterface $logger,
