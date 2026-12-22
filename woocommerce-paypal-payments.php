@@ -3,7 +3,8 @@
  * Plugin Name: WooCommerce PayPal Payments
  * Plugin URI:  https://woocommerce.com/products/woocommerce-paypal-payments/
  * Description: PayPal's latest complete payments processing solution. Accept PayPal, Pay Later, credit/debit cards, alternative digital wallets local payment types and bank accounts. Turn on only PayPal options or process a full suite of payment methods. Enable global transaction with extensive currency and country coverage.
- * Version:     4.2.3
+ * Version: 4.2.3-alpha20261215+pcp-7305-bump-minimum-wp-version.28f0f8a
+ * SHA: 28f0f8a3e2f918f8cc3bf9eed58aa1332086d357
  * Author:      PayPal
  * Author URI:  https://paypal.com/
  * License:     GPL-2.0
@@ -128,7 +129,7 @@ define( 'PPCP_PAYPAL_BN_CODE', 'Woo_PPCP' );
 
 			$app_container = $bootstrap( $root_dir );
 
-			PPCP::init( $app_container );
+			\WooCommerce\PayPalCommerce\PPCP::init( $app_container );
 
 			$initialized = true;
 			/**
@@ -156,7 +157,7 @@ define( 'PPCP_PAYPAL_BN_CODE', 'Woo_PPCP' );
 			add_action(
 				'init',
 				static function () {
-					$current_plugin_version   = PPCP::container()->get( 'ppcp.plugin-version' );
+					$current_plugin_version   = \WooCommerce\PayPalCommerce\PPCP::container()->get( 'ppcp.plugin-version' );
 					$installed_plugin_version = get_option( 'woocommerce-ppcp-version' );
 					if ( $installed_plugin_version !== $current_plugin_version ) {
 						update_option( 'woocommerce-ppcp-version', $current_plugin_version );

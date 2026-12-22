@@ -39,8 +39,8 @@ class PlanFactory {
 	 * @param PaymentPreferencesFactory $payment_preferences_factory Payment preferences factory.
 	 */
 	public function __construct(
-		BillingCycleFactory $billing_cycle_factory,
-		PaymentPreferencesFactory $payment_preferences_factory
+		\WooCommerce\PayPalCommerce\ApiClient\Factory\BillingCycleFactory $billing_cycle_factory,
+		\WooCommerce\PayPalCommerce\ApiClient\Factory\PaymentPreferencesFactory $payment_preferences_factory
 	) {
 		$this->billing_cycle_factory       = $billing_cycle_factory;
 		$this->payment_preferences_factory = $payment_preferences_factory;

@@ -6,11 +6,11 @@ namespace WooCommerce\PayPalCommerce\ApiClient\Entity;
 
 class Amount {
 
-	private Money $money;
+	private \WooCommerce\PayPalCommerce\ApiClient\Entity\Money $money;
 
-	private ?AmountBreakdown $breakdown;
+	private ?\WooCommerce\PayPalCommerce\ApiClient\Entity\AmountBreakdown $breakdown;
 
-	public function __construct( Money $money, ?AmountBreakdown $breakdown = null ) {
+	public function __construct( \WooCommerce\PayPalCommerce\ApiClient\Entity\Money $money, ?\WooCommerce\PayPalCommerce\ApiClient\Entity\AmountBreakdown $breakdown = null ) {
 		$this->money     = $money;
 		$this->breakdown = $breakdown;
 	}
@@ -32,7 +32,7 @@ class Amount {
 		return $this->money->value_str();
 	}
 
-	public function breakdown(): ?AmountBreakdown {
+	public function breakdown(): ?\WooCommerce\PayPalCommerce\ApiClient\Entity\AmountBreakdown {
 		return $this->breakdown;
 	}
 

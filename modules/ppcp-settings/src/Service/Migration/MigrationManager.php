@@ -10,7 +10,7 @@ declare( strict_types = 1 );
 namespace WooCommerce\PayPalCommerce\Settings\Service\Migration;
 
 use Exception;
-use Psr\Log\LoggerInterface;
+use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
 use WooCommerce\PayPalCommerce\Settings\Data\OnboardingProfile;
 
 /**
@@ -18,24 +18,24 @@ use WooCommerce\PayPalCommerce\Settings\Data\OnboardingProfile;
  *
  * Manages migration operations for plugin settings.
  */
-class MigrationManager implements SettingsMigrationInterface {
+class MigrationManager implements \WooCommerce\PayPalCommerce\Settings\Service\Migration\SettingsMigrationInterface {
 
 	public const OPTION_NAME_MIGRATION_IS_DONE = 'woocommerce_ppcp-settings-migration-is-done';
 
-	protected SettingsMigration $general_settings_migration;
-	protected SettingsTabMigration $settings_tab_migration;
-	protected StylingSettingsMigration $styling_settings_migration;
-	protected PaymentSettingsMigration $payment_settings_migration;
-	protected FastlaneSettingsMigration $fastlane_settings_migration;
+	protected \WooCommerce\PayPalCommerce\Settings\Service\Migration\SettingsMigration $general_settings_migration;
+	protected \WooCommerce\PayPalCommerce\Settings\Service\Migration\SettingsTabMigration $settings_tab_migration;
+	protected \WooCommerce\PayPalCommerce\Settings\Service\Migration\StylingSettingsMigration $styling_settings_migration;
+	protected \WooCommerce\PayPalCommerce\Settings\Service\Migration\PaymentSettingsMigration $payment_settings_migration;
+	protected \WooCommerce\PayPalCommerce\Settings\Service\Migration\FastlaneSettingsMigration $fastlane_settings_migration;
 	protected OnboardingProfile $onboarding_profile;
 	protected LoggerInterface $logger;
 
 	public function __construct(
-		SettingsMigration $general_settings_migration,
-		SettingsTabMigration $settings_tab_migration,
-		StylingSettingsMigration $styling_settings_migration,
-		PaymentSettingsMigration $payment_settings_migration,
-		FastlaneSettingsMigration $fastlane_settings_migration,
+		\WooCommerce\PayPalCommerce\Settings\Service\Migration\SettingsMigration $general_settings_migration,
+		\WooCommerce\PayPalCommerce\Settings\Service\Migration\SettingsTabMigration $settings_tab_migration,
+		\WooCommerce\PayPalCommerce\Settings\Service\Migration\StylingSettingsMigration $styling_settings_migration,
+		\WooCommerce\PayPalCommerce\Settings\Service\Migration\PaymentSettingsMigration $payment_settings_migration,
+		\WooCommerce\PayPalCommerce\Settings\Service\Migration\FastlaneSettingsMigration $fastlane_settings_migration,
 		OnboardingProfile $onboarding_profile,
 		LoggerInterface $logger
 	) {

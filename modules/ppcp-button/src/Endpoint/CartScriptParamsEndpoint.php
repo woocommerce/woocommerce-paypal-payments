@@ -9,7 +9,7 @@ declare(strict_types=1);
 
 namespace WooCommerce\PayPalCommerce\Button\Endpoint;
 
-use Psr\Log\LoggerInterface;
+use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
 use Throwable;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\Money;
 use WooCommerce\PayPalCommerce\Button\Assets\SmartButton;
@@ -18,7 +18,7 @@ use WooCommerce\PayPalCommerce\Button\Assets\SmartButtonInterface;
 /**
  * Class CartScriptParamsEndpoint.
  */
-class CartScriptParamsEndpoint implements EndpointInterface {
+class CartScriptParamsEndpoint implements \WooCommerce\PayPalCommerce\Button\Endpoint\EndpointInterface {
 
 	public const ENDPOINT = 'ppc-cart-script-params';
 

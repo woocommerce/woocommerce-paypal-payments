@@ -34,7 +34,7 @@ class PayerFactory {
 	 *
 	 * @param AddressFactory $address_factory The Address factory.
 	 */
-	public function __construct( AddressFactory $address_factory ) {
+	public function __construct( \WooCommerce\PayPalCommerce\ApiClient\Factory\AddressFactory $address_factory ) {
 		$this->address_factory = $address_factory;
 	}
 

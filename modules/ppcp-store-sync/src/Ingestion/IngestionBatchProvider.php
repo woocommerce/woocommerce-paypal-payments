@@ -12,9 +12,9 @@ use WooCommerce\PayPalCommerce\StoreSync\Config\IngestionConfiguration;
  */
 class IngestionBatchProvider {
 	private IngestionConfiguration $configuration;
-	private ProductFilter $product_filter;
+	private \WooCommerce\PayPalCommerce\StoreSync\Ingestion\ProductFilter $product_filter;
 
-	public function __construct( IngestionConfiguration $configuration, ProductFilter $product_filter ) {
+	public function __construct( IngestionConfiguration $configuration, \WooCommerce\PayPalCommerce\StoreSync\Ingestion\ProductFilter $product_filter ) {
 		$this->configuration  = $configuration;
 		$this->product_filter = $product_filter;
 	}
@@ -38,12 +38,12 @@ class IngestionBatchProvider {
 
 		// Define meta queries for different product states.
 		$meta_fresh = array(
-			'key'     => ProductFilter::META_KEY,
+			'key'     => \WooCommerce\PayPalCommerce\StoreSync\Ingestion\ProductFilter::META_KEY,
 			'compare' => 'NOT EXISTS',
 		);
 
 		$meta_stale = array(
-			'key'     => ProductFilter::META_KEY,
+			'key'     => \WooCommerce\PayPalCommerce\StoreSync\Ingestion\ProductFilter::META_KEY,
 			'value'   => $stale_date,
 			'compare' => '<',
 			'type'    => 'NUMERIC',

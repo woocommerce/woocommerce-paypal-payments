@@ -34,7 +34,7 @@ class DccApplies {
 	 *
 	 * @var CurrencyGetter
 	 */
-	private CurrencyGetter $currency;
+	private \WooCommerce\PayPalCommerce\ApiClient\Helper\CurrencyGetter $currency;
 
 	/**
 	 * 2-letter country code of the shop.
@@ -55,7 +55,7 @@ class DccApplies {
 	public function __construct(
 		array $allowed_country_currency_matrix,
 		array $country_card_matrix,
-		CurrencyGetter $currency,
+		\WooCommerce\PayPalCommerce\ApiClient\Helper\CurrencyGetter $currency,
 		string $country
 	) {
 		$this->allowed_country_currency_matrix = $allowed_country_currency_matrix;

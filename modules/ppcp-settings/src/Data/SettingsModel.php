@@ -20,7 +20,7 @@ use WooCommerce\PayPalCommerce\Settings\Service\DataSanitizer;
  *
  * DI Service: 'settings.data.settings'
  */
-class SettingsModel extends AbstractDataModel {
+class SettingsModel extends \WooCommerce\PayPalCommerce\Settings\Data\AbstractDataModel {
 
 	/**
 	 * Option key where settings are stored.

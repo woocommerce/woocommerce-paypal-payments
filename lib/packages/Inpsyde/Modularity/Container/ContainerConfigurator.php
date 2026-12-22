@@ -16,7 +16,7 @@ class ContainerConfigurator
     private array $services = [];
     /** @var array<string, bool> */
     private array $factoryIds = [];
-    private ServiceExtensions $extensions;
+    private \WooCommerce\PayPalCommerce\Vendor\Inpsyde\Modularity\Container\ServiceExtensions $extensions;
     private ?ContainerInterface $compiledContainer = null;
     /** @var ContainerInterface[] */
     private array $containers = [];
@@ -24,10 +24,10 @@ class ContainerConfigurator
     /**
      * @param ContainerInterface[] $containers
      */
-    public function __construct(array $containers = [], ?ServiceExtensions $extensions = null)
+    public function __construct(array $containers = [], ?\WooCommerce\PayPalCommerce\Vendor\Inpsyde\Modularity\Container\ServiceExtensions $extensions = null)
     {
         array_map([$this, 'addContainer'], $containers);
-        $this->extensions = $extensions ?? new ServiceExtensions();
+        $this->extensions = $extensions ?? new \WooCommerce\PayPalCommerce\Vendor\Inpsyde\Modularity\Container\ServiceExtensions();
     }
 
     /**
@@ -118,7 +118,7 @@ class ContainerConfigurator
     public function createReadOnlyContainer(): ContainerInterface
     {
         if ($this->compiledContainer === null) {
-            $this->compiledContainer = new ReadOnlyContainer(
+            $this->compiledContainer = new \WooCommerce\PayPalCommerce\Vendor\Inpsyde\Modularity\Container\ReadOnlyContainer(
                 $this->services,
                 $this->factoryIds,
                 $this->extensions,

@@ -9,7 +9,7 @@ declare(strict_types=1);
 
 namespace WooCommerce\PayPalCommerce\Button\Endpoint;
 
-use Psr\Log\LoggerInterface;
+use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
 use Throwable;
 use WooCommerce\PayPalCommerce\Button\Exception\NonceValidationException;
 use WooCommerce\PayPalCommerce\Button\Exception\ValidationException;
@@ -19,7 +19,7 @@ use WooCommerce\PayPalCommerce\OrderEndpoints\Endpoint\RequestData;
 /**
  * Class ValidateCheckoutEndpoint.
  */
-class ValidateCheckoutEndpoint implements EndpointInterface {
+class ValidateCheckoutEndpoint implements \WooCommerce\PayPalCommerce\Button\Endpoint\EndpointInterface {
 
 
 	const ENDPOINT = 'ppc-validate-checkout';

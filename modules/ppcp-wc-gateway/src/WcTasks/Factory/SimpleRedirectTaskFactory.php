@@ -12,7 +12,7 @@ use WooCommerce\PayPalCommerce\WcGateway\WcTasks\Tasks\SimpleRedirectTask;
 /**
  * A factory to create simple redirect task.
  */
-class SimpleRedirectTaskFactory implements SimpleRedirectTaskFactoryInterface {
+class SimpleRedirectTaskFactory implements \WooCommerce\PayPalCommerce\WcGateway\WcTasks\Factory\SimpleRedirectTaskFactoryInterface {
 
 	/**
 	 * {@inheritDoc}

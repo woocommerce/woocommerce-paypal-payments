@@ -12,7 +12,7 @@ namespace WooCommerce\PayPalCommerce\OrderTracking\Shipment;
 /**
  * Class ShipmentFactory
  */
-class ShipmentFactory implements ShipmentFactoryInterface {
+class ShipmentFactory implements \WooCommerce\PayPalCommerce\OrderTracking\Shipment\ShipmentFactoryInterface {
 
 	/**
 	 * {@inheritDoc}
@@ -25,7 +25,7 @@ class ShipmentFactory implements ShipmentFactoryInterface {
 		string $carrier,
 		string $carrier_name_other,
 		array $line_items
-	): ShipmentInterface {
-		return new Shipment( $wc_order_id, $capture_id, $tracking_number, $status, $carrier, $carrier_name_other, $line_items );
+	): \WooCommerce\PayPalCommerce\OrderTracking\Shipment\ShipmentInterface {
+		return new \WooCommerce\PayPalCommerce\OrderTracking\Shipment\Shipment( $wc_order_id, $capture_id, $tracking_number, $status, $carrier, $carrier_name_other, $line_items );
 	}
 }

@@ -20,7 +20,7 @@ use Firebase\JWT\JWT;
  * add this flag to wp-config:
  *   define( 'PPCP_AGENTIC_FULL_AUTH', true )
  */
-class SandboxAuthService extends JwtAuthService {
+class SandboxAuthService extends \WooCommerce\PayPalCommerce\StoreSync\Auth\JwtAuthService {
 
 	/**
 	 * Parses and validates JWT token.

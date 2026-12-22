@@ -41,7 +41,7 @@ class RefundStatus {
 	 * @param string                   $status The status.
 	 * @param RefundStatusDetails|null $details The details.
 	 */
-	public function __construct( string $status, ?RefundStatusDetails $details = null ) {
+	public function __construct( string $status, ?\WooCommerce\PayPalCommerce\ApiClient\Entity\RefundStatusDetails $details = null ) {
 		$this->status  = $status;
 		$this->details = $details;
 	}
@@ -71,7 +71,7 @@ class RefundStatus {
 	 *
 	 * @return RefundStatusDetails|null
 	 */
-	public function details(): ?RefundStatusDetails {
+	public function details(): ?\WooCommerce\PayPalCommerce\ApiClient\Entity\RefundStatusDetails {
 		return $this->details;
 	}
 }
