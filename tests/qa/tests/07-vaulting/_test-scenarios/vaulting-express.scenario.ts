@@ -34,9 +34,15 @@ export const testVaultingExpress = (
 	const isGuest = ! customer.username;
 
 	test.describe( () => {
-		// Restore customer to remove vaulted payment methods
 		test.beforeAll( async ( { utils } ) => {
-			if ( ! isGuest ) {
+			if ( isGuest ) {
+				// Remove accounts left by other specs: the guest rows assert none exists
+				await utils.deleteCustomers( [
+					customer.email,
+					testOrder.payment.payPalAccount?.email,
+				] );
+			} else {
+				// Removes saved payment methods
 				await utils.restoreCustomer( customer );
 			}
 		} );
