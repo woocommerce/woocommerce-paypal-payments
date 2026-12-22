@@ -5,10 +5,10 @@ on:
   workflow_dispatch:
 
 env:
+  # WEEKLY_TAG: every run replaces the pre-release on this tag, so the Releases page lists only the newest weekly build.
+  # WEEKLY_ASSET: a fixed name keeps the download URL, and with it the Playground link, the same across runs.
   SOURCE_REF: dev/develop
-  # Every run replaces the pre-release on this tag, so the Releases page lists only the newest weekly build.
   WEEKLY_TAG: weekly-build
-  # A fixed asset name keeps the download URL (and the Playground link) stable across runs.
   WEEKLY_ASSET: woocommerce-paypal-payments-weekly.zip
 
 # Runs share one tag and release, so they must not overlap.
@@ -106,7 +106,7 @@ jobs:
                 return null;
               } );
 
-            // A re-run of an older run must not replace a newer weekly build.
+            // A re-run of an older workflow run must not replace a newer weekly build.
             const weeklyTagRef = await orNullIfMissing( github.rest.git.getRef( { ...context.repo, ref: `tags/${ tag }` } ) );
             if ( weeklyTagRef ) {
               const comparison = await github.rest.repos.compareCommits( {
@@ -120,9 +120,10 @@ jobs:
               }
             }
 
-            const release =
-              ( await orNullIfMissing( github.rest.repos.getReleaseByTag( { ...context.repo, tag } ) ) )?.data ??
-              ( await github.rest.repos.createRelease( {
+            const existingRelease = await orNullIfMissing( github.rest.repos.getReleaseByTag( { ...context.repo, tag } ) );
+            const release = existingRelease
+              ? existingRelease.data
+              : ( await github.rest.repos.createRelease( {
                 ...context.repo,
                 tag_name: tag,
                 target_commitish: context.sha,
@@ -137,7 +138,7 @@ jobs:
               force: true,
             } );
 
-            const deleteAsset = async ( name ) => {
+            const deleteExistingAsset = async ( name ) => {
               const asset = release.assets.find( ( item ) => item.name === name );
               if ( asset ) {
                 await github.rest.repos.deleteReleaseAsset( { ...context.repo, asset_id: asset.id } );
@@ -146,7 +147,7 @@ jobs:
 
             // Upload under a temporary name first, so the old zip is deleted only once the new one is ready.
             const zip = fs.readFileSync( `./artifacts/${ assetName }` );
-            await deleteAsset( pendingAssetName );
+            await deleteExistingAsset( pendingAssetName );
             const uploaded = await github.rest.repos.uploadReleaseAsset( {
               ...context.repo,
               release_id: release.id,
@@ -157,7 +158,7 @@ jobs:
                 'content-length': zip.length,
               },
             } );
-            await deleteAsset( assetName );
+            await deleteExistingAsset( assetName );
             await github.rest.repos.updateReleaseAsset( {
               ...context.repo,
               asset_id: uploaded.data.id,
