@@ -2,7 +2,10 @@
  * External dependencies
  */
 import { defineConfig, devices, ViewportSize } from '@playwright/test';
-import { WpCliEnvType } from '@inpsyde/playwright-utils/build/@types/wp-cli';
+import {
+	WpCliEnvType,
+	WpEnvContainer,
+} from '@inpsyde/playwright-utils/build/@types/wp-cli';
 import dotenv from 'dotenv';
 import path from 'path';
 /**
@@ -98,6 +101,10 @@ export default defineConfig< BaseExtend >( {
 		cliConfig: {
 			envType: process.env.WPCLI_ENV_TYPE as WpCliEnvType,
 			path: process.env.WPCLI_PATH,
+			// Only used by wpenv: PCP tests run on the wp-env tests site
+			wpEnvContainer:
+				( process.env.WPCLI_WPENV_CONTAINER as WpEnvContainer ) ??
+				'tests-cli',
 			ssh: {
 				login: process.env.SSH_LOGIN,
 				host: process.env.SSH_HOST,

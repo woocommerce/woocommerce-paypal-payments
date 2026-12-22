@@ -16,7 +16,6 @@ import {
  * Internal dependencies
  */
 import { PayPalApi, PcpApi, Utils } from '.';
-import { WpEnvTestsCli } from './wp-env-tests-cli';
 
 // PCP tabs
 import {
@@ -90,14 +89,6 @@ export type BaseExtend = BaseExtendBase & {
 };
 
 const test = base.extend< BaseExtend >( {
-	// [Temporary] Until pw-utils 6.3.0: then set cliConfig.wpEnvContainer instead
-	cli: async ( { cli, cliConfig }, use ) => {
-		if ( cliConfig?.envType === 'wpenv' ) {
-			await use( new WpEnvTestsCli( cliConfig.path ) );
-			return;
-		}
-		await use( cli );
-	},
 	payPalApi: async ( { request }, use ) => {
 		await use( new PayPalApi( { request } ) );
 	},
