@@ -22,13 +22,13 @@
         "firebase/php-jwt": "^6"
     },
     "require-dev": {
-        "inpsyde/composer-assets-compiler": "^2.5",
+        "inpsyde/composer-assets-compiler": "^3.1",
         "psr/container": "^1.0",
         "inpsyde/modularity": "^1.7",
-        "woocommerce/woocommerce-sniffs": "^1.0.0",
+        "woocommerce/woocommerce-sniffs": "^2.0.0",
         "phpunit/phpunit": "^7.0 | ^8.0 | ^9.0",
         "brain/monkey": "^2.4",
-        "php-stubs/woocommerce-stubs": "^9.0@stable",
+        "php-stubs/woocommerce-stubs": "^11.3@stable",
         "vlucas/phpdotenv": "^5",
         "coenjacobs/mozart": "^0.7.1",
         "symfony/var-dumper": "^5.4",

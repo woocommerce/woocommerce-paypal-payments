@@ -33,7 +33,7 @@ class ApproveOrderEndpointTest extends TestCase
 	private RequestData $request_data;
 	private OrderEndpoint $api_endpoint;
 	private SessionHandler $session_handler;
-	private ThreeDSecure $threed_secure;
+	private ThreeDSecure $three_d_secure;
 	private SettingsProvider $settings_provider;
 	private SettingsModel $settings_model;
 	private DccApplies $dcc_applies;
@@ -48,7 +48,7 @@ class ApproveOrderEndpointTest extends TestCase
 		$this->request_data     = Mockery::mock( RequestData::class );
 		$this->api_endpoint     = Mockery::mock( OrderEndpoint::class );
 		$this->session_handler  = Mockery::mock( SessionHandler::class );
-		$this->threed_secure    = Mockery::mock( ThreeDSecure::class );
+		$this->three_d_secure   = Mockery::mock( ThreeDSecure::class );
 		$this->settings_provider = Mockery::mock( SettingsProvider::class );
 		$this->settings_model   = Mockery::mock( SettingsModel::class );
 		$this->dcc_applies      = Mockery::mock( DccApplies::class );
@@ -60,7 +60,7 @@ class ApproveOrderEndpointTest extends TestCase
 			$this->request_data,
 			$this->api_endpoint,
 			$this->session_handler,
-			$this->threed_secure,
+			$this->three_d_secure,
 			$this->settings_provider,
 			$this->settings_model,
 			$this->dcc_applies,

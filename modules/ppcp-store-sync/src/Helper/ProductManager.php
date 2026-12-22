@@ -125,6 +125,7 @@ class ProductManager {
 	public function get_product_description( WC_Product $product, string ...$fallbacks ): string {
 		$plain_text = '';
 
+		// @phpstan-ignore arrayUnpacking.stringOffset (callers pass fallbacks positionally, never as named arguments)
 		foreach ( array( $product->get_description(), ...$fallbacks ) as $description ) {
 			$plain_text = $this->to_plain_text( $description );
 
@@ -251,6 +252,9 @@ class ProductManager {
 	 */
 	public function get_product_type( WC_Product $product ): string {
 		$categories = wc_get_product_category_list( $product->get_id() );
+		if ( ! is_string( $categories ) ) {
+			$categories = '';
+		}
 		$plain_text = wp_strip_all_tags( $categories );
 		$plain_text = html_entity_decode( $plain_text, ENT_QUOTES, 'UTF-8' );
 		$plain_text = trim( preg_replace( '/\s+/', ' ', $plain_text ) ?? '' );
