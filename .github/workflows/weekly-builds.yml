@@ -32,6 +32,14 @@ jobs:
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |
+            const sourceRef = process.env.SOURCE_REF;
+
+            // The build checks out the commit this run was started on, so it must come from the source branch.
+            if ( context.ref !== `refs/heads/${ sourceRef }` ) {
+              core.setFailed( `Weekly builds must run on ${ sourceRef }, not on ${ context.ref }.` );
+              return;
+            }
+
             const latestRelease = await github.rest.repos.getLatestRelease( {
               ...context.repo,
             } );
