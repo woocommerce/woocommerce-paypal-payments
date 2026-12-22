@@ -239,7 +239,7 @@ jobs:
             "workflow": "https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
 
       - name: Send failure message to Slack
-        if: needs.deploy.result == 'failure' || needs.build.result == 'failure' || needs.determine-version.result == 'failure'
+        if: contains( needs.*.result, 'failure' )
         uses: slackapi/slack-github-action@91efab103c0de0a537f72a35f6b8cda0ee76bf0a # v2.1.1
         with:
           webhook: ${{ secrets.WEEKLY_RELEASE_SLACK_HOOK }}
