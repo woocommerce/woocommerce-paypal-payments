@@ -116,23 +116,8 @@ setup( 'setup:pcp:mexico;', async ( { utils, pcpApi, request } ) => {
 
 // --- Transactions ---
 
-setup( 'setup:transaction:usa;', async ( { utils, pcpApi, cli } ) => {
+setup( 'setup:transaction:usa;', async ( { utils, pcpApi } ) => {
 	await utils.configureStore( { customer: customers.usa } );
-	// [Temporary] PCP-7300: the plugin sends the buyer country only with WP_DEBUG on.
-	// pw-utils has no public getter, so the protected execute() is called directly.
-	try {
-		const wpCli = cli as unknown as {
-			execute: ( command: string ) => Promise< string >;
-		};
-		const wpDebug = await wpCli.execute(
-			'config get WP_DEBUG --type=constant'
-		);
-		console.log( `[PCP-7300] WP_DEBUG: ${ wpDebug }` );
-	} catch ( error ) {
-		console.log(
-			`[PCP-7300] WP_DEBUG not readable: ${ ( error as Error ).message }`
-		);
-	}
 	await pcpApi.updatePcpPaymentMethods( {
 		[ payPal.id ]: { id: payPal.id, enabled: true },
 		[ payLater.id ]: { id: payLater.id, enabled: true },

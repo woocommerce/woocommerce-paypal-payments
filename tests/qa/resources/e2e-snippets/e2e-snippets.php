@@ -69,24 +69,3 @@ if ( ! getenv( 'NGROK_HOST' ) ) {
 		}
 	}
 }
-
-/**
- * [Temporary] PCP-7300: prints the runtime values that decide the SDK v6 test buyer country
- * (see SdkV6Manager::test_buyer_country()), for the Pay Later eligibility log. Remove after the investigation.
- */
-add_action(
-	'wp_footer',
-	function () {
-		$customer = function_exists( 'WC' ) && WC()->customer instanceof WC_Customer ? WC()->customer : null;
-		$data     = array(
-			'wpDebug'                => defined( 'WP_DEBUG' ) && WP_DEBUG,
-			'hasCustomer'            => null !== $customer,
-			'customerId'             => $customer ? $customer->get_id() : null,
-			'billingCountry'         => $customer ? $customer->get_billing_country() : null,
-			'defaultCustomerAddress' => get_option( 'woocommerce_default_customer_address' ),
-			'baseCountry'            => function_exists( 'WC' ) ? WC()->countries->get_base_country() : null,
-			'isSsl'                  => is_ssl(),
-		);
-		printf( '<script>window.ppcpQaDebug = %s;</script>', wp_json_encode( $data ) );
-	}
-);
