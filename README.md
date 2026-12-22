@@ -40,7 +40,7 @@ Visit our [official documentation](https://woocommerce.com/document/woocommerce-
 ## Dependencies
 
 * PHP >= 7.4
-* WordPress >= 6.5
+* WordPress >= 7.0
 * WooCommerce >= 9.6
 
 ## Quick Installation
