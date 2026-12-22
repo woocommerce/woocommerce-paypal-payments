@@ -275,11 +275,25 @@ export class PayPalPopup {
 			this.loadSpinnerContainer(),
 			'Assert load spinner is not visible'
 		).not.toBeVisible();
-		await this.submitPaymentButton().first().click();
-		await this.page.waitForURL(
-			( url ) => ! url.hostname.includes( 'paypal.com' ),
-			{ timeout: 60_000 }
-		);
+		// Sandbox can show "Try again" after submit: click submit or "Try again" until PayPal redirects back, as in trySubmitPayment
+		await expect( async () => {
+			if (
+				new URL( this.page.url() ).hostname.includes( 'paypal.com' )
+			) {
+				await Promise.race( [
+					this.submitPaymentButton()
+						.first()
+						.click( { timeout: 5000 } ),
+					this.tryAgainLink().click( { timeout: 5000 } ),
+				] ).catch( () => {} );
+			}
+			await this.page.waitForURL(
+				( url ) => ! url.hostname.includes( 'paypal.com' ),
+				{ timeout: 20_000 }
+			);
+		}, 'Assert PayPal redirects back to the shop' ).toPass( {
+			timeout: 60_000,
+		} );
 	};
 
 	/**
