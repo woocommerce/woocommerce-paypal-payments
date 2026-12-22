@@ -64,8 +64,8 @@ return array(
 			'woocommerce_paypal_payments_payment_tokens_migration',
 		);
 	},
-	'uninstall.clear-db'                        => static function ( ContainerInterface $container ): ClearDatabase {
-		return new ClearDatabase(
+	'uninstall.clear-db'                        => static function ( ContainerInterface $container ): \WooCommerce\PayPalCommerce\Uninstall\ClearDatabase {
+		return new \WooCommerce\PayPalCommerce\Uninstall\ClearDatabase(
 			$container->get( 'uninstall.ppcp-all-option-names' ),
 			$container->get( 'uninstall.ppcp-all-scheduled-action-names' ),
 		);

@@ -15,9 +15,9 @@ class PayPalOrderLock {
 	 */
 	private const MAX_AGE = 3 * MINUTE_IN_SECONDS;
 
-	private LockHelper $lock_helper;
+	private \WooCommerce\PayPalCommerce\ApiClient\Helper\LockHelper $lock_helper;
 
-	public function __construct( LockHelper $lock_helper ) {
+	public function __construct( \WooCommerce\PayPalCommerce\ApiClient\Helper\LockHelper $lock_helper ) {
 		$this->lock_helper = $lock_helper;
 	}
 

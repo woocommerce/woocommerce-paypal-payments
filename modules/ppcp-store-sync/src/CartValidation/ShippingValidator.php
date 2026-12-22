@@ -31,7 +31,7 @@ use WooCommerce\PayPalCommerce\StoreSync\Validation\Resolution\ResolutionOption;
 use WooCommerce\PayPalCommerce\StoreSync\Validation\ValidationIssue;
 use WooCommerce\PayPalCommerce\StoreSync\StoreData\StoreCartItem;
 
-class ShippingValidator implements ValidatorInterface {
+class ShippingValidator implements \WooCommerce\PayPalCommerce\StoreSync\CartValidation\ValidatorInterface {
 
 	/**
 	 * List of shipping countries that are supported by the agentic integration.

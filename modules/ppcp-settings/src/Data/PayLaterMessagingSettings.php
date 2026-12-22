@@ -7,7 +7,7 @@ use RuntimeException;
 use WooCommerce\PayPalCommerce\Settings\DTO\PayLaterMessagingDTO;
 use WooCommerce\PayPalCommerce\Settings\Service\DataSanitizer;
 
-class PayLaterMessagingSettings extends AbstractDataModel {
+class PayLaterMessagingSettings extends \WooCommerce\PayPalCommerce\Settings\Data\AbstractDataModel {
 
 	protected const OPTION_KEY = 'woocommerce-ppcp-data-paylater-messaging';
 

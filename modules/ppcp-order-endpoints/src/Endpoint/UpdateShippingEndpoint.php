@@ -10,7 +10,7 @@ declare(strict_types=1);
 namespace WooCommerce\PayPalCommerce\OrderEndpoints\Endpoint;
 
 use Exception;
-use Psr\Log\LoggerInterface;
+use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
 use RuntimeException;
 use WooCommerce\PayPalCommerce\ApiClient\Endpoint\OrderEndpoint;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\Patch;
@@ -24,14 +24,14 @@ class UpdateShippingEndpoint implements EndpointInterface {
 	const ENDPOINT              = 'ppc-update-shipping';
 	const WC_STORE_API_ENDPOINT = '/wp-json/wc/store/v1/cart/';
 
-	private RequestData $request_data;
+	private \WooCommerce\PayPalCommerce\OrderEndpoints\Endpoint\RequestData $request_data;
 	private OrderEndpoint $order_endpoint;
 	private PurchaseUnitFactory $purchase_unit_factory;
 	private SessionHandler $session_handler;
 	protected LoggerInterface $logger;
 
 	public function __construct(
-		RequestData $request_data,
+		\WooCommerce\PayPalCommerce\OrderEndpoints\Endpoint\RequestData $request_data,
 		OrderEndpoint $order_endpoint,
 		PurchaseUnitFactory $purchase_unit_factory,
 		SessionHandler $session_handler,

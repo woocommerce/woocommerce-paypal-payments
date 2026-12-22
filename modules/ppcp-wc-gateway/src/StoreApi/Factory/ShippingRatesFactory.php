@@ -8,9 +8,9 @@ namespace WooCommerce\PayPalCommerce\WcGateway\StoreApi\Factory;
  * Factory for the Store API shipping rates.
  */
 class ShippingRatesFactory {
-	private MoneyFactory $money_factory;
+	private \WooCommerce\PayPalCommerce\WcGateway\StoreApi\Factory\MoneyFactory $money_factory;
 
-	public function __construct( MoneyFactory $money_factory ) {
+	public function __construct( \WooCommerce\PayPalCommerce\WcGateway\StoreApi\Factory\MoneyFactory $money_factory ) {
 		$this->money_factory = $money_factory;
 	}
 
@@ -27,8 +27,8 @@ class ShippingRatesFactory {
 		return $rates;
 	}
 
-	private function parse_shipping_rate( array $obj ): ShippingRate {
-		return new ShippingRate(
+	private function parse_shipping_rate( array $obj ): \WooCommerce\PayPalCommerce\WcGateway\StoreApi\Factory\ShippingRate {
+		return new \WooCommerce\PayPalCommerce\WcGateway\StoreApi\Factory\ShippingRate(
 			$obj['rate_id'],
 			$obj['name'],
 			$obj['selected'],

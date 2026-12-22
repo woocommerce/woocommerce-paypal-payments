@@ -11,7 +11,7 @@ use WooCommerce\PayPalCommerce\StoreSync\Enums\ContextDataIssue;
  *
  * All props are optional and included in to_array() only when set.
  */
-class DataErrorContext extends IssueContext {
+class DataErrorContext extends \WooCommerce\PayPalCommerce\StoreSync\Validation\Context\IssueContext {
 
 	public static function create_missing_checkout_fields(): self {
 		return new self( ContextDataIssue::MISSING_CHECKOUT_FIELDS );

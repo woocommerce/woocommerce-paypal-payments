@@ -141,8 +141,8 @@ class CartData {
 		);
 	}
 
-	public static function from_array( array $data, ?string $key = null ): CartData {
-		$cart_data                      = new CartData(
+	public static function from_array( array $data, ?string $key = null ): \WooCommerce\PayPalCommerce\Button\Session\CartData {
+		$cart_data                      = new \WooCommerce\PayPalCommerce\Button\Session\CartData(
 			$data['items'] ?? array(),
 			$data['coupons'] ?? array(),
 			(bool) ( $data['needs_shipping'] ?? false ),

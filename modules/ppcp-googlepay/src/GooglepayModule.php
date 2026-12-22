@@ -253,8 +253,8 @@ class GooglepayModule implements ServiceModule, ExecutableModule {
 
 				$styling = $settings->button_styling( $current_context );
 
-				if ( ! $styling->enabled || ! in_array( GooglePayGateway::ID, $styling->methods, true ) ) {
-					unset( $methods[ GooglePayGateway::ID ] );
+				if ( ! $styling->enabled || ! in_array( \WooCommerce\PayPalCommerce\Googlepay\GooglePayGateway::ID, $styling->methods, true ) ) {
+					unset( $methods[ \WooCommerce\PayPalCommerce\Googlepay\GooglePayGateway::ID ] );
 				}
 
 				return $methods;
@@ -277,7 +277,7 @@ class GooglepayModule implements ServiceModule, ExecutableModule {
 				add_action(
 					$checkout_hook,
 					static function () {
-						echo '<div id="ppc-button-' . esc_attr( GooglePayGateway::ID ) . '"></div>';
+						echo '<div id="ppc-button-' . esc_attr( \WooCommerce\PayPalCommerce\Googlepay\GooglePayGateway::ID ) . '"></div>';
 					}
 				);
 			}
@@ -286,14 +286,14 @@ class GooglepayModule implements ServiceModule, ExecutableModule {
 		add_action(
 			'woocommerce_pay_order_after_submit',
 			function () {
-				echo '<div id="ppc-button-' . esc_attr( GooglePayGateway::ID ) . '"></div>';
+				echo '<div id="ppc-button-' . esc_attr( \WooCommerce\PayPalCommerce\Googlepay\GooglePayGateway::ID ) . '"></div>';
 			}
 		);
 
 		add_filter(
 			'woocommerce_paypal_payments_selected_button_locations',
 			function ( array $locations, string $setting_name ): array {
-				$gateway = WC()->payment_gateways()->payment_gateways()[ GooglePayGateway::ID ] ?? '';
+				$gateway = WC()->payment_gateways()->payment_gateways()[ \WooCommerce\PayPalCommerce\Googlepay\GooglePayGateway::ID ] ?? '';
 				if ( $gateway && $gateway->enabled === 'yes' && $setting_name === 'smart_button_locations' ) {
 					$locations[] = 'checkout';
 				}
@@ -325,7 +325,7 @@ class GooglepayModule implements ServiceModule, ExecutableModule {
 			static function ( array $data, string $payment_method, array $request ) use ( $c ): array {
 
 				$funding_source = $request['funding_source'] ?? '';
-				if ( $payment_method !== GooglePayGateway::ID && $funding_source !== 'googlepay' ) {
+				if ( $payment_method !== \WooCommerce\PayPalCommerce\Googlepay\GooglePayGateway::ID && $funding_source !== 'googlepay' ) {
 					return $data;
 				}
 

@@ -39,8 +39,8 @@ class SellerPayableBreakdownFactory {
 	 * @param PlatformFeeFactory $platform_fee_factory The PlatformFee factory.
 	 */
 	public function __construct(
-		MoneyFactory $money_factory,
-		PlatformFeeFactory $platform_fee_factory
+		\WooCommerce\PayPalCommerce\ApiClient\Factory\MoneyFactory $money_factory,
+		\WooCommerce\PayPalCommerce\ApiClient\Factory\PlatformFeeFactory $platform_fee_factory
 	) {
 		$this->money_factory        = $money_factory;
 		$this->platform_fee_factory = $platform_fee_factory;

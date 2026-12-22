@@ -51,10 +51,10 @@ class RefundCapture {
 	 * @param Amount|null $amount The Amount.
 	 */
 	public function __construct(
-		Capture $capture,
+		\WooCommerce\PayPalCommerce\ApiClient\Entity\Capture $capture,
 		string $invoice_id,
 		string $note_to_payer = '',
-		?Amount $amount = null
+		?\WooCommerce\PayPalCommerce\ApiClient\Entity\Amount $amount = null
 	) {
 		$this->capture       = $capture;
 		$this->invoice_id    = $invoice_id;
@@ -67,7 +67,7 @@ class RefundCapture {
 	 *
 	 * @return Capture
 	 */
-	public function for_capture(): Capture {
+	public function for_capture(): \WooCommerce\PayPalCommerce\ApiClient\Entity\Capture {
 		return $this->capture;
 	}
 

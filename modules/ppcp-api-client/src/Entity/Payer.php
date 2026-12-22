@@ -78,13 +78,13 @@ class Payer {
 	 * @param PayerTaxInfo|null  $tax_info The tax info.
 	 */
 	public function __construct(
-		?PayerName $name,
+		?\WooCommerce\PayPalCommerce\ApiClient\Entity\PayerName $name,
 		string $email_address,
 		string $payer_id,
-		?Address $address = null,
+		?\WooCommerce\PayPalCommerce\ApiClient\Entity\Address $address = null,
 		?DateTime $birthdate = null,
-		?PhoneWithType $phone = null,
-		?PayerTaxInfo $tax_info = null
+		?\WooCommerce\PayPalCommerce\ApiClient\Entity\PhoneWithType $phone = null,
+		?\WooCommerce\PayPalCommerce\ApiClient\Entity\PayerTaxInfo $tax_info = null
 	) {
 
 		$this->name          = $name;
@@ -101,7 +101,7 @@ class Payer {
 	 *
 	 * @return PayerName|null
 	 */
-	public function name(): ?PayerName {
+	public function name(): ?\WooCommerce\PayPalCommerce\ApiClient\Entity\PayerName {
 		return $this->name;
 	}
 
@@ -110,7 +110,7 @@ class Payer {
 	 *
 	 * @param PayerName|null $name The value.
 	 */
-	public function set_name( ?PayerName $name ): void {
+	public function set_name( ?\WooCommerce\PayPalCommerce\ApiClient\Entity\PayerName $name ): void {
 		$this->name = $name;
 	}
 
@@ -155,7 +155,7 @@ class Payer {
 	 *
 	 * @param Address|null $address The value.
 	 */
-	public function set_address( ?Address $address ): void {
+	public function set_address( ?\WooCommerce\PayPalCommerce\ApiClient\Entity\Address $address ): void {
 		$this->address = $address;
 	}
 
@@ -168,7 +168,7 @@ class Payer {
 		return $this->phone;
 	}
 
-	public function set_phone( ?PhoneWithType $phone ): void {
+	public function set_phone( ?\WooCommerce\PayPalCommerce\ApiClient\Entity\PhoneWithType $phone ): void {
 		$this->phone = $phone;
 	}
 

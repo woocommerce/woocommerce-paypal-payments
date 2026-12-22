@@ -16,7 +16,7 @@ return static function ( string $root_dir ): iterable {
 	$modules_dir = "$root_dir/modules";
 
 	$modules = array(
-		new PluginModule(),
+		new \WooCommerce\PayPalCommerce\PluginModule(),
 		( require "$modules_dir/woocommerce-logging/module.php" )(),
 		( require "$modules_dir/ppcp-admin-notices/module.php" )(),
 		( require "$modules_dir/ppcp-api-client/module.php" )(),

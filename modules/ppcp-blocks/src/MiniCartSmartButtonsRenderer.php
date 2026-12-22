@@ -33,7 +33,7 @@ class MiniCartSmartButtonsRenderer {
 	 * @return string The rendered HTML.
 	 */
 	public function render( array $attributes, ContainerInterface $c ): string {
-		if ( ! MiniCartBlocks::is_buttons_enabled( $c->get( 'wcgateway.settings.status' ) ) ) {
+		if ( ! \WooCommerce\PayPalCommerce\Blocks\MiniCartBlocks::is_buttons_enabled( $c->get( 'wcgateway.settings.status' ) ) ) {
 			return '';
 		}
 

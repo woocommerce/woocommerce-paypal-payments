@@ -27,7 +27,7 @@ class PayLaterBlockRenderer {
 	 * @return string The rendered HTML.
 	 */
 	public function render( array $attributes, ContainerInterface $c ): string {
-		if ( PayLaterBlockModule::is_block_enabled( $c->get( 'wcgateway.settings.status' ) ) ) {
+		if ( \WooCommerce\PayPalCommerce\PayLaterBlock\PayLaterBlockModule::is_block_enabled( $c->get( 'wcgateway.settings.status' ) ) ) {
 
 			$partner_attribution = $c->get( 'api.helper.partner-attribution' );
 			assert( $partner_attribution instanceof PartnerAttribution );
@@ -43,7 +43,7 @@ class PayLaterBlockRenderer {
 
 				// Coerced, not migrated, so flag-off restores the banner. The flex
 				// branch omits `data-pp-style-logo-type`, which v6 keys on.
-				if ( PayLaterBlockModule::v6_owns_current_page( $c ) ) {
+				if ( \WooCommerce\PayPalCommerce\PayLaterBlock\PayLaterBlockModule::v6_owns_current_page( $c ) ) {
 					$layout = 'text';
 				}
 

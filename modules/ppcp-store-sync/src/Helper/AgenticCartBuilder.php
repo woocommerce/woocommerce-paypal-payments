@@ -12,7 +12,7 @@ declare( strict_types = 1 );
 namespace WooCommerce\PayPalCommerce\StoreSync\Helper;
 
 use Throwable;
-use Psr\Log\LoggerInterface;
+use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
 use WP_Error;
 use WC_Cart;
 use WC_Customer;
@@ -30,14 +30,14 @@ use WooCommerce\PayPalCommerce\StoreSync\Schema\ShippingOption;
 
 class AgenticCartBuilder {
 	private WooCommerce $wc;
-	private ProductManager $product_manager;
+	private \WooCommerce\PayPalCommerce\StoreSync\Helper\ProductManager $product_manager;
 	private CartDataFactory $cart_data_factory;
 	private PurchaseUnitFactory $purchase_unit_factory;
 	private LoggerInterface $logger;
 
 	public function __construct(
 		WooCommerce $wc,
-		ProductManager $product_manager,
+		\WooCommerce\PayPalCommerce\StoreSync\Helper\ProductManager $product_manager,
 		CartDataFactory $cart_data_factory,
 		PurchaseUnitFactory $purchase_unit_factory,
 		LoggerInterface $logger

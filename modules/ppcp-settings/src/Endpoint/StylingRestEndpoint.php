@@ -22,7 +22,7 @@ use WooCommerce\PayPalCommerce\Settings\Service\DataSanitizer;
  * This API acts as the intermediary between the "external world" and our
  * internal data model.
  */
-class StylingRestEndpoint extends RestEndpoint {
+class StylingRestEndpoint extends \WooCommerce\PayPalCommerce\Settings\Endpoint\RestEndpoint {
 	/**
 	 * The base path for this REST controller.
 	 *
