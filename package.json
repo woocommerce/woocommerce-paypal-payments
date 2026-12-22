@@ -123,7 +123,6 @@
     "@wordpress/blocks": "^15.13.0",
     "@wordpress/components": "^32.2.0",
     "@wordpress/data": "^11.3.0",
-    "@wordpress/data-controls": "^4.37.0",
     "@wordpress/element": "^6.1.0",
     "@wordpress/env": "^12.4.1",
     "@wordpress/i18n": "^6.10.0",
