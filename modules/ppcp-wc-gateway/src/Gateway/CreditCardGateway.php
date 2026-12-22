@@ -431,7 +431,7 @@ class CreditCardGateway extends \WC_Payment_Gateway_CC {
 		WC()->session->set( 'ppcp_card_payment_token_for_free_trial', null );
 
 		if ( $this->is_free_trial_order( $wc_order ) ) {
-			if ( is_object( $guest_card_payment_for_free_trial ) ) {
+			if ( $guest_card_payment_for_free_trial instanceof \stdClass ) {
 				$customer_id = (string) ( $guest_card_payment_for_free_trial->customer->id ?? '' );
 				try {
 					$this->vault_customer_ownership->assign_for_order( $wc_order, $customer_id );

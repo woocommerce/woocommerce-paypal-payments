@@ -461,7 +461,7 @@ return array(
 		$session_handler               = $container->get( 'session.handler' );
 		$order_endpoint                = $container->get( 'api.endpoint.order' );
 		$order_factory                 = $container->get( 'api.factory.order' );
-		$threed_secure                 = $container->get( 'button.helper.three-d-secure' );
+		$three_d_secure                = $container->get( 'button.helper.three-d-secure' );
 		$authorized_payments_processor = $container->get( 'wcgateway.processor.authorized-payments' );
 		$settings_provider             = $container->get( 'settings.settings-provider' );
 		$environment                   = $container->get( 'settings.environment' );
@@ -473,7 +473,7 @@ return array(
 			$session_handler,
 			$order_endpoint,
 			$order_factory,
-			$threed_secure,
+			$three_d_secure,
 			$authorized_payments_processor,
 			$settings_provider,
 			$logger,

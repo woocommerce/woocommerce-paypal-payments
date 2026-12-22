@@ -17,27 +17,17 @@ use WC_Session_Handler;
  * MemoryWcSession class.
  */
 class MemoryWcSession extends WC_Session_Handler {
-	/**
-	 * The session data (from WC()->session->get_session).
-	 *
-	 * @var array
-	 */
-	private static $data;
+	private static array $data = array();
 
-	/**
-	 * The customer ID.
-	 *
-	 * @var string|int
-	 */
-	private static $customer_id;
+	private static string $customer_id = '';
 
 	/**
 	 * Enqueues this session handler with the given data to be used by WC.
 	 *
-	 * @param array      $session_data The session data (from WC()->session->get_session).
-	 * @param int|string $customer_id The customer ID.
+	 * @param array  $session_data The session data (from WC()->session->get_session).
+	 * @param string $customer_id The customer ID.
 	 */
-	public static function replace_session_handler( array $session_data, $customer_id ): void {
+	public static function replace_session_handler( array $session_data, string $customer_id ): void {
 		self::$data        = $session_data;
 		self::$customer_id = $customer_id;
 

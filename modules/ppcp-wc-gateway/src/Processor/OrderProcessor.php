@@ -46,7 +46,7 @@ class OrderProcessor {
 	private SessionHandler $session_handler;
 	private OrderEndpoint $order_endpoint;
 	private OrderFactory $order_factory;
-	private ThreeDSecure $threed_secure;
+	private ThreeDSecure $three_d_secure;
 	private \WooCommerce\PayPalCommerce\WcGateway\Processor\AuthorizedPaymentsProcessor $authorized_payments_processor;
 	private SettingsProvider $settings_provider;
 	private LoggerInterface $logger;
@@ -88,7 +88,7 @@ class OrderProcessor {
 		$this->session_handler               = $session_handler;
 		$this->order_endpoint                = $order_endpoint;
 		$this->order_factory                 = $order_factory;
-		$this->threed_secure                 = $three_d_secure;
+		$this->three_d_secure                = $three_d_secure;
 		$this->authorized_payments_processor = $authorized_payments_processor;
 		$this->settings_provider             = $settings_provider;
 		$this->environment                   = $environment;
@@ -582,7 +582,7 @@ class OrderProcessor {
 		}
 
 		return in_array(
-			$this->threed_secure->proceed_with_order( $order ),
+			$this->three_d_secure->proceed_with_order( $order ),
 			array(
 				ThreeDSecure::NO_DECISION,
 				ThreeDSecure::PROCEED,
