@@ -1,7 +1,7 @@
 === WooCommerce PayPal Payments ===
 Contributors: paypal, woocommerce, automattic, syde
 Tags: woocommerce, paypal, payments, ecommerce, credit card
-Requires at least: 6.5
+Requires at least: 7.0
 Tested up to: 7.2
 Requires PHP: 7.4
 Stable tag: 4.2.3
