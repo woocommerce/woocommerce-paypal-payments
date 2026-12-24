@@ -364,7 +364,12 @@ export function V6ExpressComponent( {
 				type: responseTypes.SUCCESS,
 				meta: {
 					paymentMethodData: {
-						paypal_order_id: paypalOrder?.id,
+						// Subscriptions and free trials have no PayPal order here.
+						// Omit the key then, so that every payment data entry
+						// the Store API receives has a value.
+						...( paypalOrder?.id && {
+							paypal_order_id: paypalOrder.id,
+						} ),
 						funding_source: fundingSource,
 					},
 					...addresses,
