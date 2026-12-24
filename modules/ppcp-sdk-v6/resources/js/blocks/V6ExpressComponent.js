@@ -364,7 +364,12 @@ export function V6ExpressComponent( {
 				type: responseTypes.SUCCESS,
 				meta: {
 					paymentMethodData: {
-						paypal_order_id: paypalOrder?.id,
+						// Subscriptions and free trials have no PayPal order here.
+						// An undefined value reaches the Store API as an entry
+						// without `value`, which raises a PHP warning there.
+						...( paypalOrder?.id && {
+							paypal_order_id: paypalOrder.id,
+						} ),
 						funding_source: fundingSource,
 					},
 					...addresses,

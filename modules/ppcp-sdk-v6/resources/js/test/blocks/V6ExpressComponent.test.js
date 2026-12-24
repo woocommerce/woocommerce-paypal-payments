@@ -849,6 +849,37 @@ describe( 'V6ExpressComponent', () => {
 			expect( onSubmit ).toHaveBeenCalledTimes( 1 );
 		} );
 
+		test( 'omits the paypal_order_id key from the payment data after the free trial completes', async () => {
+			const onSubmit = jest.fn();
+			renderComponent( {
+				config: {
+					...config,
+					amount: '0.00',
+					cart_needs_vaulting: true,
+					is_free_trial_cart: true,
+				},
+				onSubmit,
+			} );
+			await waitFor( () =>
+				expect( mockCreateFreeTrialPayPalSession ).toHaveBeenCalled()
+			);
+
+			await act( async () => {
+				capturedSaveSessionHandlers.onComplete();
+			} );
+			const result = paymentSetupCb();
+
+			expect( onSubmit ).toHaveBeenCalledTimes( 1 );
+			expect( result.type ).toBe( 'success' );
+			// toEqual would accept a key holding undefined, so check the key itself.
+			expect( result.meta.paymentMethodData ).not.toHaveProperty(
+				'paypal_order_id'
+			);
+			expect( result.meta.paymentMethodData.funding_source ).toBe(
+				'paypal'
+			);
+		} );
+
 		test( 'releases the express UI through onError when the token exchange fails', async () => {
 			const onError = jest.fn();
 			const onClose = jest.fn();
@@ -1138,6 +1169,24 @@ describe( 'V6ExpressComponent', () => {
 
 				expect( mockAssign.mock.calls[ 0 ][ 0 ] ).toContain(
 					'ppcp-continuation-redirect='
+				);
+			} );
+
+			test( 'omits the paypal_order_id key from the payment data of the submitted checkout', async () => {
+				const onSubmit = jest.fn();
+				await renderSubscription( { onSubmit } );
+
+				await approveWith();
+				const result = paymentSetupCb();
+
+				expect( onSubmit ).toHaveBeenCalledTimes( 1 );
+				expect( result.type ).toBe( 'success' );
+				// toEqual would accept a key holding undefined, so check the key itself.
+				expect( result.meta.paymentMethodData ).not.toHaveProperty(
+					'paypal_order_id'
+				);
+				expect( result.meta.paymentMethodData.funding_source ).toBe(
+					'paypal'
 				);
 			} );
 		} );
