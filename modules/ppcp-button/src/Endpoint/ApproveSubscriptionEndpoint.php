@@ -120,7 +120,12 @@ class ApproveSubscriptionEndpoint implements EndpointInterface {
 			if ( $paypal_subscription_id ) {
 				// The cart hash includes the total. Pay Now recalculates the cart before it builds the
 				// order, so the hash must come from recalculated totals too, or the order fails the check.
-				WC()->cart->calculate_totals();
+				$this->request_data->with_checkout_form_post_data(
+					$data,
+					static function () {
+						WC()->cart->calculate_totals();
+					}
+				);
 				WC()->session->set( 'ppcp_subscription_id', $paypal_subscription_id );
 				WC()->session->set( 'ppcp_subscription_cart_hash', WC()->cart->get_cart_hash() );
 			}

@@ -49,7 +49,14 @@ class ApproveSubscriptionEndpointTest extends TestCase
 		$this->subscription_helper   = Mockery::mock( SubscriptionHelper::class );
 		$this->subscription_helper->shouldReceive( 'paypal_subscription_pays_for_plan' )->andReturn( true )->byDefault();
 
-		$this->sut = new ApproveSubscriptionEndpoint(
+		$this->request_data->shouldReceive( 'with_checkout_form_post_data' )
+            ->andReturnUsing(
+                static function ( $data, $callback ) {
+                    return $callback();
+                }
+            );
+
+$this->sut = new ApproveSubscriptionEndpoint(
 			$this->request_data,
 			$this->order_endpoint,
 			$this->session_handler,

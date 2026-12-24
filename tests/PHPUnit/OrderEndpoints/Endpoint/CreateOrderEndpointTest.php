@@ -159,6 +159,10 @@ class CreateOrderEndpointTest extends TestCase
     protected function mockTestee()
     {
         $request_data = Mockery::mock(RequestData::class);
+        $request_data->shouldReceive('with_checkout_form_post_data')
+            ->andReturnUsing(static function ($data, $callback) {
+                return $callback();
+            });
 		$shippingPreferenceFactory = Mockery::mock(ShippingPreferenceFactory::class);
 		$returnUrlFactory = Mockery::mock(ReturnUrlFactory::class);
 		$contactPreferenceFactory = Mockery::mock(ContactPreferenceFactory::class);
@@ -344,6 +348,10 @@ class CreateOrderEndpointTest extends TestCase
         $shipping_preference_factory
     ): CreateOrderEndpoint {
         $request_data = Mockery::mock(RequestData::class);
+        $request_data->shouldReceive('with_checkout_form_post_data')
+            ->andReturnUsing(static function ($data, $callback) {
+                return $callback();
+            });
         $request_data->shouldReceive('read_request')->andReturn($request);
 
         $purchase_unit_factory = Mockery::mock(PurchaseUnitFactory::class);
