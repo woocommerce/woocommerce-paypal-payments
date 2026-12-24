@@ -365,8 +365,8 @@ export function V6ExpressComponent( {
 				meta: {
 					paymentMethodData: {
 						// Subscriptions and free trials have no PayPal order here.
-						// An undefined value reaches the Store API as an entry
-						// without `value`, which raises a PHP warning there.
+						// Omit the key then, so that every payment data entry
+						// the Store API receives has a value.
 						...( paypalOrder?.id && {
 							paypal_order_id: paypalOrder.id,
 						} ),
