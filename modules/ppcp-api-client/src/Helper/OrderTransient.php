@@ -43,7 +43,7 @@ class OrderTransient {
 	 * @param Cache                 $cache The Cache.
 	 * @param PurchaseUnitSanitizer $purchase_unit_sanitizer The purchase unit sanitizer.
 	 */
-	public function __construct( Cache $cache, PurchaseUnitSanitizer $purchase_unit_sanitizer ) {
+	public function __construct( \WooCommerce\PayPalCommerce\ApiClient\Helper\Cache $cache, \WooCommerce\PayPalCommerce\ApiClient\Helper\PurchaseUnitSanitizer $purchase_unit_sanitizer ) {
 		$this->cache                   = $cache;
 		$this->purchase_unit_sanitizer = $purchase_unit_sanitizer;
 	}

@@ -40,13 +40,13 @@ class BlikPaymentMethod extends AbstractPaymentMethodType {
 	public function __construct(
 		AssetGetter $asset_getter,
 		string $version,
-		BlikGateway $gateway
+		\WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\BlikGateway $gateway
 	) {
 		$this->asset_getter = $asset_getter;
 		$this->version      = $version;
 		$this->gateway      = $gateway;
 
-		$this->name = BlikGateway::ID;
+		$this->name = \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\BlikGateway::ID;
 	}
 
 	/**

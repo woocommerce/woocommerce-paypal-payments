@@ -20,7 +20,7 @@ use WooCommerce\PayPalCommerce\StoreSync\Validation\StoreValidation;
 /**
  * Get Cart REST endpoint.
  */
-class GetCartEndpoint extends AgenticRestEndpoint {
+class GetCartEndpoint extends \WooCommerce\PayPalCommerce\StoreSync\Endpoint\AgenticRestEndpoint {
 	/**
 	 * The endpoint path following PayPal specs.
 	 */

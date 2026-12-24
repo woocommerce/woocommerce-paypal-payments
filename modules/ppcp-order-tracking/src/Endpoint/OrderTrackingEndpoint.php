@@ -10,7 +10,7 @@ declare( strict_types=1 );
 namespace WooCommerce\PayPalCommerce\OrderTracking\Endpoint;
 
 use Exception;
-use Psr\Log\LoggerInterface;
+use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
 use stdClass;
 use WC_Order;
 use WooCommerce\PayPalCommerce\ApiClient\Authentication\Bearer;

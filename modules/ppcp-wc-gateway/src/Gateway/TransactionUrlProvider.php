@@ -64,7 +64,7 @@ class TransactionUrlProvider {
 	 * @return string
 	 */
 	public function get_transaction_url_base( \WC_Order $order ): string {
-		$order_payment_mode = $order->get_meta( PayPalGateway::ORDER_PAYMENT_MODE_META_KEY, true );
+		$order_payment_mode = $order->get_meta( \WooCommerce\PayPalCommerce\WcGateway\Gateway\PayPalGateway::ORDER_PAYMENT_MODE_META_KEY, true );
 
 		// Some gateways (e.g. local APMs) do not store the payment mode on the order,
 		// so fall back to the current environment to avoid defaulting to the live URL.

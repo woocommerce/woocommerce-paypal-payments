@@ -26,8 +26,8 @@ return array(
 
 		return $factory->for_module( 'ppcp-blocks' );
 	},
-	'blocks.method'                          => static function ( ContainerInterface $container ): PayPalPaymentMethod {
-		return new PayPalPaymentMethod(
+	'blocks.method'                          => static function ( ContainerInterface $container ): \WooCommerce\PayPalCommerce\Blocks\PayPalPaymentMethod {
+		return new \WooCommerce\PayPalCommerce\Blocks\PayPalPaymentMethod(
 			$container->get( 'blocks.asset_getter' ),
 			$container->get( 'ppcp.asset-version' ),
 			function () use ( $container ): SmartButtonInterface {
@@ -45,8 +45,8 @@ return array(
 			$container->get( 'wcgateway.all-funding-sources' ),
 		);
 	},
-	'blocks.advanced-card-method'            => static function ( ContainerInterface $container ): AdvancedCardPaymentMethod {
-		return new AdvancedCardPaymentMethod(
+	'blocks.advanced-card-method'            => static function ( ContainerInterface $container ): \WooCommerce\PayPalCommerce\Blocks\AdvancedCardPaymentMethod {
+		return new \WooCommerce\PayPalCommerce\Blocks\AdvancedCardPaymentMethod(
 			$container->get( 'blocks.asset_getter' ),
 			$container->get( 'ppcp.asset-version' ),
 			$container->get( 'wcgateway.credit-card-gateway' ),
@@ -81,13 +81,13 @@ return array(
 		);
 	},
 
-	'blocks.product-messaging-renderer'      => static function ( ContainerInterface $container ): ProductPayLaterMessagesRenderer {
+	'blocks.product-messaging-renderer'      => static function ( ContainerInterface $container ): \WooCommerce\PayPalCommerce\Blocks\ProductPayLaterMessagesRenderer {
 		$paylater_settings = $container->get( 'settings.data.paylater-messaging-settings' );
 		assert( $paylater_settings instanceof PayLaterMessagingSettings );
 
 		$product = $paylater_settings->get_product();
 
-		return new ProductPayLaterMessagesRenderer(
+		return new \WooCommerce\PayPalCommerce\Blocks\ProductPayLaterMessagesRenderer(
 			array(
 				'layout'     => $product->layout,
 				'position'   => $product->logo_position,
@@ -100,29 +100,29 @@ return array(
 		);
 	},
 
-	'blocks.product-buttons-renderer'        => static function ( ContainerInterface $container ): ProductSmartButtonsRenderer {
-		return new ProductSmartButtonsRenderer();
+	'blocks.product-buttons-renderer'        => static function ( ContainerInterface $container ): \WooCommerce\PayPalCommerce\Blocks\ProductSmartButtonsRenderer {
+		return new \WooCommerce\PayPalCommerce\Blocks\ProductSmartButtonsRenderer();
 	},
 
-	'blocks.mini-cart-buttons-renderer'      => static function ( ContainerInterface $container ): MiniCartSmartButtonsRenderer {
-		return new MiniCartSmartButtonsRenderer();
+	'blocks.mini-cart-buttons-renderer'      => static function ( ContainerInterface $container ): \WooCommerce\PayPalCommerce\Blocks\MiniCartSmartButtonsRenderer {
+		return new \WooCommerce\PayPalCommerce\Blocks\MiniCartSmartButtonsRenderer();
 	},
 
 	/**
 	 * Auto-inserts the mini-cart Smart Buttons block as the last child of the mini-cart footer.
 	 * The predicate is settings-based only (no page guard) so it also resolves in the Site Editor.
 	 */
-	'blocks.mini-cart-hooked-blocks-registrar' => static function ( ContainerInterface $container ): HookedBlocksRegistrar {
+	'blocks.mini-cart-hooked-blocks-registrar' => static function ( ContainerInterface $container ): \WooCommerce\PayPalCommerce\Blocks\HookedBlocksRegistrar {
 		$settings_status = $container->get( 'wcgateway.settings.status' );
 		assert( $settings_status instanceof SettingsStatus );
 
-		return new HookedBlocksRegistrar(
+		return new \WooCommerce\PayPalCommerce\Blocks\HookedBlocksRegistrar(
 			array(
-				MiniCartBlocks::BUTTONS_BLOCK => array(
-					'anchor'   => MiniCartBlocks::FOOTER_ANCHOR,
+				\WooCommerce\PayPalCommerce\Blocks\MiniCartBlocks::BUTTONS_BLOCK => array(
+					'anchor'   => \WooCommerce\PayPalCommerce\Blocks\MiniCartBlocks::FOOTER_ANCHOR,
 					'position' => 'last_child',
 					'enabled'  => static function () use ( $settings_status ): bool {
-						return MiniCartBlocks::is_buttons_enabled( $settings_status );
+						return \WooCommerce\PayPalCommerce\Blocks\MiniCartBlocks::is_buttons_enabled( $settings_status );
 					},
 				),
 			)
@@ -137,14 +137,14 @@ return array(
 	 * ProductBlocks::messaging_placement()). The messaging entry is only added where Pay Later
 	 * applies to the merchant's country; every predicate is evaluated lazily at render time.
 	 */
-	'blocks.product-hooked-blocks-registrar' => static function ( ContainerInterface $container ): HookedBlocksRegistrar {
+	'blocks.product-hooked-blocks-registrar' => static function ( ContainerInterface $container ): \WooCommerce\PayPalCommerce\Blocks\HookedBlocksRegistrar {
 		$settings_status = $container->get( 'wcgateway.settings.status' );
 		assert( $settings_status instanceof SettingsStatus );
 
 		$messages_apply = $container->get( 'button.helper.messages-apply' );
 		assert( $messages_apply instanceof MessagesApply );
 
-		$add_to_cart_anchors = ProductBlocks::ADD_TO_CART_ANCHORS;
+		$add_to_cart_anchors = \WooCommerce\PayPalCommerce\Blocks\ProductBlocks::ADD_TO_CART_ANCHORS;
 
 		// The predicate is settings-based only (no is_product() guard): Block Hooks evaluates
 		// it while resolving the Single Product template in the Site Editor too, where
@@ -152,28 +152,28 @@ return array(
 		// editing the template. The template renders only for products, and the front-end
 		// render callbacks re-check context, so placement stays correct.
 		$insertions = array(
-			ProductBlocks::BUTTONS_BLOCK => array(
+			\WooCommerce\PayPalCommerce\Blocks\ProductBlocks::BUTTONS_BLOCK => array(
 				'anchor'   => $add_to_cart_anchors,
 				'position' => 'after',
 				'enabled'  => static function () use ( $settings_status ): bool {
-					return ProductBlocks::is_buttons_enabled( $settings_status );
+					return \WooCommerce\PayPalCommerce\Blocks\ProductBlocks::is_buttons_enabled( $settings_status );
 				},
 			),
 		);
 
 		if ( $messages_apply->for_country() && $container->has( 'paylater-configurator.factory.config' ) ) {
-			$messaging_placement = ProductBlocks::messaging_placement();
+			$messaging_placement = \WooCommerce\PayPalCommerce\Blocks\ProductBlocks::messaging_placement();
 
-			$insertions[ ProductBlocks::MESSAGING_BLOCK ] = array(
+			$insertions[ \WooCommerce\PayPalCommerce\Blocks\ProductBlocks::MESSAGING_BLOCK ] = array(
 				'anchor'        => $messaging_placement['anchor'],
 				'position'      => $messaging_placement['position'],
 				'enabled'       => static function () use ( $settings_status ): bool {
-					return ProductBlocks::is_messaging_enabled( $settings_status );
+					return \WooCommerce\PayPalCommerce\Blocks\ProductBlocks::is_messaging_enabled( $settings_status );
 				},
-				'anchor_filter' => array( ProductBlocks::class, 'is_single_product_price_anchor' ),
+				'anchor_filter' => array( \WooCommerce\PayPalCommerce\Blocks\ProductBlocks::class, 'is_single_product_price_anchor' ),
 			);
 		}
 
-		return new HookedBlocksRegistrar( $insertions );
+		return new \WooCommerce\PayPalCommerce\Blocks\HookedBlocksRegistrar( $insertions );
 	},
 );

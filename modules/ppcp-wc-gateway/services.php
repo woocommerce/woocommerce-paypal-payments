@@ -859,7 +859,7 @@ return array(
 	},
 
 	'wcgateway.settings.card_billing_data_mode.default'    => static function ( ContainerInterface $container ): string {
-		return $container->get( 'api.shop.is-latin-america' ) ? CardBillingMode::MINIMAL_INPUT : CardBillingMode::USE_WC;
+		return $container->get( 'api.shop.is-latin-america' ) ? \WooCommerce\PayPalCommerce\WcGateway\CardBillingMode::MINIMAL_INPUT : \WooCommerce\PayPalCommerce\WcGateway\CardBillingMode::USE_WC;
 	},
 	'wcgateway.settings.card_billing_data_mode'            => static function ( ContainerInterface $container ): string {
 		$settings = $container->get( 'wcgateway.settings' );

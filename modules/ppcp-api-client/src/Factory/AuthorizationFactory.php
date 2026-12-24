@@ -31,7 +31,7 @@ class AuthorizationFactory {
 	 *
 	 * @param FraudProcessorResponseFactory $fraud_processor_response_factory The FraudProcessorResponseFactory factory.
 	 */
-	public function __construct( FraudProcessorResponseFactory $fraud_processor_response_factory ) {
+	public function __construct( \WooCommerce\PayPalCommerce\ApiClient\Factory\FraudProcessorResponseFactory $fraud_processor_response_factory ) {
 		$this->fraud_processor_response_factory = $fraud_processor_response_factory;
 	}
 

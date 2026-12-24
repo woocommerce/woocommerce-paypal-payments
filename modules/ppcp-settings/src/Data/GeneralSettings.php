@@ -24,7 +24,7 @@ use WooCommerce\PayPalCommerce\Settings\Enum\InstallationPathEnum;
  * Those settings mainly describe connection details and are initially collected
  * in the onboarding wizard, and also appear in the settings screen.
  */
-class GeneralSettings extends AbstractDataModel {
+class GeneralSettings extends \WooCommerce\PayPalCommerce\Settings\Data\AbstractDataModel {
 
 	/**
 	 * Option key where profile details are stored.

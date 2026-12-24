@@ -10,7 +10,7 @@ declare(strict_types=1);
 namespace WooCommerce\PayPalCommerce\WcSubscriptions;
 
 use Exception;
-use Psr\Log\LoggerInterface;
+use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
 use WC_Order;
 use WC_Subscription;
 use WooCommerce\PayPalCommerce\ApiClient\Exception\RuntimeException;
@@ -225,7 +225,7 @@ class WcSubscriptionsModule implements ServiceModule, ExecutableModule {
 	 */
 	protected function renew( WC_Order $order, ContainerInterface $container ) {
 		$handler = $container->get( 'wc-subscriptions.renewal-handler' );
-		assert( $handler instanceof RenewalHandler );
+		assert( $handler instanceof \WooCommerce\PayPalCommerce\WcSubscriptions\RenewalHandler );
 
 		$handler->renew( $order );
 	}

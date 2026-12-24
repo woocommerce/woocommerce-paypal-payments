@@ -203,7 +203,7 @@ class Package
      * @param ContainerInterface ...$containers
      * @return Package
      */
-    public static function new(Properties $properties, ContainerInterface ...$containers): Package
+    public static function new(Properties $properties, ContainerInterface ...$containers): \WooCommerce\PayPalCommerce\Vendor\Inpsyde\Modularity\Package
     {
         return new self($properties, ...$containers);
     }
@@ -229,7 +229,7 @@ class Package
      * @param Module $module
      * @return static
      */
-    public function addModule(Module $module): Package
+    public function addModule(Module $module): \WooCommerce\PayPalCommerce\Vendor\Inpsyde\Modularity\Package
     {
         try {
             $reason = sprintf('add module %s', $module->id());
@@ -271,7 +271,7 @@ class Package
      * @param Package $package
      * @return bool
      */
-    public function connect(Package $package): bool
+    public function connect(\WooCommerce\PayPalCommerce\Vendor\Inpsyde\Modularity\Package $package): bool
     {
         try {
             if ($package === $this) {
@@ -336,7 +336,7 @@ class Package
     /**
      * @return static
      */
-    public function build(): Package
+    public function build(): \WooCommerce\PayPalCommerce\Vendor\Inpsyde\Modularity\Package
     {
         try {
             // Be tolerant about things like `$package->build()->build()`.

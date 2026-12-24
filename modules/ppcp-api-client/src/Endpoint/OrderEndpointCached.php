@@ -10,7 +10,7 @@ use WooCommerce\PayPalCommerce\ApiClient\Entity\Order;
 /**
  * Extends OrderEndpoint to provide in-memory caching for order() calls.
  */
-class OrderEndpointCached extends OrderEndpoint {
+class OrderEndpointCached extends \WooCommerce\PayPalCommerce\ApiClient\Endpoint\OrderEndpoint {
 
 	/**
 	 * In-memory cache for orders, keyed by PayPal order ID.

@@ -22,7 +22,7 @@ use WooCommerce\PayPalCommerce\StoreSync\Errors\AgenticError;
  *
  * Fully replaces an existing cart while preserving the payment token.
  */
-class ReplaceCartEndpoint extends AgenticRestEndpoint {
+class ReplaceCartEndpoint extends \WooCommerce\PayPalCommerce\StoreSync\Endpoint\AgenticRestEndpoint {
 	/**
 	 * The endpoint path following PayPal specs.
 	 */

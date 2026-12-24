@@ -11,7 +11,7 @@ use WooCommerce\PayPalCommerce\StoreSync\Enums\ContextPricingIssue;
  *
  * All props are optional and included in to_array() only when set.
  */
-class PricingErrorContext extends IssueContext {
+class PricingErrorContext extends \WooCommerce\PayPalCommerce\StoreSync\Validation\Context\IssueContext {
 
 	public static function create_price_mismatch(): self {
 		return new self( ContextPricingIssue::PRICE_MISMATCH );

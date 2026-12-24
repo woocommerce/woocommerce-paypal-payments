@@ -10,7 +10,7 @@ namespace WooCommerce\PayPalCommerce\WcGateway\WcInboxNotes;
 /**
  * A note that can be displayed in the WooCommerce inbox section.
  */
-class InboxNote implements InboxNoteInterface {
+class InboxNote implements \WooCommerce\PayPalCommerce\WcGateway\WcInboxNotes\InboxNoteInterface {
 
 	protected string $title;
 	protected string $content;
@@ -31,7 +31,7 @@ class InboxNote implements InboxNoteInterface {
 		string $name,
 		string $status,
 		bool $is_enabled,
-		InboxNoteActionInterface ...$actions
+		\WooCommerce\PayPalCommerce\WcGateway\WcInboxNotes\InboxNoteActionInterface ...$actions
 	) {
 		$this->title      = $title;
 		$this->content    = $content;

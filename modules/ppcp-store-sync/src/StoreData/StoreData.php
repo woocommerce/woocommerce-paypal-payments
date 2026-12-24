@@ -37,14 +37,14 @@ class StoreData {
 	 *
 	 * Items whose product cannot be found in the store are silently omitted from the result.
 	 */
-	public function create_cart( PayPalCart $cart, StoreValidation $validation ): StorePayPalCart {
+	public function create_cart( PayPalCart $cart, StoreValidation $validation ): \WooCommerce\PayPalCommerce\StoreSync\StoreData\StorePayPalCart {
 		$store_items = array();
 
 		foreach ( $cart->items() as $index => $item ) {
 			$product = $this->product_manager->find_product( $item );
 
 			if ( $product !== null ) {
-				$store_items[] = new StoreCartItem(
+				$store_items[] = new \WooCommerce\PayPalCommerce\StoreSync\StoreData\StoreCartItem(
 					$index,
 					$item,
 					$product,
@@ -54,7 +54,7 @@ class StoreData {
 			}
 		}
 
-		return new StorePayPalCart(
+		return new \WooCommerce\PayPalCommerce\StoreSync\StoreData\StorePayPalCart(
 			$cart,
 			$validation,
 			$store_items,

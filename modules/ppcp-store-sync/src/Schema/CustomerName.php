@@ -11,7 +11,7 @@ namespace WooCommerce\PayPalCommerce\StoreSync\Schema;
 
 use WooCommerce\PayPalCommerce\StoreSync\Validation\StoreValidation;
 
-class CustomerName extends AgenticSchema {
+class CustomerName extends \WooCommerce\PayPalCommerce\StoreSync\Schema\AgenticSchema {
 	private ?string $given_name = null;
 
 	private ?string $surname = null;
