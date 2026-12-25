@@ -18,6 +18,7 @@ use WooCommerce\PayPalCommerce\ApiClient\Entity\PurchaseUnit;
 use WooCommerce\PayPalCommerce\ApiClient\Factory\SellerReceivableBreakdownFactory;
 use WooCommerce\PayPalCommerce\Session\SessionHandler;
 use WooCommerce\PayPalCommerce\TestCase;
+use WooCommerce\PayPalCommerce\WcGateway\Exception\PayPalOrderMissingException;
 use WooCommerce\PayPalCommerce\WcGateway\FundingSource\FundingSourceRenderer;
 use WooCommerce\PayPalCommerce\WcGateway\Gateway\PayPalGateway;
 use WooCommerce\PayPalCommerce\WcGateway\Helper\RefundFeesUpdater;
@@ -111,17 +112,91 @@ class PayPalOrderBindingTest extends TestCase
 
 		when( 'wc_get_orders' )->justReturn( array( $wc_order ) );
 
-		$sut = new CheckoutOrderApproved(
+		$response = $this->make_order_approved_handler( $order_processor )->handle_request( $this->make_request( $this->order_resource( 'id', $paypal_order_id ) ) );
+
+		$this->assertSame( (bool) $times, $response->get_data()['success'] );
+	}
+
+	/**
+	 * GIVEN a WC order for which a PayPal order was created
+	 * AND the buyer paid for it another way, or chose another payment method
+	 * WHEN the buyer approves the PayPal order all the same
+	 * THEN it is not captured
+	 *
+	 * @testWith ["cod", "processing"]
+	 *           ["ppcp-gateway", "processing"]
+	 *           ["bacs", "on-hold"]
+	 */
+	public function test_order_approved_leaves_a_wc_order_that_does_not_wait_for_it( string $payment_method, string $status ): void
+	{
+		$wc_order = $this->make_wc_order( self::SAVED_ORDER, array(), $payment_method, $status );
+		$this->order_endpoint->allows( 'order' )->andReturn( Mockery::mock( Order::class ) );
+
+		$order_processor = Mockery::mock( OrderProcessor::class );
+		$order_processor->expects( 'process' )->never();
+
+		when( 'wc_get_orders' )->justReturn( array( $wc_order ) );
+
+		$response = $this->make_order_approved_handler( $order_processor )->handle_request( $this->make_request( $this->order_resource( 'id', self::SAVED_ORDER ) ) );
+
+		$this->assertTrue( $response->get_data()['success'] );
+	}
+
+	/**
+	 * GIVEN a WC order that is paid with the PayPal button on the pay page
+	 * AND WooCommerce saves the payment method only when the page is sent
+	 * WHEN the buyer approves the PayPal order and closes the page
+	 * THEN it is captured
+	 *
+	 * @testWith ["", "pending"]
+	 *           ["stripe", "failed"]
+	 *           ["bacs", "pending"]
+	 *           ["ppcp-gateway", "on-hold"]
+	 */
+	public function test_order_approved_on_the_pay_page_is_captured( string $payment_method, string $status ): void
+	{
+		$wc_order = $this->make_wc_order( self::SAVED_ORDER, array(), $payment_method, $status );
+		$this->order_endpoint->allows( 'order' )->andReturn( Mockery::mock( Order::class ) );
+
+		$order_processor = Mockery::mock( OrderProcessor::class );
+		$order_processor->expects( 'process' )->once()->with( $wc_order );
+
+		when( 'wc_get_orders' )->justReturn( array( $wc_order ) );
+
+		$response = $this->make_order_approved_handler( $order_processor )->handle_request( $this->make_request( $this->order_resource( 'id', self::SAVED_ORDER ) ) );
+
+		$this->assertTrue( $response->get_data()['success'] );
+	}
+
+	/**
+	 * GIVEN a WC order with a PayPal order that is not approved any more
+	 * WHEN a late webhook event says that it was approved
+	 * THEN the event is answered with the reason
+	 */
+	public function test_order_approved_too_late_is_answered_with_the_reason(): void
+	{
+		$wc_order = $this->make_wc_order( self::SAVED_ORDER );
+		$this->order_endpoint->allows( 'order' )->andReturn( Mockery::mock( Order::class ) );
+
+		$order_processor = Mockery::mock( OrderProcessor::class );
+		$order_processor->expects( 'process' )->andThrow( new PayPalOrderMissingException( 'The payment is not ready for processing yet.' ) );
+
+		when( 'wc_get_orders' )->justReturn( array( $wc_order ) );
+
+		$response = $this->make_order_approved_handler( $order_processor )->handle_request( $this->make_request( $this->order_resource( 'id', self::SAVED_ORDER ) ) );
+
+		$this->assertFalse( $response->get_data()['success'] );
+	}
+
+	private function make_order_approved_handler( OrderProcessor $order_processor ): CheckoutOrderApproved
+	{
+		return new CheckoutOrderApproved(
 			new NullLogger(),
 			$this->order_endpoint,
 			Mockery::mock( SessionHandler::class ),
 			Mockery::mock( FundingSourceRenderer::class ),
 			$order_processor
 		);
-
-		$response = $sut->handle_request( $this->make_request( $this->order_resource( 'id', $paypal_order_id ) ) );
-
-		$this->assertSame( (bool) $times, $response->get_data()['success'] );
 	}
 
 	public function test_order_completed_pays_only_the_wc_order_with_the_paypal_order(): void
@@ -408,7 +483,7 @@ class PayPalOrderBindingTest extends TestCase
 	/**
 	 * @return WC_Order&\Mockery\MockInterface
 	 */
-	private function make_wc_order( string $saved_order, array $meta = array() )
+	private function make_wc_order( string $saved_order, array $meta = array(), string $payment_method = PayPalGateway::ID, string $status = 'pending' )
 	{
 		$meta = array_merge(
 			array(
@@ -423,7 +498,9 @@ class PayPalOrderBindingTest extends TestCase
 		$wc_order = Mockery::mock( WC_Order::class );
 		$wc_order->allows( 'get_id' )->andReturn( (int) self::WC_ORDER_ID );
 		$wc_order->allows( 'get_meta' )->andReturnUsing( static fn( $key ) => $meta[ $key ] ?? '' );
-		$wc_order->allows( 'get_payment_method' )->andReturn( PayPalGateway::ID );
+		$wc_order->allows( 'get_payment_method' )->andReturn( $payment_method );
+		$wc_order->allows( 'is_paid' )->andReturn( in_array( $status, array( 'processing', 'completed' ), true ) )->byDefault();
+		$wc_order->allows( 'has_status' )->andReturnUsing( static fn( $statuses ) => in_array( $status, (array) $statuses, true ) )->byDefault();
 		$wc_order->allows( 'get_total' )->andReturn( '1.00' );
 		$wc_order->allows( 'get_currency' )->andReturn( 'USD' );
 		$wc_order->allows( 'needs_payment' )->andReturn( true );

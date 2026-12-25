@@ -735,6 +735,53 @@ class WcGatewayTest extends TestCase
 
 	/**
 	 * GIVEN a capture attempt throws a PayPalApiException carrying a recoverable retry issue
+	 *   AND the session has no PayPal order, but the WC order has the ID of the declined one
+	 * WHEN process_payment() handles the exception
+	 * THEN the order is NOT marked failed
+	 *   AND the customer is redirected back to PayPal with the declined order
+	 *
+	 * @dataProvider dataForRetryErrorIssue
+	 */
+	public function test_process_payment_retries_saved_paypal_order_when_session_order_missing( string $issue, string $expectedMessage ): void {
+		$orderId = 1;
+		$wcOrder = Mockery::mock( \WC_Order::class );
+
+		$response          = new \stdClass();
+		$response->details = array( (object) array( 'issue' => $issue, 'description' => 'Additional action needed.' ) );
+		$exception         = new PayPalApiException( $response, 422 );
+
+		$this->orderProcessor->expects( 'process' )->andThrow( $exception );
+
+		$wcOrder->allows( 'get_meta' )->andReturnUsing(
+			static function ( string $key ): string {
+				return $key === PayPalGateway::ORDER_ID_META_KEY ? 'SAVED-ORDER-ID' : '';
+			}
+		);
+		$wcOrder->shouldNotReceive( 'update_status' );
+		$wcOrder->shouldReceive( 'add_order_note' )->once()->with( Mockery::pattern( '/' . preg_quote( $expectedMessage, '/' ) . '/' ) );
+
+		$this->sessionHandler->shouldReceive( 'increment_insufficient_funding_tries' )->once();
+		$this->sessionHandler->shouldReceive( 'insufficient_funding_tries' )->andReturn( 1 );
+		$this->sessionHandler->shouldReceive( 'order' )->andReturn( null );
+		$this->sessionHandler->shouldNotReceive( 'destroy_session_data' );
+		$this->sessionHandler->shouldReceive( 'replace_payer_action_order_id' )->once()->with( 'SAVED-ORDER-ID' );
+
+		$testee = $this->createGateway();
+
+		expect( 'wc_get_order' )
+			->with( $orderId )
+			->andReturn( $wcOrder );
+		when( 'wc_add_notice' )->justReturn( null );
+		when( 'wc_get_checkout_url' )->justReturn( 'http://example.com/checkout' );
+
+		$result = $testee->process_payment( $orderId );
+
+		$this->assertEquals( 'success', $result['result'] );
+		$this->assertEquals( 'checkoutnow=SAVED-ORDER-ID', $result['redirect'] );
+	}
+
+	/**
+	 * GIVEN a capture attempt throws a PayPalApiException carrying a recoverable retry issue
 	 *   AND no PayPal order remains in the session to retry against (session expired)
 	 * WHEN process_payment() handles the exception
 	 * THEN the order IS marked failed, since there is no way left to recover this attempt
