@@ -458,9 +458,28 @@ class PayPalGateway extends \WC_Payment_Gateway {
 			return $this->add_payment_token_to_order( $wc_order, (int) $paypal_payment_token_id, $this->get_return_url( $wc_order ), $this->session_handler );
 		}
 
-		// Skip saved-token handling only for the Vault Component's server-created order; a
-		// dedicated flag avoids catching the Smart Button flow, which also sets a session order.
-		if ( $paypal_payment_token_id && 'new' !== $paypal_payment_token_id && ! WC()->session->get( 'ppcp_vault_component_order' ) ) {
+		// Skip saved-token handling only when the buyer approved the Vault Component's
+		// server-created order. A dedicated flag avoids catching the Smart Button flow,
+		// which also sets a session order. The flag is set as soon as the order is
+		// created, so a buyer who opened the paysheet and canceled still has it: without
+		// the matching posted order id, charge the saved token instead.
+		$uses_saved_token         = $paypal_payment_token_id && 'new' !== $paypal_payment_token_id;
+		$vault_component_approved = false;
+		if ( $uses_saved_token && WC()->session ) {
+			$vault_component_order_id = WC()->session->get( 'ppcp_vault_component_order' );
+			if ( ! is_string( $vault_component_order_id ) ) {
+				$vault_component_order_id = '';
+			}
+			// phpcs:ignore WordPress.Security.NonceVerification.Missing
+			$posted_paypal_order_id   = wc_clean( wp_unslash( $_POST['paypal_order_id'] ?? '' ) );
+			$vault_component_approved = '' !== $vault_component_order_id && $posted_paypal_order_id === $vault_component_order_id;
+
+			if ( '' !== $vault_component_order_id && ! $vault_component_approved ) {
+				WC()->session->set( 'ppcp_vault_component_order', null );
+			}
+		}
+
+		if ( $uses_saved_token && ! $vault_component_approved ) {
 			$tokens = WC_Payment_Tokens::get_customer_tokens( get_current_user_id() );
 			foreach ( $tokens as $token ) {
 				if ( $token->get_id() === (int) $paypal_payment_token_id ) {

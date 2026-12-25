@@ -26,6 +26,10 @@ class VaultClientToken {
 
 	const CACHE_KEY_PREFIX = 'vault-client-token-key:';
 
+	// Seconds a cached token must have left to be served again: the buyer may open
+	// the paysheet a few minutes after the page rendered.
+	private const REUSE_MARGIN = 300;
+
 	private string $host;
 	private LoggerInterface $logger;
 	private ClientCredentials $client_credentials;
@@ -57,17 +61,58 @@ class VaultClientToken {
 	 *
 	 * @param string $vault_id The PayPal vault id (buyer-scoped). Required.
 	 *
-	 * @return string
-	 *
 	 * @throws PayPalApiException If the request fails.
 	 * @throws RuntimeException If something unexpected happens.
 	 */
 	public function client_token( string $vault_id ): string {
+		return $this->client_token_data( $vault_id )['token'];
+	}
+
+	/**
+	 * Returns the vault-scoped token with the seconds it stays valid. A cached token is
+	 * served only while it has more than REUSE_MARGIN seconds left, so a caller never
+	 * receives one that expires before the buyer can use it.
+	 *
+	 * @param string $vault_id The PayPal vault id (buyer-scoped). Required.
+	 * @return array{token: string, expires_in: int}
+	 *
+	 * @throws PayPalApiException If the request fails.
+	 * @throws RuntimeException If something unexpected happens.
+	 */
+	public function client_token_data( string $vault_id ): array {
 		$cache_key = self::CACHE_KEY_PREFIX . $vault_id;
-		if ( $this->cache->has( $cache_key ) ) {
-			return $this->cache->get( $cache_key );
+		$cached    = $this->cache->get( $cache_key );
+		if ( is_array( $cached ) && isset( $cached['token'], $cached['expires_at'] ) ) {
+			return array(
+				'token'      => (string) $cached['token'],
+				'expires_in' => max( 0, (int) $cached['expires_at'] - time() ),
+			);
 		}
 
+		$token = $this->request_token( $vault_id );
+
+		$reusable_for = $token['expires_in'] - self::REUSE_MARGIN;
+		if ( $reusable_for > 0 ) {
+			$this->cache->set(
+				$cache_key,
+				array(
+					'token'      => $token['token'],
+					'expires_at' => time() + $token['expires_in'],
+				),
+				$reusable_for
+			);
+		}
+
+		return $token;
+	}
+
+	/**
+	 * @return array{token: string, expires_in: int}
+	 *
+	 * @throws PayPalApiException If the request fails.
+	 * @throws RuntimeException If something unexpected happens.
+	 */
+	private function request_token( string $vault_id ): array {
 		$url = trailingslashit( $this->host ) . 'v1/oauth2/token';
 
 		// Build the body manually so the literal `claims[]` key is preserved.
@@ -104,13 +149,9 @@ class VaultClientToken {
 			throw new PayPalApiException( $json, $status_code );
 		}
 
-		$access_token = (string) ( $json->access_token ?? '' );
-		$expires_in   = (int) ( $json->expires_in ?? 0 );
-
-		if ( $expires_in > 0 ) {
-			$this->cache->set( $cache_key, $access_token, $expires_in );
-		}
-
-		return $access_token;
+		return array(
+			'token'      => (string) ( $json->access_token ?? '' ),
+			'expires_in' => (int) ( $json->expires_in ?? 0 ),
+		);
 	}
 }

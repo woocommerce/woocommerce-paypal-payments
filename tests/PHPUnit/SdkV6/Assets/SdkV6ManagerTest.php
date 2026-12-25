@@ -234,7 +234,7 @@ class SdkV6ManagerTest extends TestCase
         when('wc_get_checkout_url')->justReturn('https://example.com/checkout');
     }
 
-    private function createTestee(array $credit_card_icons = [], bool $card_vaulting_enabled = true, string $merchant_country = 'US', bool $final_review_enabled = false, string $three_d_secure_contingency = 'SCA_WHEN_REQUIRED', ?callable $get_subscriptions_mode = null, bool $wcs_plugin_active = false, array $pay_now_contexts = ['checkout', 'pay-now'], string $bn_code = 'Woo_PPCP', bool $early_checkout_validation = false): SdkV6Manager
+    private function createTestee(array $credit_card_icons = [], bool $card_vaulting_enabled = true, string $merchant_country = 'US', bool $final_review_enabled = false, string $three_d_secure_contingency = 'SCA_WHEN_REQUIRED', ?callable $get_subscriptions_mode = null, bool $wcs_plugin_active = false, array $pay_now_contexts = ['checkout', 'pay-now'], string $bn_code = 'Woo_PPCP', bool $early_checkout_validation = false, ?callable $saved_payment_methods_data = null): SdkV6Manager
     {
         $class_name = $wcs_plugin_active ? TestableSdkV6ManagerWithWcsActive::class : SdkV6Manager::class;
 
@@ -266,7 +266,8 @@ class SdkV6ManagerTest extends TestCase
 	        $this->disabled_funding_sources,
 	        $pay_now_contexts,
 	        Mockery::mock(PartnerAttribution::class, ['get_bn_code' => $bn_code]),
-	        $early_checkout_validation
+	        $early_checkout_validation,
+	        $saved_payment_methods_data
         );
     }
 
@@ -1209,6 +1210,80 @@ class SdkV6ManagerTest extends TestCase
         $data = $this->createTestee()->script_data();
 
         $this->assertArrayNotHasKey('continuation', $data);
+    }
+
+    /**
+     * GIVEN a buyer with a saved PayPal payment method
+     * WHEN the SDK bootstrap data is generated for a checkout page
+     * THEN the saved payment method configuration is exposed as provided
+     *
+     * @dataProvider saved_payment_methods_checkout_context_provider
+     */
+    public function testScriptDataExposesSavedPaymentMethodsOnCheckoutContexts(string $page_context): void
+    {
+        $this->stub_common_script_data_dependencies();
+        $this->context->shouldReceive('context')->andReturn($page_context);
+        $saved = ['wc_token_id' => '42', 'ajax' => ['client_token' => ['endpoint' => '/ct', 'nonce' => 'nonce']]];
+
+        $data = $this->createTestee([], true, 'US', false, 'SCA_WHEN_REQUIRED', null, false, ['checkout', 'pay-now'], 'Woo_PPCP', false, static fn (): array => $saved)->script_data();
+
+        $this->assertSame($saved, $data['saved_payment_methods']);
+    }
+
+    public function saved_payment_methods_checkout_context_provider(): array
+    {
+        return [
+            'classic checkout' => ['checkout'],
+            'block checkout'   => ['checkout-block'],
+        ];
+    }
+
+    /**
+     * GIVEN a buyer with a saved PayPal payment method
+     * WHEN the SDK bootstrap data is generated for a page that is not a checkout
+     * THEN no saved payment method configuration is exposed
+     */
+    public function testScriptDataOmitsSavedPaymentMethodsOutsideCheckout(): void
+    {
+        $this->stub_common_script_data_dependencies();
+        $this->context->shouldReceive('context')->andReturn('cart');
+
+        $data = $this->createTestee([], true, 'US', false, 'SCA_WHEN_REQUIRED', null, false, ['checkout', 'pay-now'], 'Woo_PPCP', false, static fn (): array => ['wc_token_id' => '42'])->script_data();
+
+        $this->assertArrayNotHasKey('saved_payment_methods', $data);
+    }
+
+    /**
+     * GIVEN a buyer with a saved PayPal payment method who is in a free-trial PayPal continuation
+     * WHEN the SDK bootstrap data is generated for the checkout
+     * THEN no saved payment method configuration is exposed
+     */
+    public function testScriptDataOmitsSavedPaymentMethodsDuringContinuation(): void
+    {
+        $this->stub_common_script_data_dependencies();
+        $this->context->shouldReceive('is_paypal_continuation')->andReturn(true);
+        $this->context->shouldReceive('is_free_trial_continuation')->andReturn(true);
+        $this->session_handler->shouldReceive('funding_source')->andReturn('paypal');
+        $this->cancel_view->shouldReceive('render_session_cancellation')->andReturn('<a>Cancel</a>');
+        when('add_query_arg')->justReturn('https://example.com/checkout?cancel=1');
+
+        $data = $this->createTestee([], true, 'US', false, 'SCA_WHEN_REQUIRED', null, false, ['checkout', 'pay-now'], 'Woo_PPCP', false, static fn (): array => ['wc_token_id' => '42'])->script_data();
+
+        $this->assertArrayNotHasKey('saved_payment_methods', $data);
+    }
+
+    /**
+     * GIVEN a guest or a buyer without a saved PayPal payment method
+     * WHEN the SDK bootstrap data is generated for the checkout
+     * THEN no saved payment method configuration is exposed
+     */
+    public function testScriptDataOmitsSavedPaymentMethodsWhenBuyerHasNone(): void
+    {
+        $this->stub_common_script_data_dependencies();
+
+        $data = $this->createTestee([], true, 'US', false, 'SCA_WHEN_REQUIRED', null, false, ['checkout', 'pay-now'], 'Woo_PPCP', false, static fn (): array => [])->script_data();
+
+        $this->assertArrayNotHasKey('saved_payment_methods', $data);
     }
 
     /**

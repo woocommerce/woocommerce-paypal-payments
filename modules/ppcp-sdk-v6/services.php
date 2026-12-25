@@ -29,6 +29,7 @@ use WooCommerce\PayPalCommerce\SdkV6\Helper\RecordedQuote;
 use WooCommerce\PayPalCommerce\SdkV6\Helper\RecordedShippingRate;
 use WooCommerce\PayPalCommerce\SdkV6\Helper\RecordedTaxBasis;
 use WooCommerce\PayPalCommerce\Vendor\Psr\Container\ContainerInterface;
+use WooCommerce\PayPalCommerce\VaultComponent\VaultComponentData;
 use WooCommerce\PayPalCommerce\WcSubscriptions\Helper\SubscriptionHelper;
 
 /**
@@ -117,6 +118,25 @@ return array(
 		};
 	},
 
+	'sdk-v6.saved-payment-methods-data' => static function ( ContainerInterface $container ): callable {
+		// The saved-PayPal surface needs ppcp-vault-component, which has its own feature flag.
+		return static function () use ( $container ): array {
+			if ( ! $container->has( 'vault-component.eligibility.check' ) || ! $container->has( 'vault-component.data' ) ) {
+				return array();
+			}
+
+			$is_eligible = $container->get( 'vault-component.eligibility.check' );
+			if ( ! $is_eligible() ) {
+				return array();
+			}
+
+			$vault_data = $container->get( 'vault-component.data' );
+			assert( $vault_data instanceof VaultComponentData );
+
+			return $vault_data->sdk_v6_data();
+		};
+	},
+
 	'sdk-v6.card-field-styles'          => static function (): CardFieldStyles {
 		return new CardFieldStyles();
 	},
@@ -181,7 +201,8 @@ return array(
 			$container->get( 'button.helper.disabled-funding-sources' ),
 			$container->get( 'order-endpoints.pay-now-contexts' ),
 			$container->get( 'api.helper.partner-attribution' ),
-			$container->get( 'button.early-wc-checkout-validation-enabled' )
+			$container->get( 'button.early-wc-checkout-validation-enabled' ),
+			$container->get( 'sdk-v6.saved-payment-methods-data' )
 		);
 	},
 
@@ -279,20 +300,12 @@ return array(
 	},
 
 	'sdk-v6.blocks.payment-method'      => static function ( ContainerInterface $container ): V6PaymentMethod {
-		// The saved-PayPal vault component lives in its own feature-flagged module,
-		// so its services may be absent; fall back to no saved-token support.
-		$has_vault = $container->has( 'vault-component.data' )
-			&& $container->has( 'vault-component.eligibility.check' );
-
 		return new V6PaymentMethod(
 			$container->get( 'sdk-v6.manager' ),
 			$container->get( 'sdk-v6.asset-getter' ),
 			$container->get( 'ppcp.asset-version' ),
 			$container->get( 'wcgateway.paypal-gateway' ),
 			$container->get( 'wcgateway.credit-card-gateway' ),
-			$has_vault ? $container->get( 'vault-component.data' ) : null,
-			$has_vault ? $container->get( 'vault-component.eligibility.check' ) : null,
-			$container->get( 'button.client_id' ),
 			$container->get( 'sdk-v6.blocks.place-order-enabled' )
 		);
 	},
