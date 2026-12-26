@@ -19,6 +19,7 @@ use WooCommerce\PayPalCommerce\ApiClient\Exception\RuntimeException;
 use WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\OXXOGateway;
 use WooCommerce\PayPalCommerce\Session\MemoryWcSession;
 use WooCommerce\PayPalCommerce\Session\SessionHandler;
+use WooCommerce\PayPalCommerce\WcGateway\Exception\PayPalOrderMissingException;
 use WooCommerce\PayPalCommerce\WcGateway\FundingSource\FundingSourceRenderer;
 use WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\PayUponInvoice\PayUponInvoiceGateway;
 use WooCommerce\PayPalCommerce\WcGateway\Processor\OrderProcessor;
@@ -201,6 +202,21 @@ class CheckoutOrderApproved implements RequestHandler {
 				continue;
 			}
 
+			// The buyer can still approve an old PayPal page after paying for the WC order another way, or while
+			// a bank transfer or a check is awaited. The payment method alone does not tell: on the pay page
+			// it is saved only after the approval.
+			$awaits_other_payment = $wc_order->has_status( 'on-hold' ) && strpos( $wc_order->get_payment_method(), 'ppcp-' ) !== 0;
+			if ( $awaits_other_payment || $wc_order->is_paid() ) {
+				$this->logger->info(
+					sprintf(
+						'WC order %1$s does not wait for PayPal order %2$s, skipping payment processing.',
+						(string) $wc_order->get_id(),
+						$order_id
+					)
+				);
+				continue;
+			}
+
 			try {
 				/**
 				 * This filter controls if the method 'process()' from OrderProcessor will be called.
@@ -214,7 +230,7 @@ class CheckoutOrderApproved implements RequestHandler {
 				if ( $process ) {
 					$this->order_processor->process( $wc_order );
 				}
-			} catch ( RuntimeException $exception ) {
+			} catch ( RuntimeException | PayPalOrderMissingException $exception ) {
 				return $this->failure_response(
 					sprintf(
 						'Failed to process WC order %s: %s.',

@@ -470,7 +470,7 @@ class OrderEndpoint {
 		if ( 404 === $status_code || empty( $response['body'] ) ) {
 			$error = new RuntimeException(
 				'Could not retrieve order.',
-				404
+				$status_code
 			);
 			$this->logger->warning(
 				$error->getMessage(),

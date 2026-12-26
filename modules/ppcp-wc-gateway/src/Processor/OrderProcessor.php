@@ -34,6 +34,7 @@ use WooCommerce\PayPalCommerce\Webhooks\CustomIds;
 use WooCommerce\PayPalCommerce\WcSubscriptions\Helper\SubscriptionHelper;
 use WooCommerce\PayPalCommerce\Settings\Data\SettingsProvider;
 use WooCommerce\PayPalCommerce\WcGateway\Exception\PayPalOrderMissingException;
+use WooCommerce\PayPalCommerce\WcGateway\Gateway\CardButtonGateway;
 use WooCommerce\PayPalCommerce\WcGateway\Gateway\PayPalGateway;
 
 class OrderProcessor {
@@ -132,7 +133,8 @@ class OrderProcessor {
 		try {
 			$order = $this->session_handler->order();
 			if ( ! $order ) {
-				$order_id = $wc_order->get_meta( PayPalGateway::ORDER_ID_META_KEY );
+				$order_id       = $wc_order->get_meta( PayPalGateway::ORDER_ID_META_KEY );
+				$is_replaceable = (bool) $order_id;
 				if ( ! $order_id ) {
 					$order_id = $this->posted_session_order_id();
 				}
@@ -140,9 +142,18 @@ class OrderProcessor {
 					try {
 						$order = $this->order_endpoint->order( $order_id );
 					} catch ( RuntimeException $exception ) {
-						throw new Exception( __( 'Could not retrieve PayPal order.', 'woocommerce-paypal-payments' ) );
+						// PayPal deletes an order that nobody approved after a few hours.
+						if ( ! $is_replaceable || 404 !== $exception->getCode() ) {
+							throw new Exception( __( 'Could not retrieve PayPal order.', 'woocommerce-paypal-payments' ) );
+						}
 					}
-				} else {
+
+					// WooCommerce Subscriptions copies the saved ID into the subscription, and from there into every renewal.
+					if ( $order && $is_replaceable && $this->is_bound_to_other_wc_order( $order, array( $this->purchase_unit_factory->from_wc_order( $wc_order ) ) ) ) {
+						$order = null;
+					}
+				}
+				if ( ! $order ) {
 					$is_paypal_return = isset( $_GET['wc-ajax'] ) && wc_clean( wp_unslash( $_GET['wc-ajax'] ) ) === 'ppc-return-url'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 
 					if ( $is_paypal_return ) {
@@ -175,6 +186,18 @@ class OrderProcessor {
 			if ( $order->status()->is( OrderStatus::COMPLETED ) ) {
 				$this->logger->warning( 'Could not process PayPal completed order #' . $order->id() . ', Status: ' . $order->status()->name() );
 				return;
+			}
+
+			if ( $this->waits_for_buyer_approval( $wc_order, $order ) ) {
+				$this->logger->info( sprintf( 'Nobody approved PayPal order %s, a new one is needed for WooCommerce order #%d.', $order->id(), $wc_order->get_id() ) );
+				$this->session_handler->forget_order();
+
+				throw new PayPalOrderMissingException(
+					esc_attr__(
+						'The payment is not ready for processing yet.',
+						'woocommerce-paypal-payments'
+					)
+				);
 			}
 
 			$this->add_paypal_meta( $wc_order, $order, $this->environment );
@@ -263,7 +286,10 @@ class OrderProcessor {
 	}
 
 	/**
-	 * Creates a PayPal order for the given WC order.
+	 * Creates a PayPal order for the given WC order and saves its ID in the WC order.
+	 *
+	 * The webhook handlers accept a PayPal order only when the WC order has its ID. Without it,
+	 * the approval of a buyer who does not come back to the shop would never be captured.
 	 *
 	 * @param WC_Order    $wc_order The WC order.
 	 * @param string      $funding_source The funding source (e.g. 'paypal', 'venmo').
@@ -299,6 +325,9 @@ class OrderProcessor {
 				)
 			)
 		);
+
+		$wc_order->update_meta_data( PayPalGateway::ORDER_ID_META_KEY, $order->id() );
+		$wc_order->save();
 
 		return $order;
 	}
@@ -345,7 +374,7 @@ class OrderProcessor {
 				throw $exception;
 			}
 
-			if ( $this->is_bound_to_other_wc_order( $order, $updated_order ) ) {
+			if ( $this->is_bound_to_other_wc_order( $order, $updated_order->purchase_units() ) ) {
 				$this->logger->warning(
 					sprintf(
 						'Not skipping the rejected order patch for order #%1$d: PayPal order %2$s belongs to another WooCommerce order.',
@@ -404,11 +433,14 @@ class OrderProcessor {
 	 * differs from the one built for the WooCommerce order being paid, which already
 	 * includes any filtered custom_id. An empty custom_id (product and cart buttons)
 	 * or a session ID (checkout) names no WooCommerce order.
+	 *
+	 * @param Order          $order The PayPal order.
+	 * @param PurchaseUnit[] $own_purchase_units The purchase units built from the WooCommerce order.
 	 */
-	private function is_bound_to_other_wc_order( Order $order, Order $updated_order ): bool {
+	private function is_bound_to_other_wc_order( Order $order, array $own_purchase_units ): bool {
 		$own_custom_ids = array_map(
 			static fn( PurchaseUnit $purchase_unit ): string => $purchase_unit->custom_id(),
-			$updated_order->purchase_units()
+			$own_purchase_units
 		);
 
 		foreach ( $order->purchase_units() as $purchase_unit ) {
@@ -527,6 +559,29 @@ class OrderProcessor {
 			return false;
 		}
 		return true;
+	}
+
+	/**
+	 * Whether the buyer left PayPal without approving the PayPal order.
+	 *
+	 * Such an order cannot be captured, so the buyer has to be sent to PayPal with a new one.
+	 * This is only true for the PayPal page: a card or a wallet needs no approval there, and
+	 * a local payment method may still be approved at the bank.
+	 *
+	 * @param WC_Order $wc_order The WC order.
+	 * @param Order    $order The PayPal order from the session or from the WC order.
+	 */
+	private function waits_for_buyer_approval( WC_Order $wc_order, Order $order ): bool {
+		if ( ! in_array( $wc_order->get_payment_method(), array( PayPalGateway::ID, CardButtonGateway::ID ), true ) ) {
+			return false;
+		}
+
+		$payment_source = $order->payment_source();
+		if ( $payment_source && ! in_array( $payment_source->name(), array( 'paypal', 'venmo' ), true ) ) {
+			return false;
+		}
+
+		return $order->status()->is( OrderStatus::CREATED ) || $order->status()->is( OrderStatus::PAYER_ACTION_REQUIRED );
 	}
 
 	/**

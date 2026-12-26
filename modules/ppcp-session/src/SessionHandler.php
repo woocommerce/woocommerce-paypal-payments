@@ -291,6 +291,11 @@ class SessionHandler {
 	 * Stores the data into the WC session.
 	 */
 	private function store_session(): void {
+		// A webhook request has no session.
+		if ( ! isset( WC()->session ) ) {
+			return;
+		}
+
 		WC()->session->set( self::SESSION_KEY, self::make_array( $this ) );
 	}
 
