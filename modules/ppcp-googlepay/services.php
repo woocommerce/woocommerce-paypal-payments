@@ -244,8 +244,8 @@ return array(
 	'googlepay.enable-url-live'              => static function ( ContainerInterface $container ): string {
 		return 'https://www.paypal.com/bizsignup/add-product?product=payment_methods&capabilities=GOOGLE_PAY';
 	},
-	'googlepay.wc-gateway'                   => static function ( ContainerInterface $container ): GooglePayGateway {
-		return new GooglePayGateway(
+	'googlepay.wc-gateway'                   => static function ( ContainerInterface $container ): \WooCommerce\PayPalCommerce\Googlepay\GooglePayGateway {
+		return new \WooCommerce\PayPalCommerce\Googlepay\GooglePayGateway(
 			$container->get( 'wcgateway.order-processor' ),
 			$container->get( 'api.factory.paypal-checkout-url' ),
 			$container->get( 'wcgateway.processor.refunds' ),

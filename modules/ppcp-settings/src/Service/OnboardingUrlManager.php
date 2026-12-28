@@ -9,7 +9,7 @@ declare( strict_types = 1 );
 
 namespace WooCommerce\PayPalCommerce\Settings\Service;
 
-use Psr\Log\LoggerInterface;
+use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
 use WooCommerce\PayPalCommerce\ApiClient\Helper\Cache;
 use WooCommerce\WooCommerce\Logging\Logger\NullLogger;
 
@@ -57,8 +57,8 @@ class OnboardingUrlManager {
 	 *
 	 * @return OnboardingUrl
 	 */
-	public function get( string $cache_key_prefix, int $user_id ): OnboardingUrl {
-		return new OnboardingUrl( $this->cache, $cache_key_prefix, $user_id );
+	public function get( string $cache_key_prefix, int $user_id ): \WooCommerce\PayPalCommerce\Settings\Service\OnboardingUrl {
+		return new \WooCommerce\PayPalCommerce\Settings\Service\OnboardingUrl( $this->cache, $cache_key_prefix, $user_id );
 	}
 
 	/**
@@ -70,7 +70,7 @@ class OnboardingUrlManager {
 	 * @return string The seller nonce, or empty string if not found.
 	 */
 	public function get_seller_nonce_for_token( string $token, int $user_id ): string {
-		$onboarding_url = OnboardingUrl::make_from_token( $this->cache, $token, $user_id );
+		$onboarding_url = \WooCommerce\PayPalCommerce\Settings\Service\OnboardingUrl::make_from_token( $this->cache, $token, $user_id );
 
 		if ( $onboarding_url === false || ! $onboarding_url->load() ) {
 			return '';
@@ -96,7 +96,7 @@ class OnboardingUrlManager {
 		$log_token = ( (string) substr( $token, 0, 2 ) ) . '...' . ( (string) substr( $token, - 6 ) );
 		$this->logger->debug( 'Validating onboarding ppcpToken: ' . $log_token );
 
-		if ( OnboardingUrl::validate_token_and_delete( $this->cache, $token, $user_id ) ) {
+		if ( \WooCommerce\PayPalCommerce\Settings\Service\OnboardingUrl::validate_token_and_delete( $this->cache, $token, $user_id ) ) {
 			$this->logger->info( 'Validated onboarding ppcpToken: ' . $log_token );
 
 			return true;

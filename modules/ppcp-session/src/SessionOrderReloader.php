@@ -9,7 +9,7 @@ declare( strict_types = 1 );
 
 namespace WooCommerce\PayPalCommerce\Session;
 
-use Psr\Log\LoggerInterface;
+use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
 use Throwable;
 use WC_Session_Handler;
 use WooCommerce\PayPalCommerce\ApiClient\Endpoint\OrderEndpoint;
@@ -49,7 +49,7 @@ class SessionOrderReloader {
 		$this->logger         = $logger;
 	}
 
-	public function maybe_reload( ?Order $order, SessionHandler $session_handler ): void {
+	public function maybe_reload( ?Order $order, \WooCommerce\PayPalCommerce\Session\SessionHandler $session_handler ): void {
 		if ( $this->reloaded || ! $order || ! isset( WC()->session ) ) {
 			return;
 		}

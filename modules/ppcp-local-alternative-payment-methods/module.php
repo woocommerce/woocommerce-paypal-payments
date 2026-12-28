@@ -9,6 +9,6 @@ declare(strict_types=1);
 
 namespace WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods;
 
-return static function (): LocalAlternativePaymentMethodsModule {
-	return new LocalAlternativePaymentMethodsModule();
+return static function (): \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\LocalAlternativePaymentMethodsModule {
+	return new \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\LocalAlternativePaymentMethodsModule();
 };

@@ -27,7 +27,7 @@ use WooCommerce\PayPalCommerce\ApiClient\Exception\RuntimeException;
 use WooCommerce\PayPalCommerce\ApiClient\Factory\OrderFactory;
 use WooCommerce\PayPalCommerce\ApiClient\Factory\PatchCollectionFactory;
 use WooCommerce\PayPalCommerce\ApiClient\Helper\ErrorResponse;
-use Psr\Log\LoggerInterface;
+use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
 use WooCommerce\PayPalCommerce\WcGateway\Gateway\PayPalGateway;
 use WooCommerce\PayPalCommerce\WcSubscriptions\Helper\SubscriptionHelper;
 use WooCommerce\PayPalCommerce\WcGateway\FraudNet\FraudNet;
@@ -38,7 +38,7 @@ use WP_Error;
  */
 class OrderEndpoint {
 
-	use RequestTrait;
+	use \WooCommerce\PayPalCommerce\ApiClient\Endpoint\RequestTrait;
 
 	/**
 	 * The subscription helper
@@ -157,7 +157,7 @@ class OrderEndpoint {
 	 * @return OrderEndpoint
 	 * @throws RuntimeException If the request fails.
 	 */
-	public function with_bn_code( string $bn_code ): OrderEndpoint {
+	public function with_bn_code( string $bn_code ): \WooCommerce\PayPalCommerce\ApiClient\Endpoint\OrderEndpoint {
 
 		$this->bn_code = $bn_code;
 		return $this;

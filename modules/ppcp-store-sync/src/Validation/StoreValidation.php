@@ -22,7 +22,7 @@ class StoreValidation {
 	/** @var ValidationIssue[] */
 	private array $issues = array();
 
-	public function add( ValidationIssue $issue ): ValidationIssue {
+	public function add( \WooCommerce\PayPalCommerce\StoreSync\Validation\ValidationIssue $issue ): \WooCommerce\PayPalCommerce\StoreSync\Validation\ValidationIssue {
 		// Prevent duplicate field-level issues.
 		if ( ! $issue->field() || ! $this->has_issue( $issue ) ) {
 			$this->issues[] = $issue;
@@ -31,60 +31,60 @@ class StoreValidation {
 		return $issue;
 	}
 
-	public function add_missing_field( string $field, string $user_message ): ValidationIssue {
+	public function add_missing_field( string $field, string $user_message ): \WooCommerce\PayPalCommerce\StoreSync\Validation\ValidationIssue {
 		return $this->add(
-			ValidationIssue::create_missing_field( "Required: {$field}" )
+			\WooCommerce\PayPalCommerce\StoreSync\Validation\ValidationIssue::create_missing_field( "Required: {$field}" )
 				->for_field( $field )
 				->user_message( $user_message )
 		);
 	}
 
-	public function add_invalid_data( string $field, string $reason, string $user_message ): ValidationIssue {
+	public function add_invalid_data( string $field, string $reason, string $user_message ): \WooCommerce\PayPalCommerce\StoreSync\Validation\ValidationIssue {
 		return $this->add(
-			ValidationIssue::create_invalid_data( $reason )
+			\WooCommerce\PayPalCommerce\StoreSync\Validation\ValidationIssue::create_invalid_data( $reason )
 				->for_field( $field )
 				->user_message( $user_message )
 		);
 	}
 
-	public function add_coupon_invalid( string $message ): ValidationIssue {
-		return $this->add( ValidationIssue::create_coupon_invalid( $message ) );
+	public function add_coupon_invalid( string $message ): \WooCommerce\PayPalCommerce\StoreSync\Validation\ValidationIssue {
+		return $this->add( \WooCommerce\PayPalCommerce\StoreSync\Validation\ValidationIssue::create_coupon_invalid( $message ) );
 	}
 
-	public function add_currency_mismatch( string $message ): ValidationIssue {
-		return $this->add( ValidationIssue::create_currency_mismatch( $message ) );
+	public function add_currency_mismatch( string $message ): \WooCommerce\PayPalCommerce\StoreSync\Validation\ValidationIssue {
+		return $this->add( \WooCommerce\PayPalCommerce\StoreSync\Validation\ValidationIssue::create_currency_mismatch( $message ) );
 	}
 
-	public function add_insufficient_quantity( string $message ): ValidationIssue {
-		return $this->add( ValidationIssue::create_insufficient_quantity( $message ) );
+	public function add_insufficient_quantity( string $message ): \WooCommerce\PayPalCommerce\StoreSync\Validation\ValidationIssue {
+		return $this->add( \WooCommerce\PayPalCommerce\StoreSync\Validation\ValidationIssue::create_insufficient_quantity( $message ) );
 	}
 
-	public function add_item_out_of_stock( string $message ): ValidationIssue {
-		return $this->add( ValidationIssue::create_item_out_of_stock( $message ) );
+	public function add_item_out_of_stock( string $message ): \WooCommerce\PayPalCommerce\StoreSync\Validation\ValidationIssue {
+		return $this->add( \WooCommerce\PayPalCommerce\StoreSync\Validation\ValidationIssue::create_item_out_of_stock( $message ) );
 	}
 
-	public function add_price_mismatch( string $message ): ValidationIssue {
-		return $this->add( ValidationIssue::create_price_mismatch( $message ) );
+	public function add_price_mismatch( string $message ): \WooCommerce\PayPalCommerce\StoreSync\Validation\ValidationIssue {
+		return $this->add( \WooCommerce\PayPalCommerce\StoreSync\Validation\ValidationIssue::create_price_mismatch( $message ) );
 	}
 
-	public function add_shipping_unavailable( string $message ): ValidationIssue {
-		return $this->add( ValidationIssue::create_shipping_unavailable( $message ) );
+	public function add_shipping_unavailable( string $message ): \WooCommerce\PayPalCommerce\StoreSync\Validation\ValidationIssue {
+		return $this->add( \WooCommerce\PayPalCommerce\StoreSync\Validation\ValidationIssue::create_shipping_unavailable( $message ) );
 	}
 
-	public function add_invalid_address( string $message ): ValidationIssue {
-		return $this->add( ValidationIssue::create_invalid_address( $message ) );
+	public function add_invalid_address( string $message ): \WooCommerce\PayPalCommerce\StoreSync\Validation\ValidationIssue {
+		return $this->add( \WooCommerce\PayPalCommerce\StoreSync\Validation\ValidationIssue::create_invalid_address( $message ) );
 	}
 
-	public function add_invalid_product( string $message ): ValidationIssue {
-		return $this->add( ValidationIssue::create_invalid_product( $message ) );
+	public function add_invalid_product( string $message ): \WooCommerce\PayPalCommerce\StoreSync\Validation\ValidationIssue {
+		return $this->add( \WooCommerce\PayPalCommerce\StoreSync\Validation\ValidationIssue::create_invalid_product( $message ) );
 	}
 
-	public function add_business_rule_violation( string $message ): ValidationIssue {
-		return $this->add( ValidationIssue::create_business_rule_violation( $message ) );
+	public function add_business_rule_violation( string $message ): \WooCommerce\PayPalCommerce\StoreSync\Validation\ValidationIssue {
+		return $this->add( \WooCommerce\PayPalCommerce\StoreSync\Validation\ValidationIssue::create_business_rule_violation( $message ) );
 	}
 
-	public function add_payment_error( string $message ): ValidationIssue {
-		return $this->add( ValidationIssue::create_payment_error( $message ) );
+	public function add_payment_error( string $message ): \WooCommerce\PayPalCommerce\StoreSync\Validation\ValidationIssue {
+		return $this->add( \WooCommerce\PayPalCommerce\StoreSync\Validation\ValidationIssue::create_payment_error( $message ) );
 	}
 
 	/** @return ValidationIssue[] */
@@ -113,7 +113,7 @@ class StoreValidation {
 	/**
 	 * Tests, whether an issue with the same type, code, and field value exists.
 	 */
-	public function has_issue( ValidationIssue $issue ): bool {
+	public function has_issue( \WooCommerce\PayPalCommerce\StoreSync\Validation\ValidationIssue $issue ): bool {
 		foreach ( $this->issues as $known ) {
 			if (
 				$known->code() === $issue->code()

@@ -51,7 +51,7 @@ class PayPalSettingsExporter implements StepExporter, HasAlias {
 	 *
 	 * @var ConnectionDataSanitizer
 	 */
-	private ConnectionDataSanitizer $sanitizer;
+	private \WooCommerce\PayPalCommerce\Compat\WooCommerceBlueprint\ConnectionDataSanitizer $sanitizer;
 
 	/**
 	 * Whether this instance exports the merchant's connection details.
@@ -67,7 +67,7 @@ class PayPalSettingsExporter implements StepExporter, HasAlias {
 	 * @param bool                    $include_connection Whether to export connection details.
 	 */
 	public function __construct(
-		ConnectionDataSanitizer $sanitizer,
+		\WooCommerce\PayPalCommerce\Compat\WooCommerceBlueprint\ConnectionDataSanitizer $sanitizer,
 		bool $include_connection = false
 	) {
 		$this->sanitizer          = $sanitizer;
@@ -82,7 +82,7 @@ class PayPalSettingsExporter implements StepExporter, HasAlias {
 	public function export(): Step {
 		$paypal_options = array();
 
-		foreach ( PayPalBlueprintOptions::OPTION_NAMES as $option_name ) {
+		foreach ( \WooCommerce\PayPalCommerce\Compat\WooCommerceBlueprint\PayPalBlueprintOptions::OPTION_NAMES as $option_name ) {
 			$value = get_option( $option_name, self::OPTION_NOT_FOUND );
 			if ( self::OPTION_NOT_FOUND !== $value ) {
 				$paypal_options[ $option_name ] = $value;
@@ -93,7 +93,7 @@ class PayPalSettingsExporter implements StepExporter, HasAlias {
 			$paypal_options = $this->sanitizer->sanitize( $paypal_options );
 		}
 
-		return new SetPayPalSettings( $paypal_options );
+		return new \WooCommerce\PayPalCommerce\Compat\WooCommerceBlueprint\SetPayPalSettings( $paypal_options );
 	}
 
 	/**
@@ -104,7 +104,7 @@ class PayPalSettingsExporter implements StepExporter, HasAlias {
 	public function get_step_name(): string {
 		return $this->include_connection
 			? self::STEP_NAME_WITH_CONNECTION
-			: SetPayPalSettings::get_step_name();
+			: \WooCommerce\PayPalCommerce\Compat\WooCommerceBlueprint\SetPayPalSettings::get_step_name();
 	}
 
 	/**

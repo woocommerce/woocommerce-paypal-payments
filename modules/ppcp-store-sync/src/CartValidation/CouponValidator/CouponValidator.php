@@ -27,11 +27,11 @@ use WooCommerce\PayPalCommerce\StoreSync\Validation\ValidationIssue;
  */
 class CouponValidator implements ValidatorInterface {
 
-	private CouponContextBuilder $context_builder;
+	private \WooCommerce\PayPalCommerce\StoreSync\CartValidation\CouponValidator\CouponContextBuilder $context_builder;
 
-	private DiscountCalculator $discount_calculator;
+	private \WooCommerce\PayPalCommerce\StoreSync\CartValidation\CouponValidator\DiscountCalculator $discount_calculator;
 
-	private CouponResolutionBuilder $resolution_builder;
+	private \WooCommerce\PayPalCommerce\StoreSync\CartValidation\CouponValidator\CouponResolutionBuilder $resolution_builder;
 
 	/**
 	 * Issue configuration.
@@ -119,9 +119,9 @@ class CouponValidator implements ValidatorInterface {
 	 * @param CouponResolutionBuilder $resolution_builder  Resolution builder instance.
 	 */
 	public function __construct(
-		CouponContextBuilder $context_builder,
-		DiscountCalculator $discount_calculator,
-		CouponResolutionBuilder $resolution_builder
+		\WooCommerce\PayPalCommerce\StoreSync\CartValidation\CouponValidator\CouponContextBuilder $context_builder,
+		\WooCommerce\PayPalCommerce\StoreSync\CartValidation\CouponValidator\DiscountCalculator $discount_calculator,
+		\WooCommerce\PayPalCommerce\StoreSync\CartValidation\CouponValidator\CouponResolutionBuilder $resolution_builder
 	) {
 		$this->context_builder     = $context_builder;
 		$this->discount_calculator = $discount_calculator;

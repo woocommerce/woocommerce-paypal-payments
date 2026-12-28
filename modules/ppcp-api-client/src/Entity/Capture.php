@@ -94,14 +94,14 @@ class Capture {
 	 */
 	public function __construct(
 		string $id,
-		CaptureStatus $status,
-		Amount $amount,
+		\WooCommerce\PayPalCommerce\ApiClient\Entity\CaptureStatus $status,
+		\WooCommerce\PayPalCommerce\ApiClient\Entity\Amount $amount,
 		bool $final_capture,
 		string $seller_protection,
 		string $invoice_id,
 		string $custom_id,
-		?SellerReceivableBreakdown $seller_receivable_breakdown,
-		?FraudProcessorResponse $fraud_processor_response
+		?\WooCommerce\PayPalCommerce\ApiClient\Entity\SellerReceivableBreakdown $seller_receivable_breakdown,
+		?\WooCommerce\PayPalCommerce\ApiClient\Entity\FraudProcessorResponse $fraud_processor_response
 	) {
 
 		$this->id                          = $id;
@@ -129,7 +129,7 @@ class Capture {
 	 *
 	 * @return CaptureStatus
 	 */
-	public function status(): CaptureStatus {
+	public function status(): \WooCommerce\PayPalCommerce\ApiClient\Entity\CaptureStatus {
 		return $this->status;
 	}
 
@@ -138,7 +138,7 @@ class Capture {
 	 *
 	 * @return Amount
 	 */
-	public function amount(): Amount {
+	public function amount(): \WooCommerce\PayPalCommerce\ApiClient\Entity\Amount {
 		return $this->amount;
 	}
 
@@ -183,7 +183,7 @@ class Capture {
 	 *
 	 * @return SellerReceivableBreakdown|null
 	 */
-	public function seller_receivable_breakdown(): ?SellerReceivableBreakdown {
+	public function seller_receivable_breakdown(): ?\WooCommerce\PayPalCommerce\ApiClient\Entity\SellerReceivableBreakdown {
 		return $this->seller_receivable_breakdown;
 	}
 
@@ -192,7 +192,7 @@ class Capture {
 	 *
 	 * @return FraudProcessorResponse|null
 	 */
-	public function fraud_processor_response(): ?FraudProcessorResponse {
+	public function fraud_processor_response(): ?\WooCommerce\PayPalCommerce\ApiClient\Entity\FraudProcessorResponse {
 		return $this->fraud_processor_response;
 	}
 

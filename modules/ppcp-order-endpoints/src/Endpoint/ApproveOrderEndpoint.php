@@ -11,7 +11,7 @@ declare( strict_types = 1 );
 namespace WooCommerce\PayPalCommerce\OrderEndpoints\Endpoint;
 
 use Exception;
-use Psr\Log\LoggerInterface;
+use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
 use WooCommerce\PayPalCommerce\ApiClient\Endpoint\OrderEndpoint;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\Order;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\OrderStatus;
@@ -87,7 +87,7 @@ class ApproveOrderEndpoint implements EndpointInterface {
 	protected $logger;
 
 	public function __construct(
-		RequestData $request_data,
+		\WooCommerce\PayPalCommerce\OrderEndpoints\Endpoint\RequestData $request_data,
 		OrderEndpoint $order_endpoint,
 		SessionHandler $session_handler,
 		ThreeDSecure $three_d_secure,

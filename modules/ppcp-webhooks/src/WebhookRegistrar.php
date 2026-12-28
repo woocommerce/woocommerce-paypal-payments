@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace WooCommerce\PayPalCommerce\Webhooks;
 
-use Psr\Log\LoggerInterface;
+use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
 use WooCommerce\PayPalCommerce\ApiClient\Endpoint\WebhookEndpoint;
 use WooCommerce\PayPalCommerce\ApiClient\Exception\RuntimeException;
 use WooCommerce\PayPalCommerce\ApiClient\Factory\WebhookFactory;
@@ -20,24 +20,24 @@ class WebhookRegistrar {
 
 	private WebhookEndpoint $endpoint;
 
-	private IncomingWebhookEndpoint $incoming_webhook_endpoint;
+	private \WooCommerce\PayPalCommerce\Webhooks\IncomingWebhookEndpoint $incoming_webhook_endpoint;
 
-	private WebhookEventStorage $last_webhook_event_storage;
+	private \WooCommerce\PayPalCommerce\Webhooks\WebhookEventStorage $last_webhook_event_storage;
 
-	private WebhookOrchestrator $webhook_orchestrator;
+	private \WooCommerce\PayPalCommerce\Webhooks\WebhookOrchestrator $webhook_orchestrator;
 
 	private LoggerInterface $logger;
 
-	private OwnWebhookResolver $own_webhook_resolver;
+	private \WooCommerce\PayPalCommerce\Webhooks\OwnWebhookResolver $own_webhook_resolver;
 
 	public function __construct(
 		WebhookFactory $webhook_factory,
 		WebhookEndpoint $endpoint,
-		IncomingWebhookEndpoint $incoming_webhook_endpoint,
-		WebhookEventStorage $last_webhook_event_storage,
-		WebhookOrchestrator $webhook_orchestrator,
+		\WooCommerce\PayPalCommerce\Webhooks\IncomingWebhookEndpoint $incoming_webhook_endpoint,
+		\WooCommerce\PayPalCommerce\Webhooks\WebhookEventStorage $last_webhook_event_storage,
+		\WooCommerce\PayPalCommerce\Webhooks\WebhookOrchestrator $webhook_orchestrator,
 		LoggerInterface $logger,
-		OwnWebhookResolver $own_webhook_resolver
+		\WooCommerce\PayPalCommerce\Webhooks\OwnWebhookResolver $own_webhook_resolver
 	) {
 
 		$this->webhook_factory            = $webhook_factory;

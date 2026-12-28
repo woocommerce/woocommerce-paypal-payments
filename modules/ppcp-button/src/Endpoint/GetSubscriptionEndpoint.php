@@ -10,7 +10,7 @@ declare(strict_types=1);
 namespace WooCommerce\PayPalCommerce\Button\Endpoint;
 
 use Exception;
-use Psr\Log\LoggerInterface;
+use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
 use WooCommerce\PayPalCommerce\ApiClient\Endpoint\BillingSubscriptions;
 use WooCommerce\PayPalCommerce\Button\Exception\NonceValidationException;
 use WooCommerce\PayPalCommerce\Button\Exception\RuntimeException;
@@ -26,7 +26,7 @@ use WooCommerce\PayPalCommerce\OrderEndpoints\Endpoint\RequestData;
  * Only a subscription bound to the current shopper session is answered, since
  * the response carries the subscriber's personal data.
  */
-class GetSubscriptionEndpoint implements EndpointInterface {
+class GetSubscriptionEndpoint implements \WooCommerce\PayPalCommerce\Button\Endpoint\EndpointInterface {
 
 	const ENDPOINT = 'ppc-get-subscription';
 

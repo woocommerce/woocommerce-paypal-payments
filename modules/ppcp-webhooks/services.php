@@ -10,7 +10,7 @@ declare(strict_types=1);
 namespace WooCommerce\PayPalCommerce\Webhooks;
 
 use Exception;
-use Psr\Log\LoggerInterface;
+use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\Webhook;
 use WooCommerce\PayPalCommerce\ApiClient\Factory\WebhookFactory;
 use WooCommerce\PayPalCommerce\Assets\AssetGetter;
@@ -35,14 +35,14 @@ use WooCommerce\PayPalCommerce\Webhooks\OwnWebhookResolver;
 
 return array(
 
-	'webhook.registrar'                       => static function ( ContainerInterface $container ): WebhookRegistrar {
+	'webhook.registrar'                       => static function ( ContainerInterface $container ): \WooCommerce\PayPalCommerce\Webhooks\WebhookRegistrar {
 		$factory      = $container->get( 'api.factory.webhook' );
 		$endpoint     = $container->get( 'api.endpoint.webhook' );
 		$rest_endpoint = $container->get( 'webhook.endpoint.controller' );
 		$last_webhook_storage = $container->get( 'webhook.last-webhook-storage' );
 		$logger = $container->get( 'woocommerce.logger.woocommerce' );
 
-		return new WebhookRegistrar(
+		return new \WooCommerce\PayPalCommerce\Webhooks\WebhookRegistrar(
 			$factory,
 			$endpoint,
 			$rest_endpoint,
@@ -57,12 +57,12 @@ return array(
 			$container->get( 'webhook.endpoint.controller' )
 		);
 	},
-	'webhook.orchestration'                   => static function ( ContainerInterface $container ): WebhookOrchestrator {
-		return new WebhookOrchestrator(
+	'webhook.orchestration'                   => static function ( ContainerInterface $container ): \WooCommerce\PayPalCommerce\Webhooks\WebhookOrchestrator {
+		return new \WooCommerce\PayPalCommerce\Webhooks\WebhookOrchestrator(
 			$container->get( 'woocommerce.logger.woocommerce' )
 		);
 	},
-	'webhook.endpoint.controller'             => static function ( ContainerInterface $container ): IncomingWebhookEndpoint {
+	'webhook.endpoint.controller'             => static function ( ContainerInterface $container ): \WooCommerce\PayPalCommerce\Webhooks\IncomingWebhookEndpoint {
 		$webhook_endpoint = $container->get( 'api.endpoint.webhook' );
 		$webhook  = $container->get( 'webhook.current' );
 		$handler          = $container->get( 'webhook.endpoint.handler' );
@@ -78,7 +78,7 @@ return array(
 		$webhook_event_factory      = $container->get( 'api.factory.webhook-event' );
 		$last_webhook_storage = $container->get( 'webhook.last-webhook-storage' );
 
-		return new IncomingWebhookEndpoint(
+		return new \WooCommerce\PayPalCommerce\Webhooks\IncomingWebhookEndpoint(
 			$webhook_endpoint,
 			$webhook,
 			$logger,
@@ -120,7 +120,7 @@ return array(
 	},
 
 	'webhook.current'                         => static function ( ContainerInterface $container ): ?Webhook {
-		$data = (array) get_option( WebhookRegistrar::KEY, array() );
+		$data = (array) get_option( \WooCommerce\PayPalCommerce\Webhooks\WebhookRegistrar::KEY, array() );
 		if ( empty( $data ) ) {
 			return null;
 		}
@@ -189,8 +189,8 @@ return array(
 		);
 	},
 
-	'webhook.last-webhook-storage'            => static function ( ContainerInterface $container ): WebhookEventStorage {
-		return new WebhookEventStorage( $container->get( 'webhook.last-webhook-storage.key' ) );
+	'webhook.last-webhook-storage'            => static function ( ContainerInterface $container ): \WooCommerce\PayPalCommerce\Webhooks\WebhookEventStorage {
+		return new \WooCommerce\PayPalCommerce\Webhooks\WebhookEventStorage( $container->get( 'webhook.last-webhook-storage.key' ) );
 	},
 	'webhook.last-webhook-storage.key'        => static function ( ContainerInterface $container ): string {
 		return 'ppcp-last-webhook';

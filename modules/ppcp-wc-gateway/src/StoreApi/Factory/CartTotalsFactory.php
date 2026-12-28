@@ -10,9 +10,9 @@ use WooCommerce\PayPalCommerce\WcGateway\StoreApi\Entity\CartTotals;
  * Factory for the Store API cart totals.
  */
 class CartTotalsFactory {
-	private MoneyFactory $money_factory;
+	private \WooCommerce\PayPalCommerce\WcGateway\StoreApi\Factory\MoneyFactory $money_factory;
 
-	public function __construct( MoneyFactory $money_factory ) {
+	public function __construct( \WooCommerce\PayPalCommerce\WcGateway\StoreApi\Factory\MoneyFactory $money_factory ) {
 		$this->money_factory = $money_factory;
 	}
 

@@ -40,13 +40,13 @@ class P24PaymentMethod extends AbstractPaymentMethodType {
 	public function __construct(
 		AssetGetter $asset_getter,
 		string $version,
-		P24Gateway $gateway
+		\WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\P24Gateway $gateway
 	) {
 		$this->asset_getter = $asset_getter;
 		$this->version      = $version;
 		$this->gateway      = $gateway;
 
-		$this->name = P24Gateway::ID;
+		$this->name = \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\P24Gateway::ID;
 	}
 
 	/**

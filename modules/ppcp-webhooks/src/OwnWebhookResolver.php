@@ -15,9 +15,9 @@ use WooCommerce\PayPalCommerce\ApiClient\Entity\Webhook;
  */
 class OwnWebhookResolver {
 
-	private IncomingWebhookEndpoint $incoming_webhook_endpoint;
+	private \WooCommerce\PayPalCommerce\Webhooks\IncomingWebhookEndpoint $incoming_webhook_endpoint;
 
-	public function __construct( IncomingWebhookEndpoint $incoming_webhook_endpoint ) {
+	public function __construct( \WooCommerce\PayPalCommerce\Webhooks\IncomingWebhookEndpoint $incoming_webhook_endpoint ) {
 		$this->incoming_webhook_endpoint = $incoming_webhook_endpoint;
 	}
 
@@ -113,6 +113,6 @@ class OwnWebhookResolver {
 	 * Read fresh on every call, it can be updated mid-request.
 	 */
 	private function stored_id(): string {
-		return (string) ( ( (array) get_option( WebhookRegistrar::KEY, array() ) )['id'] ?? '' );
+		return (string) ( ( (array) get_option( \WooCommerce\PayPalCommerce\Webhooks\WebhookRegistrar::KEY, array() ) )['id'] ?? '' );
 	}
 }

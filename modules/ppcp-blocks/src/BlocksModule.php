@@ -49,8 +49,8 @@ class BlocksModule implements ServiceModule, ExtendingModule, ExecutableModule {
 		add_action(
 			'init',
 			static function () use ( $c ): void {
-				ProductBlocks::register( $c );
-				MiniCartBlocks::register( $c );
+				\WooCommerce\PayPalCommerce\Blocks\ProductBlocks::register( $c );
+				\WooCommerce\PayPalCommerce\Blocks\MiniCartBlocks::register( $c );
 			},
 			20
 		);

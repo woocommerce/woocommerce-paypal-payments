@@ -14,7 +14,7 @@ use stdClass;
 /**
  * Class PayPalApiException
  */
-class PayPalApiException extends RuntimeException {
+class PayPalApiException extends \WooCommerce\PayPalCommerce\ApiClient\Exception\RuntimeException {
 
 	/**
 	 * The JSON response object of PayPal.

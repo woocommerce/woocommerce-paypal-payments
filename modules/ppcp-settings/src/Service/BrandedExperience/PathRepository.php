@@ -20,7 +20,7 @@ class PathRepository {
 	 *
 	 * @var ActivationDetector
 	 */
-	private ActivationDetector $activation_detector;
+	private \WooCommerce\PayPalCommerce\Settings\Service\BrandedExperience\ActivationDetector $activation_detector;
 
 	/**
 	 * The general settings.
@@ -35,7 +35,7 @@ class PathRepository {
 	 * @param ActivationDetector $activation_detector The Branded Experience activation path detector.
 	 * @param GeneralSettings    $general_settings The general settings.
 	 */
-	public function __construct( ActivationDetector $activation_detector, GeneralSettings $general_settings ) {
+	public function __construct( \WooCommerce\PayPalCommerce\Settings\Service\BrandedExperience\ActivationDetector $activation_detector, GeneralSettings $general_settings ) {
 		$this->activation_detector = $activation_detector;
 		$this->general_settings    = $general_settings;
 	}

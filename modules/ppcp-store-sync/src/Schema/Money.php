@@ -14,7 +14,7 @@ use WooCommerce\PayPalCommerce\StoreSync\Validation\StoreValidation;
 /**
  * @see MoneyTest - Unit tests for this class.
  */
-class Money extends AgenticSchema {
+class Money extends \WooCommerce\PayPalCommerce\StoreSync\Schema\AgenticSchema {
 	private ?string $currency = null;
 
 	private ?float $value = null;

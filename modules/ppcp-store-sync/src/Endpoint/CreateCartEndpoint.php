@@ -19,7 +19,7 @@ use WooCommerce\PayPalCommerce\StoreSync\Errors\AgenticError;
 /**
  * Create Cart REST endpoint.
  */
-class CreateCartEndpoint extends AgenticRestEndpoint {
+class CreateCartEndpoint extends \WooCommerce\PayPalCommerce\StoreSync\Endpoint\AgenticRestEndpoint {
 
 	/**
 	 * The endpoint path following PayPal specs.

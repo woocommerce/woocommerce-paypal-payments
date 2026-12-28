@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace WooCommerce\PayPalCommerce\ApiClient\Authentication;
 
-use Psr\Log\LoggerInterface;
+use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\Token;
 use WooCommerce\PayPalCommerce\ApiClient\Helper\ApiHostResolver;
 use WooCommerce\PayPalCommerce\ApiClient\Helper\Cache;
@@ -22,7 +22,7 @@ use WooCommerce\PayPalCommerce\WcGateway\Helper\ConnectionState;
  * a hardcoded placeholder token - for the rest of that request, even after
  * the merchant is connected and api.host has moved on to the real PayPal API.
  */
-class ResolvingBearer implements Bearer {
+class ResolvingBearer implements \WooCommerce\PayPalCommerce\ApiClient\Authentication\Bearer {
 
 	private ConnectionState $connection_state;
 
@@ -38,7 +38,7 @@ class ResolvingBearer implements Bearer {
 
 	private ?SettingsProvider $settings;
 
-	private TokenRateLimiter $rate_limiter;
+	private \WooCommerce\PayPalCommerce\ApiClient\Authentication\TokenRateLimiter $rate_limiter;
 
 	public function __construct(
 		ConnectionState $connection_state,
@@ -48,7 +48,7 @@ class ResolvingBearer implements Bearer {
 		string $secret,
 		LoggerInterface $logger,
 		?SettingsProvider $settings,
-		TokenRateLimiter $rate_limiter
+		\WooCommerce\PayPalCommerce\ApiClient\Authentication\TokenRateLimiter $rate_limiter
 	) {
 		$this->connection_state = $connection_state;
 		$this->cache            = $cache;
@@ -68,10 +68,10 @@ class ResolvingBearer implements Bearer {
 	 */
 	public function bearer(): Token {
 		if ( ! $this->connection_state->is_connected() ) {
-			return ( new ConnectBearer() )->bearer();
+			return ( new \WooCommerce\PayPalCommerce\ApiClient\Authentication\ConnectBearer() )->bearer();
 		}
 
-		return ( new PayPalBearer(
+		return ( new \WooCommerce\PayPalCommerce\ApiClient\Authentication\PayPalBearer(
 			$this->cache,
 			$this->host_resolver->host(),
 			$this->key,

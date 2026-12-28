@@ -26,7 +26,7 @@ class PatchCollection {
 	 *
 	 * @param Patch ...$patches The patches.
 	 */
-	public function __construct( Patch ...$patches ) {
+	public function __construct( \WooCommerce\PayPalCommerce\ApiClient\Entity\Patch ...$patches ) {
 		$this->patches = $patches;
 	}
 
@@ -46,7 +46,7 @@ class PatchCollection {
 	 */
 	public function to_array(): array {
 		return array_map(
-			static function ( Patch $patch ): array {
+			static function ( \WooCommerce\PayPalCommerce\ApiClient\Entity\Patch $patch ): array {
 				return $patch->to_array();
 			},
 			$this->patches()

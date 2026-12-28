@@ -35,7 +35,7 @@ class ConnectionState {
 	 *
 	 * @var Environment
 	 */
-	private Environment $environment;
+	private \WooCommerce\PayPalCommerce\WcGateway\Helper\Environment $environment;
 
 	/**
 	 * Constructor.
@@ -43,7 +43,7 @@ class ConnectionState {
 	 * @param bool        $is_connected Initial connection status.
 	 * @param Environment $environment  The environment instance.
 	 */
-	public function __construct( bool $is_connected, Environment $environment ) {
+	public function __construct( bool $is_connected, \WooCommerce\PayPalCommerce\WcGateway\Helper\Environment $environment ) {
 		$this->is_connected = $is_connected;
 		$this->environment  = $environment;
 	}
@@ -86,7 +86,7 @@ class ConnectionState {
 	 *
 	 * @return Environment The environment instance.
 	 */
-	public function get_environment(): Environment {
+	public function get_environment(): \WooCommerce\PayPalCommerce\WcGateway\Helper\Environment {
 		return $this->environment;
 	}
 

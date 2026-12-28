@@ -64,7 +64,7 @@ class OrderStatus {
 	 *
 	 * @return OrderStatus
 	 */
-	public static function as_internal(): OrderStatus {
+	public static function as_internal(): \WooCommerce\PayPalCommerce\ApiClient\Entity\OrderStatus {
 		return new self( self::INTERNAL );
 	}
 

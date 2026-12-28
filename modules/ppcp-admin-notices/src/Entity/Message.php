@@ -114,8 +114,8 @@ class Message {
 	 *
 	 * @return Message
 	 */
-	public static function from_array( array $data ): Message {
-		return new Message(
+	public static function from_array( array $data ): \WooCommerce\PayPalCommerce\AdminNotices\Entity\Message {
+		return new \WooCommerce\PayPalCommerce\AdminNotices\Entity\Message(
 			(string) ( $data['message'] ?? '' ),
 			(string) ( $data['type'] ?? '' ),
 			(bool) ( $data['dismissible'] ?? true ),

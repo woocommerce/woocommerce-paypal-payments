@@ -17,7 +17,7 @@ use WC_Subscriptions_Synchroniser;
  * Class FreeTrialHandlerTrait
  */
 trait FreeTrialHandlerTrait {
-	use SubscriptionsHandlerTrait;
+	use \WooCommerce\PayPalCommerce\WcSubscriptions\SubscriptionsHandlerTrait;
 
 	/**
 	 * Checks if the cart contains only free trial.

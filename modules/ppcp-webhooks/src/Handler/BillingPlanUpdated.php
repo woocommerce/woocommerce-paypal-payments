@@ -9,15 +9,15 @@ declare(strict_types=1);
 
 namespace WooCommerce\PayPalCommerce\Webhooks\Handler;
 
-use Psr\Log\LoggerInterface;
+use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
 use WP_REST_Request;
 use WP_REST_Response;
 
 /**
  * Class BillingPlanUpdated
  */
-class BillingPlanUpdated implements RequestHandler {
-	use RequestHandlerTrait;
+class BillingPlanUpdated implements \WooCommerce\PayPalCommerce\Webhooks\Handler\RequestHandler {
+	use \WooCommerce\PayPalCommerce\Webhooks\Handler\RequestHandlerTrait;
 
 	/**
 	 * The logger.

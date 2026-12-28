@@ -14,7 +14,7 @@ use WP_Error;
 /**
  * Registers the tasks inside the "Things to do next" WC section.
  */
-class TaskRegistrar implements TaskRegistrarInterface {
+class TaskRegistrar implements \WooCommerce\PayPalCommerce\WcGateway\WcTasks\Registrar\TaskRegistrarInterface {
 
 	/**
 	 * {@inheritDoc}

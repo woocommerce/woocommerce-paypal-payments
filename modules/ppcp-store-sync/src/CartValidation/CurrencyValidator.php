@@ -14,7 +14,7 @@ use WooCommerce\PayPalCommerce\StoreSync\Validation\Resolution\ResolutionOption;
 use WooCommerce\PayPalCommerce\StoreSync\Validation\ValidationIssue;
 use WooCommerce\PayPalCommerce\StoreSync\StoreData\StoreCartItem;
 
-class CurrencyValidator implements ValidatorInterface {
+class CurrencyValidator implements \WooCommerce\PayPalCommerce\StoreSync\CartValidation\ValidatorInterface {
 
 	public function validate( StorePayPalCart $store_cart ): array {
 		$currency_issue = $this->validate_currency( $store_cart );

@@ -46,7 +46,7 @@ class PayPalSettingsImporter implements StepProcessor {
 	 * @return StepProcessorResult
 	 */
 	public function process( $schema ): StepProcessorResult {
-		$result = StepProcessorResult::success( SetPayPalSettings::get_step_name() );
+		$result = StepProcessorResult::success( \WooCommerce\PayPalCommerce\Compat\WooCommerceBlueprint\SetPayPalSettings::get_step_name() );
 
 		if ( ! isset( $schema->options ) || ! is_object( $schema->options ) ) {
 			$result->add_error( 'Invalid PayPal options data' );
@@ -101,7 +101,7 @@ class PayPalSettingsImporter implements StepProcessor {
 	 * @return string
 	 */
 	public function get_step_class(): string {
-		return SetPayPalSettings::class;
+		return \WooCommerce\PayPalCommerce\Compat\WooCommerceBlueprint\SetPayPalSettings::class;
 	}
 
 	/**
@@ -161,7 +161,7 @@ class PayPalSettingsImporter implements StepProcessor {
 	 * @return bool
 	 */
 	private function is_paypal_option( string $option_name ): bool {
-		return in_array( $option_name, PayPalBlueprintOptions::OPTION_NAMES, true );
+		return in_array( $option_name, \WooCommerce\PayPalCommerce\Compat\WooCommerceBlueprint\PayPalBlueprintOptions::OPTION_NAMES, true );
 	}
 
 	/**
@@ -202,7 +202,7 @@ class PayPalSettingsImporter implements StepProcessor {
 	 */
 	private function carries_connection( array $options ): bool {
 		$common = $this->convert_objects_to_arrays(
-			$options[ ConnectionDataSanitizer::OPTION_COMMON ] ?? null
+			$options[ \WooCommerce\PayPalCommerce\Compat\WooCommerceBlueprint\ConnectionDataSanitizer::OPTION_COMMON ] ?? null
 		);
 
 		return is_array( $common ) && ! empty( $common['client_id'] );
@@ -220,10 +220,10 @@ class PayPalSettingsImporter implements StepProcessor {
 	 * @return mixed
 	 */
 	private function keep_local_connection( string $option_name, $option_value ) {
-		if ( ConnectionDataSanitizer::OPTION_COMMON === $option_name ) {
-			$keys = array_keys( ConnectionDataSanitizer::CONNECTION_DEFAULTS );
-		} elseif ( ConnectionDataSanitizer::OPTION_ONBOARDING === $option_name ) {
-			$keys = array_keys( ConnectionDataSanitizer::ONBOARDING_DEFAULTS );
+		if ( \WooCommerce\PayPalCommerce\Compat\WooCommerceBlueprint\ConnectionDataSanitizer::OPTION_COMMON === $option_name ) {
+			$keys = array_keys( \WooCommerce\PayPalCommerce\Compat\WooCommerceBlueprint\ConnectionDataSanitizer::CONNECTION_DEFAULTS );
+		} elseif ( \WooCommerce\PayPalCommerce\Compat\WooCommerceBlueprint\ConnectionDataSanitizer::OPTION_ONBOARDING === $option_name ) {
+			$keys = array_keys( \WooCommerce\PayPalCommerce\Compat\WooCommerceBlueprint\ConnectionDataSanitizer::ONBOARDING_DEFAULTS );
 		} else {
 			return $option_value;
 		}

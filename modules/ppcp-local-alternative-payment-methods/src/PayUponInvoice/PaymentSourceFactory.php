@@ -55,7 +55,7 @@ class PaymentSourceFactory {
 		$logo_url                      = $this->payment_settings->get_pui_logo_url();
 		$customer_service_instructions = $this->payment_settings->get_pui_customer_service_instructions();
 
-		$payment_source = new PaymentSource(
+		$payment_source = new \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\PayUponInvoice\PaymentSource(
 			$address['first_name'] ?? '',
 			$address['last_name'] ?? '',
 			$address['email'] ?? '',

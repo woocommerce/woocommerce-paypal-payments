@@ -5,7 +5,7 @@ declare( strict_types = 1 );
 namespace WooCommerce\PayPalCommerce\StoreSync\Ingestion;
 
 use RuntimeException;
-use Psr\Log\LoggerInterface;
+use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
 
 use WooCommerce\PayPalCommerce\StoreSync\Config\AgenticWebhookConfiguration;
 use WooCommerce\PayPalCommerce\StoreSync\Config\IngestionConfiguration;
@@ -22,21 +22,21 @@ use function as_unschedule_all_actions;
  */
 class IngestionManager {
 	private IngestionConfiguration $configuration;
-	private IngestionBatchProvider $batch_provider;
+	private \WooCommerce\PayPalCommerce\StoreSync\Ingestion\IngestionBatchProvider $batch_provider;
 	private AgenticWebhookConfiguration $webhook_urls;
 	private MerchantMetadataProvider $metadata_provider;
 	private LoggerInterface $logger;
 	private ProductManager $product_manager;
-	private ProductFilter $product_filter;
+	private \WooCommerce\PayPalCommerce\StoreSync\Ingestion\ProductFilter $product_filter;
 
 	public function __construct(
 		IngestionConfiguration $configuration,
-		IngestionBatchProvider $batch_provider,
+		\WooCommerce\PayPalCommerce\StoreSync\Ingestion\IngestionBatchProvider $batch_provider,
 		AgenticWebhookConfiguration $webhook_urls,
 		MerchantMetadataProvider $metadata_provider,
 		LoggerInterface $logger,
 		ProductManager $product_manager,
-		ProductFilter $product_filter
+		\WooCommerce\PayPalCommerce\StoreSync\Ingestion\ProductFilter $product_filter
 	) {
 
 		$this->configuration     = $configuration;
@@ -153,10 +153,10 @@ class IngestionManager {
 	 * This method instantiates a SyncJob with the factory's configured API endpoint
 	 * and logger, along with the specified product IDs to be synchronized.
 	 */
-	private function create_new_sync_job( array $product_ids ): SyncJob {
+	private function create_new_sync_job( array $product_ids ): \WooCommerce\PayPalCommerce\StoreSync\Ingestion\SyncJob {
 		$metadata = $this->metadata_provider->get_metadata();
 
-		return new SyncJob(
+		return new \WooCommerce\PayPalCommerce\StoreSync\Ingestion\SyncJob(
 			$this->webhook_urls->get_product_ingestion_url(),
 			$metadata->store_url,
 			$product_ids,

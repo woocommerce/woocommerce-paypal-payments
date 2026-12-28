@@ -14,7 +14,7 @@ use WooCommerce\PayPalCommerce\StoreSync\Validation\StoreValidation;
 /**
  * @see PaymentMethodTest - Unit tests for this class.
  */
-class PaymentMethod extends AgenticSchema {
+class PaymentMethod extends \WooCommerce\PayPalCommerce\StoreSync\Schema\AgenticSchema {
 	private ?string $token = null;
 
 	private ?string $payer_id = null;

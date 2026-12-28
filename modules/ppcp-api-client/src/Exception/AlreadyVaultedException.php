@@ -12,5 +12,5 @@ namespace WooCommerce\PayPalCommerce\ApiClient\Exception;
 /**
  * Class AlreadyVaultedException
  */
-class AlreadyVaultedException extends RuntimeException {
+class AlreadyVaultedException extends \WooCommerce\PayPalCommerce\ApiClient\Exception\RuntimeException {
 }

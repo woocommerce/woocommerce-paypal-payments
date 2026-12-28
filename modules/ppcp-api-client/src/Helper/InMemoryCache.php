@@ -12,7 +12,7 @@ namespace WooCommerce\PayPalCommerce\ApiClient\Helper;
 /**
  * An in-memory version of Cache. The data is kept only within the class instance.
  */
-class InMemoryCache extends Cache {
+class InMemoryCache extends \WooCommerce\PayPalCommerce\ApiClient\Helper\Cache {
 	/**
 	 * The in-memory storage.
 	 *

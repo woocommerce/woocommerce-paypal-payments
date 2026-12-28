@@ -25,7 +25,7 @@ use WooCommerce\PayPalCommerce\Abilities\AbilityNames;
  * @internal Only loaded on WC 10.9+; the registrar short-circuits before
  *           referencing this class (and the AbilityDefinition FQN) on older WC.
  */
-class GetConnectionStatus extends AbstractPpcpAbility implements AbilityDefinition {
+class GetConnectionStatus extends \WooCommerce\PayPalCommerce\Abilities\Domain\AbstractPpcpAbility implements AbilityDefinition {
 
 	public static function get_name(): string {
 		return AbilityNames::GET_CONNECTION_STATUS;

@@ -58,7 +58,7 @@ use WooCommerce\PayPalCommerce\WcSubscriptions\Helper\SubscriptionHelper;
 /**
  * Class SmartButton
  */
-class SmartButton implements SmartButtonInterface {
+class SmartButton implements \WooCommerce\PayPalCommerce\Button\Assets\SmartButtonInterface {
 
 	use FreeTrialHandlerTrait;
 	use ProductPaymentSupportTrait;

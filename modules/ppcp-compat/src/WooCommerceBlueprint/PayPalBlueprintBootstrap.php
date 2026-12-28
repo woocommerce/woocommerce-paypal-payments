@@ -19,21 +19,21 @@ class PayPalBlueprintBootstrap {
 	 *
 	 * @var PayPalSettingsExporter
 	 */
-	private PayPalSettingsExporter $exporter;
+	private \WooCommerce\PayPalCommerce\Compat\WooCommerceBlueprint\PayPalSettingsExporter $exporter;
 
 	/**
 	 * PayPal Settings Exporter instance, including connection details.
 	 *
 	 * @var PayPalSettingsExporter
 	 */
-	private PayPalSettingsExporter $exporter_with_connection;
+	private \WooCommerce\PayPalCommerce\Compat\WooCommerceBlueprint\PayPalSettingsExporter $exporter_with_connection;
 
 	/**
 	 * PayPal Settings Importer instance.
 	 *
 	 * @var PayPalSettingsImporter
 	 */
-	private PayPalSettingsImporter $importer;
+	private \WooCommerce\PayPalCommerce\Compat\WooCommerceBlueprint\PayPalSettingsImporter $importer;
 
 	/**
 	 * Constructor.
@@ -43,9 +43,9 @@ class PayPalBlueprintBootstrap {
 	 * @param PayPalSettingsImporter $importer                 PayPal settings importer.
 	 */
 	public function __construct(
-		PayPalSettingsExporter $exporter,
-		PayPalSettingsExporter $exporter_with_connection,
-		PayPalSettingsImporter $importer
+		\WooCommerce\PayPalCommerce\Compat\WooCommerceBlueprint\PayPalSettingsExporter $exporter,
+		\WooCommerce\PayPalCommerce\Compat\WooCommerceBlueprint\PayPalSettingsExporter $exporter_with_connection,
+		\WooCommerce\PayPalCommerce\Compat\WooCommerceBlueprint\PayPalSettingsImporter $importer
 	) {
 		$this->exporter                 = $exporter;
 		$this->exporter_with_connection = $exporter_with_connection;

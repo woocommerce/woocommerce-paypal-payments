@@ -38,7 +38,7 @@ class ShippingFactory {
 	 * @param AddressFactory        $address_factory The address factory.
 	 * @param ShippingOptionFactory $shipping_option_factory The shipping option factory.
 	 */
-	public function __construct( AddressFactory $address_factory, ShippingOptionFactory $shipping_option_factory ) {
+	public function __construct( \WooCommerce\PayPalCommerce\ApiClient\Factory\AddressFactory $address_factory, \WooCommerce\PayPalCommerce\ApiClient\Factory\ShippingOptionFactory $shipping_option_factory ) {
 		$this->address_factory         = $address_factory;
 		$this->shipping_option_factory = $shipping_option_factory;
 	}

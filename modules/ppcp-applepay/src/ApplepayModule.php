@@ -156,7 +156,7 @@ class ApplepayModule implements ServiceModule, ExecutableModule {
 
 				$page_methods = $settings->button_styling( $context->context() )->methods;
 
-				if ( ! in_array( ApplePayGateway::ID, $page_methods, true ) ) {
+				if ( ! in_array( \WooCommerce\PayPalCommerce\Applepay\ApplePayGateway::ID, $page_methods, true ) ) {
 					return $methods;
 				}
 
@@ -196,8 +196,8 @@ class ApplepayModule implements ServiceModule, ExecutableModule {
 
 				$styling = $settings->button_styling( $current_context );
 
-				if ( ! $styling->enabled || ! in_array( ApplePayGateway::ID, $styling->methods, true ) ) {
-					unset( $methods[ ApplePayGateway::ID ] );
+				if ( ! $styling->enabled || ! in_array( \WooCommerce\PayPalCommerce\Applepay\ApplePayGateway::ID, $styling->methods, true ) ) {
+					unset( $methods[ \WooCommerce\PayPalCommerce\Applepay\ApplePayGateway::ID ] );
 				}
 
 				return $methods;
@@ -221,7 +221,7 @@ class ApplepayModule implements ServiceModule, ExecutableModule {
 					$checkout_hook,
 					static function () {
 						// Wrapper ID: #ppc-button-ppcp-applepay.
-						echo '<div id="ppc-button-' . esc_attr( ApplePayGateway::ID ) . '"></div>';
+						echo '<div id="ppc-button-' . esc_attr( \WooCommerce\PayPalCommerce\Applepay\ApplePayGateway::ID ) . '"></div>';
 					}
 				);
 			}
@@ -231,14 +231,14 @@ class ApplepayModule implements ServiceModule, ExecutableModule {
 			'woocommerce_pay_order_after_submit',
 			function () {
 				// Wrapper ID: #ppc-button-ppcp-applepay.
-				echo '<div id="ppc-button-' . esc_attr( ApplePayGateway::ID ) . '"></div>';
+				echo '<div id="ppc-button-' . esc_attr( \WooCommerce\PayPalCommerce\Applepay\ApplePayGateway::ID ) . '"></div>';
 			}
 		);
 
 		add_filter(
 			'woocommerce_paypal_payments_selected_button_locations',
 			function ( array $locations, string $setting_name ): array {
-				$gateway = WC()->payment_gateways()->payment_gateways()[ ApplePayGateway::ID ] ?? '';
+				$gateway = WC()->payment_gateways()->payment_gateways()[ \WooCommerce\PayPalCommerce\Applepay\ApplePayGateway::ID ] ?? '';
 				if ( $gateway && $gateway->enabled === 'yes' && $setting_name === 'smart_button_locations' ) {
 					$locations[] = 'checkout';
 				}
@@ -270,7 +270,7 @@ class ApplepayModule implements ServiceModule, ExecutableModule {
 			static function ( array $data, string $payment_method, array $request ) use ( $c ): array {
 
 				$funding_source = $request['funding_source'] ?? '';
-				if ( $payment_method !== ApplePayGateway::ID && $funding_source !== 'apple_pay' ) {
+				if ( $payment_method !== \WooCommerce\PayPalCommerce\Applepay\ApplePayGateway::ID && $funding_source !== 'apple_pay' ) {
 					return $data;
 				}
 

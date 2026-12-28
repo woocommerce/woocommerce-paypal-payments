@@ -17,7 +17,7 @@ class ReadOnlyContainer implements ContainerInterface
     private array $services;
     /** @var array<string, bool> */
     private array $factoryIds;
-    private ServiceExtensions $extensions;
+    private \WooCommerce\PayPalCommerce\Vendor\Inpsyde\Modularity\Container\ServiceExtensions $extensions;
     /** @var ContainerInterface[] */
     private array $containers;
     /** @var array<string, mixed> */
@@ -111,9 +111,9 @@ class ReadOnlyContainer implements ContainerInterface
      * @param mixed $extensions
      * @return ServiceExtensions
      */
-    private function configureServiceExtensions($extensions): ServiceExtensions
+    private function configureServiceExtensions($extensions): \WooCommerce\PayPalCommerce\Vendor\Inpsyde\Modularity\Container\ServiceExtensions
     {
-        if ($extensions instanceof ServiceExtensions) {
+        if ($extensions instanceof \WooCommerce\PayPalCommerce\Vendor\Inpsyde\Modularity\Container\ServiceExtensions) {
             return $extensions;
         }
 
@@ -124,13 +124,13 @@ class ReadOnlyContainer implements ContainerInterface
                     '%s::%s(): Argument #3 ($extensions) must be of type %s|array, %s given',
                     __CLASS__,
                     '__construct',
-                    ServiceExtensions::class,
+                    \WooCommerce\PayPalCommerce\Vendor\Inpsyde\Modularity\Container\ServiceExtensions::class,
                     esc_html($type)
                 )
             );
         }
 
-        $servicesExtensions = new ServiceExtensions();
+        $servicesExtensions = new \WooCommerce\PayPalCommerce\Vendor\Inpsyde\Modularity\Container\ServiceExtensions();
         foreach ($extensions as $id => $callback) {
             /**
              * @var string $id

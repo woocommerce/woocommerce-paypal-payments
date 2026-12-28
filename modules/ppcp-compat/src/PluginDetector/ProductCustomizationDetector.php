@@ -12,12 +12,12 @@ declare( strict_types = 1 );
 
 namespace WooCommerce\PayPalCommerce\Compat\PluginDetector;
 
-use Psr\Log\LoggerInterface;
+use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
 use WooCommerce\PayPalCommerce\Compat\Exception\PluginApiChangedException;
 
 class ProductCustomizationDetector {
 
-	private PluginDetector $plugin_detector;
+	private \WooCommerce\PayPalCommerce\Compat\PluginDetector\PluginDetector $plugin_detector;
 
 	private LoggerInterface $logger;
 
@@ -29,7 +29,7 @@ class ProductCustomizationDetector {
 	 */
 	private ?array $active_plugins = null;
 
-	public function __construct( PluginDetector $plugin_detector, LoggerInterface $logger ) {
+	public function __construct( \WooCommerce\PayPalCommerce\Compat\PluginDetector\PluginDetector $plugin_detector, LoggerInterface $logger ) {
 		$this->plugin_detector = $plugin_detector;
 		$this->logger          = $logger;
 	}
@@ -45,14 +45,14 @@ class ProductCustomizationDetector {
 		}
 
 		$checks = array(
-			PluginDetector::SUBSCRIPTIONS        => array( $this, 'is_customized_by_subscriptions' ),
-			PluginDetector::GIFT_CARDS           => array( $this, 'is_customized_by_gift_cards' ),
-			PluginDetector::PRODUCT_BUNDLES      => array( $this, 'is_customized_by_product_bundles' ),
-			PluginDetector::PRODUCT_ADDONS       => array( $this, 'is_customized_by_product_addons' ),
-			PluginDetector::MIN_MAX_QUANTITIES   => array( $this, 'is_customized_by_min_max_quantities' ),
-			PluginDetector::COMPOSITE_PRODUCTS   => array( $this, 'is_customized_by_composite_products' ),
-			PluginDetector::SHIPPING_PER_PRODUCT => array( $this, 'is_customized_by_shipping_per_product' ),
-			PluginDetector::DEPOSITS             => array( $this, 'is_customized_by_deposits' ),
+			\WooCommerce\PayPalCommerce\Compat\PluginDetector\PluginDetector::SUBSCRIPTIONS        => array( $this, 'is_customized_by_subscriptions' ),
+			\WooCommerce\PayPalCommerce\Compat\PluginDetector\PluginDetector::GIFT_CARDS           => array( $this, 'is_customized_by_gift_cards' ),
+			\WooCommerce\PayPalCommerce\Compat\PluginDetector\PluginDetector::PRODUCT_BUNDLES      => array( $this, 'is_customized_by_product_bundles' ),
+			\WooCommerce\PayPalCommerce\Compat\PluginDetector\PluginDetector::PRODUCT_ADDONS       => array( $this, 'is_customized_by_product_addons' ),
+			\WooCommerce\PayPalCommerce\Compat\PluginDetector\PluginDetector::MIN_MAX_QUANTITIES   => array( $this, 'is_customized_by_min_max_quantities' ),
+			\WooCommerce\PayPalCommerce\Compat\PluginDetector\PluginDetector::COMPOSITE_PRODUCTS   => array( $this, 'is_customized_by_composite_products' ),
+			\WooCommerce\PayPalCommerce\Compat\PluginDetector\PluginDetector::SHIPPING_PER_PRODUCT => array( $this, 'is_customized_by_shipping_per_product' ),
+			\WooCommerce\PayPalCommerce\Compat\PluginDetector\PluginDetector::DEPOSITS             => array( $this, 'is_customized_by_deposits' ),
 		);
 
 		$result = array();

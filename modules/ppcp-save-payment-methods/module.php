@@ -9,6 +9,6 @@ declare(strict_types=1);
 
 namespace WooCommerce\PayPalCommerce\SavePaymentMethods;
 
-return static function (): SavePaymentMethodsModule {
-	return new SavePaymentMethodsModule();
+return static function (): \WooCommerce\PayPalCommerce\SavePaymentMethods\SavePaymentMethodsModule {
+	return new \WooCommerce\PayPalCommerce\SavePaymentMethods\SavePaymentMethodsModule();
 };

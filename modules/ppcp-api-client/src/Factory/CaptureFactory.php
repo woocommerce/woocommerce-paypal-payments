@@ -48,9 +48,9 @@ class CaptureFactory {
 	 * @param FraudProcessorResponseFactory    $fraud_processor_response_factory The FraudProcessorResponseFactory factory.
 	 */
 	public function __construct(
-		AmountFactory $amount_factory,
-		SellerReceivableBreakdownFactory $seller_receivable_breakdown_factory,
-		FraudProcessorResponseFactory $fraud_processor_response_factory
+		\WooCommerce\PayPalCommerce\ApiClient\Factory\AmountFactory $amount_factory,
+		\WooCommerce\PayPalCommerce\ApiClient\Factory\SellerReceivableBreakdownFactory $seller_receivable_breakdown_factory,
+		\WooCommerce\PayPalCommerce\ApiClient\Factory\FraudProcessorResponseFactory $fraud_processor_response_factory
 	) {
 
 		$this->amount_factory                      = $amount_factory;

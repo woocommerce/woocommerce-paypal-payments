@@ -16,7 +16,7 @@ use WooCommerce\PayPalCommerce\StoreSync\Validation\StoreValidation;
 /**
  * @see CartItemTest - Unit tests for this class.
  */
-class CartItem extends AgenticSchema {
+class CartItem extends \WooCommerce\PayPalCommerce\StoreSync\Schema\AgenticSchema {
 	private ?string $id = null;
 
 	private ?string $variant_id = null;
@@ -29,11 +29,11 @@ class CartItem extends AgenticSchema {
 
 	private ?string $description = null;
 
-	private ?Money $price = null;
+	private ?\WooCommerce\PayPalCommerce\StoreSync\Schema\Money $price = null;
 
 	private ?array $selected_attributes = null;
 
-	private ?GiftOptions $gift_options = null;
+	private ?\WooCommerce\PayPalCommerce\StoreSync\Schema\GiftOptions $gift_options = null;
 
 	protected function parse_fields( array $input, StoreValidation $validation ): void {
 		// Reset all fields.
@@ -142,7 +142,7 @@ class CartItem extends AgenticSchema {
 		}
 
 		if ( isset( $input['price'] ) && is_array( $input['price'] ) ) {
-			$price = Money::from_array( $input['price'], $validation );
+			$price = \WooCommerce\PayPalCommerce\StoreSync\Schema\Money::from_array( $input['price'], $validation );
 
 			if ( $price->value() <= 0. ) {
 				$validation->add_invalid_data(
@@ -156,7 +156,7 @@ class CartItem extends AgenticSchema {
 		}
 
 		if ( isset( $input['gift_options'] ) && is_array( $input['gift_options'] ) ) {
-			$this->gift_options = GiftOptions::from_array( $input['gift_options'], $validation );
+			$this->gift_options = \WooCommerce\PayPalCommerce\StoreSync\Schema\GiftOptions::from_array( $input['gift_options'], $validation );
 		}
 
 		if ( isset( $input['selected_attributes'] ) && is_array( $input['selected_attributes'] ) ) {
@@ -212,7 +212,7 @@ class CartItem extends AgenticSchema {
 		return $this->description ?? $default;
 	}
 
-	public function price( ?Money $default = null ): ?Money {
+	public function price( ?\WooCommerce\PayPalCommerce\StoreSync\Schema\Money $default = null ): ?\WooCommerce\PayPalCommerce\StoreSync\Schema\Money {
 		return $this->price ?? $default;
 	}
 
@@ -220,7 +220,7 @@ class CartItem extends AgenticSchema {
 		return $this->selected_attributes ?? $default;
 	}
 
-	public function gift_options( ?GiftOptions $default = null ): ?GiftOptions {
+	public function gift_options( ?\WooCommerce\PayPalCommerce\StoreSync\Schema\GiftOptions $default = null ): ?\WooCommerce\PayPalCommerce\StoreSync\Schema\GiftOptions {
 		return $this->gift_options ?? $default;
 	}
 

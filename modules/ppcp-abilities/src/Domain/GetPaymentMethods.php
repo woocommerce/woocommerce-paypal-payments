@@ -25,7 +25,7 @@ use WooCommerce\PayPalCommerce\Abilities\AbilityNames;
  *
  * @internal
  */
-class GetPaymentMethods extends AbstractPpcpAbility implements AbilityDefinition {
+class GetPaymentMethods extends \WooCommerce\PayPalCommerce\Abilities\Domain\AbstractPpcpAbility implements AbilityDefinition {
 
 	public static function get_name(): string {
 		return AbilityNames::GET_PAYMENT_METHODS;

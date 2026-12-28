@@ -32,7 +32,7 @@ use WooCommerce\PayPalCommerce\Abilities\AbilityNames;
  *
  * @internal
  */
-class GetPaypalOrder extends AbstractPpcpAbility implements AbilityDefinition {
+class GetPaypalOrder extends \WooCommerce\PayPalCommerce\Abilities\Domain\AbstractPpcpAbility implements AbilityDefinition {
 
 	public static function get_name(): string {
 		return AbilityNames::GET_PAYPAL_ORDER;

@@ -22,7 +22,7 @@ namespace WooCommerce\PayPalCommerce\Vendor\Inpsyde\Modularity\Properties;
  *      extra?: array{modularity?: array<string, string>},
  * }
  */
-class LibraryProperties extends BaseProperties
+class LibraryProperties extends \WooCommerce\PayPalCommerce\Vendor\Inpsyde\Modularity\Properties\BaseProperties
 {
     /** Allowed configuration in composer.json "extra.modularity" */
     public const EXTRA_KEYS = [
@@ -42,13 +42,13 @@ class LibraryProperties extends BaseProperties
      *
      * phpcs:disable SlevomatCodingStandard.Complexity
      */
-    public static function new(string $composerJsonFile, ?string $baseUrl = null): LibraryProperties
+    public static function new(string $composerJsonFile, ?string $baseUrl = null): \WooCommerce\PayPalCommerce\Vendor\Inpsyde\Modularity\Properties\LibraryProperties
     {
         // phpcs:enable SlevomatCodingStandard.Complexity
 
         $composerJsonData = self::readComposerJsonData($composerJsonFile);
 
-        $properties = Properties::DEFAULT_PROPERTIES;
+        $properties = \WooCommerce\PayPalCommerce\Vendor\Inpsyde\Modularity\Properties\Properties::DEFAULT_PROPERTIES;
         $properties[self::PROP_DESCRIPTION] = $composerJsonData['description'] ?? '';
         $properties[self::PROP_TAGS] = $composerJsonData['keywords'] ?? [];
 
@@ -106,7 +106,7 @@ class LibraryProperties extends BaseProperties
      *
      * @return static
      */
-    public function withBaseUrl(string $url): LibraryProperties
+    public function withBaseUrl(string $url): \WooCommerce\PayPalCommerce\Vendor\Inpsyde\Modularity\Properties\LibraryProperties
     {
         if ($this->baseUrl !== null) {
             throw new \Exception(sprintf('%s::$baseUrl property is not overridable.', __CLASS__));

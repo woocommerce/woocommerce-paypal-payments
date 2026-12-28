@@ -48,9 +48,9 @@ class RefundFactory {
 	 * @param RefundPayerFactory            $refund_payer_factory The payer breakdown factory.
 	 */
 	public function __construct(
-		AmountFactory $amount_factory,
-		SellerPayableBreakdownFactory $seller_payable_breakdown_factory,
-		RefundPayerFactory $refund_payer_factory
+		\WooCommerce\PayPalCommerce\ApiClient\Factory\AmountFactory $amount_factory,
+		\WooCommerce\PayPalCommerce\ApiClient\Factory\SellerPayableBreakdownFactory $seller_payable_breakdown_factory,
+		\WooCommerce\PayPalCommerce\ApiClient\Factory\RefundPayerFactory $refund_payer_factory
 	) {
 		$this->amount_factory                   = $amount_factory;
 		$this->seller_payable_breakdown_factory = $seller_payable_breakdown_factory;

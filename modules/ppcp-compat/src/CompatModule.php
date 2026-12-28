@@ -69,16 +69,16 @@ class CompatModule implements ServiceModule, ExecutableModule {
 		if ( function_exists( 'WC_GC' ) ) {
 			$context = $c->get( 'button.helper.context' );
 			assert( $context instanceof Context );
-			( new WcGiftCardsCompat( $context ) )->register();
+			( new \WooCommerce\PayPalCommerce\Compat\WcGiftCardsCompat( $context ) )->register();
 		}
 
 		if ( class_exists( '\Kestrel\Account_Funds\Cart' ) ) {
-			( new WcAccountFundsCompat() )->register();
+			( new \WooCommerce\PayPalCommerce\Compat\WcAccountFundsCompat() )->register();
 		}
 
 		if ( class_exists( SitePress::class ) ) {
 			$wpml_compat = $c->get( 'compat.wpml' );
-			assert( $wpml_compat instanceof WpmlCompat );
+			assert( $wpml_compat instanceof \WooCommerce\PayPalCommerce\Compat\WpmlCompat );
 
 			$wpml_compat->register();
 		}
@@ -190,7 +190,7 @@ class CompatModule implements ServiceModule, ExecutableModule {
 		$order_tracking_integrations = $c->get( 'order-tracking.integrations' );
 
 		foreach ( $order_tracking_integrations as $integration ) {
-			assert( $integration instanceof Integration );
+			assert( $integration instanceof \WooCommerce\PayPalCommerce\Compat\Integration );
 			$integration->integrate();
 		}
 	}

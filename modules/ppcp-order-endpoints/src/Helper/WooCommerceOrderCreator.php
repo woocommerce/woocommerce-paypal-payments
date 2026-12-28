@@ -73,7 +73,7 @@ class WooCommerceOrderCreator {
 
 	protected PayerFactory $payer_factory;
 
-	protected ShippingNameSplitter $shipping_name_splitter;
+	protected \WooCommerce\PayPalCommerce\OrderEndpoints\Helper\ShippingNameSplitter $shipping_name_splitter;
 
 	public function __construct(
 		FundingSourceRenderer $funding_source_renderer,
@@ -82,7 +82,7 @@ class WooCommerceOrderCreator {
 		CartDataFactory $cart_data_factory,
 		ShippingFactory $shipping_factory,
 		PayerFactory $payer_factory,
-		ShippingNameSplitter $shipping_name_splitter
+		\WooCommerce\PayPalCommerce\OrderEndpoints\Helper\ShippingNameSplitter $shipping_name_splitter
 	) {
 		$this->funding_source_renderer = $funding_source_renderer;
 		$this->session_handler         = $session_handler;

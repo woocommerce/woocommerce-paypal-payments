@@ -95,7 +95,7 @@ class Item {
 	protected $cart_item_key;
 
 	private ?int $product_id;
-	protected ?Money $discount;
+	protected ?\WooCommerce\PayPalCommerce\ApiClient\Entity\Money $discount;
 
 	/**
 	 * Item constructor.
@@ -114,10 +114,10 @@ class Item {
 	 */
 	public function __construct(
 		string $name,
-		Money $unit_amount,
+		\WooCommerce\PayPalCommerce\ApiClient\Entity\Money $unit_amount,
 		int $quantity,
 		string $description = '',
-		?Money $tax = null,
+		?\WooCommerce\PayPalCommerce\ApiClient\Entity\Money $tax = null,
 		string $sku = '',
 		string $category = 'PHYSICAL_GOODS',
 		string $url = '',
@@ -125,7 +125,7 @@ class Item {
 		float $tax_rate = 0,
 		?string $cart_item_key = null,
 		?int $product_id = null,
-		?Money $discount = null
+		?\WooCommerce\PayPalCommerce\ApiClient\Entity\Money $discount = null
 	) {
 
 		$this->name          = $name;
@@ -157,7 +157,7 @@ class Item {
 	 *
 	 * @return Money
 	 */
-	public function unit_amount(): Money {
+	public function unit_amount(): \WooCommerce\PayPalCommerce\ApiClient\Entity\Money {
 		return $this->unit_amount;
 	}
 
@@ -246,7 +246,7 @@ class Item {
 		return $this->product_id;
 	}
 
-	public function discount(): ?Money {
+	public function discount(): ?\WooCommerce\PayPalCommerce\ApiClient\Entity\Money {
 		return $this->discount;
 	}
 

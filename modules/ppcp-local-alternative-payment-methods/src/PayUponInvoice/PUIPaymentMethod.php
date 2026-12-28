@@ -22,18 +22,18 @@ class PUIPaymentMethod extends AbstractPaymentMethodType {
 
 	private AssetGetter $asset_getter;
 	private string $version;
-	private PayUponInvoiceGateway $gateway;
+	private \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\PayUponInvoice\PayUponInvoiceGateway $gateway;
 
 	public function __construct(
 		AssetGetter $asset_getter,
 		string $version,
-		PayUponInvoiceGateway $gateway
+		\WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\PayUponInvoice\PayUponInvoiceGateway $gateway
 	) {
 		$this->asset_getter = $asset_getter;
 		$this->version      = $version;
 		$this->gateway      = $gateway;
 
-		$this->name = PayUponInvoiceGateway::ID;
+		$this->name = \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\PayUponInvoice\PayUponInvoiceGateway::ID;
 	}
 
 	public function initialize(): void {}

@@ -28,7 +28,7 @@ use WP_Post;
  */
 class OrderTrackingModule implements ServiceModule, ExecutableModule {
 	use ModuleClassNameIdTrait;
-	use TrackingAvailabilityTrait;
+	use \WooCommerce\PayPalCommerce\OrderTracking\TrackingAvailabilityTrait;
 	use TransactionIdHandlingTrait;
 
 	public const PPCP_TRACKING_INFO_META_NAME = '_ppcp_paypal_tracking_info_meta_name';
@@ -126,7 +126,7 @@ class OrderTrackingModule implements ServiceModule, ExecutableModule {
 					: 'shop_order';
 
 				$meta_box_renderer = $c->get( 'order-tracking.meta-box.renderer' );
-				assert( $meta_box_renderer instanceof MetaBoxRenderer );
+				assert( $meta_box_renderer instanceof \WooCommerce\PayPalCommerce\OrderTracking\MetaBoxRenderer );
 
 				add_meta_box(
 					'ppcp_order-tracking',

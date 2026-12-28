@@ -48,7 +48,7 @@ class ProductPayLaterMessagesRenderer {
 	 * @return string The rendered HTML.
 	 */
 	public function render( array $attributes, ContainerInterface $c ): string {
-		if ( ! ProductBlocks::is_messaging_enabled( $c->get( 'wcgateway.settings.status' ) ) ) {
+		if ( ! \WooCommerce\PayPalCommerce\Blocks\ProductBlocks::is_messaging_enabled( $c->get( 'wcgateway.settings.status' ) ) ) {
 			return '';
 		}
 
@@ -67,7 +67,7 @@ class ProductPayLaterMessagesRenderer {
 		if ( $processor->next_tag( 'div' ) ) {
 			// v6 styles text only. Coerced, not migrated, so flag-off restores the banner.
 			// The flex branch omits `data-pp-style-logo-type`, which v6 keys on.
-			$layout = ProductBlocks::v6_owns_current_page( $c )
+			$layout = \WooCommerce\PayPalCommerce\Blocks\ProductBlocks::v6_owns_current_page( $c )
 				? 'text'
 				: ( $this->config['layout'] ?? 'text' );
 

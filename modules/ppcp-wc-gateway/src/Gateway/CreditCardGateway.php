@@ -10,7 +10,7 @@ declare(strict_types=1);
 namespace WooCommerce\PayPalCommerce\WcGateway\Gateway;
 
 use Exception;
-use Psr\Log\LoggerInterface;
+use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
 use WC_Order;
 use WC_Payment_Tokens;
 use WooCommerce\PayPalCommerce\ApiClient\Endpoint\OrderEndpoint;
@@ -42,7 +42,7 @@ use WooCommerce\PayPalCommerce\WcGateway\Helper\CardPaymentsConfiguration;
  */
 class CreditCardGateway extends \WC_Payment_Gateway_CC {
 
-	use ProcessPaymentTrait;
+	use \WooCommerce\PayPalCommerce\WcGateway\Gateway\ProcessPaymentTrait;
 	use TransactionIdHandlingTrait;
 	use PaymentsStatusHandlingTrait;
 	use FreeTrialHandlerTrait;
@@ -248,7 +248,7 @@ class CreditCardGateway extends \WC_Payment_Gateway_CC {
 		array $card_icons,
 		SessionHandler $session_handler,
 		RefundProcessor $refund_processor,
-		TransactionUrlProvider $transaction_url_provider,
+		\WooCommerce\PayPalCommerce\WcGateway\Gateway\TransactionUrlProvider $transaction_url_provider,
 		SubscriptionHelper $subscription_helper,
 		PaymentsEndpoint $payments_endpoint,
 		Environment $environment,
@@ -501,7 +501,7 @@ class CreditCardGateway extends \WC_Payment_Gateway_CC {
 
 		if ( $stored_resume_nonce && $provided_resume_nonce && hash_equals( $stored_resume_nonce, $provided_resume_nonce ) ) {
 			$challenged_order_id = (string) $wc_order->get_meta( self::THREE_DS_RESUME_ORDER_META );
-			$current_order_id    = (string) $wc_order->get_meta( PayPalGateway::ORDER_ID_META_KEY );
+			$current_order_id    = (string) $wc_order->get_meta( \WooCommerce\PayPalCommerce\WcGateway\Gateway\PayPalGateway::ORDER_ID_META_KEY );
 
 			$wc_order->delete_meta_data( self::THREE_DS_RESUME_META );
 			$wc_order->delete_meta_data( self::THREE_DS_RESUME_ORDER_META );
@@ -623,7 +623,7 @@ class CreditCardGateway extends \WC_Payment_Gateway_CC {
 			return $this->handle_payment_failure(
 				$wc_order,
 				new Exception(
-					Messages::generic_payment_error_message() . ' ' . $error->getMessage(),
+					\WooCommerce\PayPalCommerce\WcGateway\Gateway\Messages::generic_payment_error_message() . ' ' . $error->getMessage(),
 					$error->getCode(),
 					$error
 				)

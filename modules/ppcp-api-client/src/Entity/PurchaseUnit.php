@@ -114,15 +114,15 @@ class PurchaseUnit {
 	 * @param Payments|null $payments The Payments.
 	 */
 	public function __construct(
-		Amount $amount,
+		\WooCommerce\PayPalCommerce\ApiClient\Entity\Amount $amount,
 		array $items = array(),
-		?Shipping $shipping = null,
+		?\WooCommerce\PayPalCommerce\ApiClient\Entity\Shipping $shipping = null,
 		string $reference_id = 'default',
 		string $description = '',
 		string $custom_id = '',
 		string $invoice_id = '',
 		string $soft_descriptor = '',
-		?Payments $payments = null,
+		?\WooCommerce\PayPalCommerce\ApiClient\Entity\Payments $payments = null,
 		?array $supplementary_data = null
 	) {
 
@@ -135,9 +135,9 @@ class PurchaseUnit {
 			array_filter(
 				$items,
 				function ( $item ): bool {
-					$is_item = $item instanceof Item; // @phpstan-ignore instanceof.alwaysTrue
+					$is_item = $item instanceof \WooCommerce\PayPalCommerce\ApiClient\Entity\Item; // @phpstan-ignore instanceof.alwaysTrue
 
-					if ( $is_item && Item::PHYSICAL_GOODS === $item->category() ) { // @phpstan-ignore booleanAnd.leftAlwaysTrue
+					if ( $is_item && \WooCommerce\PayPalCommerce\ApiClient\Entity\Item::PHYSICAL_GOODS === $item->category() ) { // @phpstan-ignore booleanAnd.leftAlwaysTrue
 						$this->contains_physical_goods = true;
 					}
 
@@ -157,7 +157,7 @@ class PurchaseUnit {
 	 *
 	 * @return Amount
 	 */
-	public function amount(): Amount {
+	public function amount(): \WooCommerce\PayPalCommerce\ApiClient\Entity\Amount {
 		return $this->amount;
 	}
 
@@ -166,7 +166,7 @@ class PurchaseUnit {
 	 *
 	 * @param Amount $amount The value to set.
 	 */
-	public function set_amount( Amount $amount ): void {
+	public function set_amount( \WooCommerce\PayPalCommerce\ApiClient\Entity\Amount $amount ): void {
 		$this->amount = $amount;
 	}
 
@@ -184,7 +184,7 @@ class PurchaseUnit {
 	 *
 	 * @param Shipping|null $shipping The value to set.
 	 */
-	public function set_shipping( ?Shipping $shipping ): void {
+	public function set_shipping( ?\WooCommerce\PayPalCommerce\ApiClient\Entity\Shipping $shipping ): void {
 		$this->shipping = $shipping;
 	}
 
@@ -302,7 +302,7 @@ class PurchaseUnit {
 			'amount'       => $this->amount()->to_array(),
 			'description'  => $this->description(),
 			'items'        => array_map(
-				static function ( Item $item ): array {
+				static function ( \WooCommerce\PayPalCommerce\ApiClient\Entity\Item $item ): array {
 					return $item->to_array();
 				},
 				$this->items()

@@ -22,7 +22,7 @@ use WP_REST_Server;
  * This API acts as the intermediary between the "external world" and our
  * internal data model.
  */
-class PayLaterMessagingEndpoint extends RestEndpoint {
+class PayLaterMessagingEndpoint extends \WooCommerce\PayPalCommerce\Settings\Endpoint\RestEndpoint {
 	/**
 	 * The base path for this REST controller.
 	 *

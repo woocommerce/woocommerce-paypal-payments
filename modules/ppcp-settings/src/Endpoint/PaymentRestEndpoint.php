@@ -22,7 +22,7 @@ use WooCommerce\PayPalCommerce\Settings\Data\Definition\PaymentMethodsDependenci
  * This API acts as the intermediary between the "external world" and our
  * internal data model.
  */
-class PaymentRestEndpoint extends RestEndpoint {
+class PaymentRestEndpoint extends \WooCommerce\PayPalCommerce\Settings\Endpoint\RestEndpoint {
 	/**
 	 * The base path for this REST controller.
 	 *

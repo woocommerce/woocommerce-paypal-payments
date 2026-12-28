@@ -41,8 +41,8 @@ class OrderFactory {
 	 * @param PayerFactory        $payer_factory The Payer factory.
 	 */
 	public function __construct(
-		PurchaseUnitFactory $purchase_unit_factory,
-		PayerFactory $payer_factory
+		\WooCommerce\PayPalCommerce\ApiClient\Factory\PurchaseUnitFactory $purchase_unit_factory,
+		\WooCommerce\PayPalCommerce\ApiClient\Factory\PayerFactory $payer_factory
 	) {
 
 		$this->purchase_unit_factory = $purchase_unit_factory;

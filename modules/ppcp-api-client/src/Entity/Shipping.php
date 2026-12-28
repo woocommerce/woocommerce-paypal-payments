@@ -26,7 +26,7 @@ class Shipping {
 	 *
 	 * @var Address|null
 	 */
-	private ?Address $address;
+	private ?\WooCommerce\PayPalCommerce\ApiClient\Entity\Address $address;
 
 	/**
 	 * Custom contact email address, usually added via the Contact Module.
@@ -36,7 +36,7 @@ class Shipping {
 	/**
 	 * Custom contact phone number, usually added via the Contact Module.
 	 */
-	private ?Phone $phone_number;
+	private ?\WooCommerce\PayPalCommerce\ApiClient\Entity\Phone $phone_number;
 
 	/**
 	 * Shipping methods.
@@ -56,9 +56,9 @@ class Shipping {
 	 */
 	public function __construct(
 		?string $name = null,
-		?Address $address = null,
+		?\WooCommerce\PayPalCommerce\ApiClient\Entity\Address $address = null,
 		?string $email_address = null,
-		?Phone $phone_number = null,
+		?\WooCommerce\PayPalCommerce\ApiClient\Entity\Phone $phone_number = null,
 		array $options = array()
 	) {
 		$this->name          = $name;
@@ -82,7 +82,7 @@ class Shipping {
 	 *
 	 * @return null|Address
 	 */
-	public function address(): ?Address {
+	public function address(): ?\WooCommerce\PayPalCommerce\ApiClient\Entity\Address {
 		return $this->address;
 	}
 
@@ -100,11 +100,11 @@ class Shipping {
 	 *
 	 * @return null|Phone
 	 */
-	public function phone_number(): ?Phone {
+	public function phone_number(): ?\WooCommerce\PayPalCommerce\ApiClient\Entity\Phone {
 		return $this->phone_number;
 	}
 
-	public function set_phone_number( ?Phone $phone_number ): void {
+	public function set_phone_number( ?\WooCommerce\PayPalCommerce\ApiClient\Entity\Phone $phone_number ): void {
 		$this->phone_number = $phone_number;
 	}
 
@@ -149,7 +149,7 @@ class Shipping {
 
 		if ( $this->options ) {
 			$result['options'] = array_map(
-				function ( ShippingOption $opt ): array {
+				function ( \WooCommerce\PayPalCommerce\ApiClient\Entity\ShippingOption $opt ): array {
 					return $opt->to_array();
 				},
 				$this->options

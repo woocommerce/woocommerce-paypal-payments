@@ -26,7 +26,7 @@ use WooCommerce\PayPalCommerce\Settings\Service\TodosSortingAndFilteringService;
  * internal data model. It's responsible for checking eligibility and
  * providing configuration data for things to do next.
  */
-class TodosRestEndpoint extends RestEndpoint {
+class TodosRestEndpoint extends \WooCommerce\PayPalCommerce\Settings\Endpoint\RestEndpoint {
 	/**
 	 * The base path for this REST controller.
 	 *
@@ -53,7 +53,7 @@ class TodosRestEndpoint extends RestEndpoint {
 	 *
 	 * @var SettingsRestEndpoint
 	 */
-	protected SettingsRestEndpoint $settings;
+	protected \WooCommerce\PayPalCommerce\Settings\Endpoint\SettingsRestEndpoint $settings;
 
 	/**
 	 * The todos sorting service.
@@ -73,7 +73,7 @@ class TodosRestEndpoint extends RestEndpoint {
 	public function __construct(
 		TodosModel $todos,
 		TodosDefinition $todos_definition,
-		SettingsRestEndpoint $settings,
+		\WooCommerce\PayPalCommerce\Settings\Endpoint\SettingsRestEndpoint $settings,
 		TodosSortingAndFilteringService $sorting_service
 	) {
 		$this->todos            = $todos;

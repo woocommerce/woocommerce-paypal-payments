@@ -82,7 +82,7 @@ class ExperienceContext {
 	/**
 	 * The callback config.
 	 */
-	private ?CallbackConfig $order_update_callback_config = null;
+	private ?\WooCommerce\PayPalCommerce\ApiClient\Entity\CallbackConfig $order_update_callback_config = null;
 
 	/**
 	 * Returns the return URL.
@@ -96,7 +96,7 @@ class ExperienceContext {
 	 *
 	 * @param string|null $new_value The value to set.
 	 */
-	public function with_return_url( ?string $new_value ): ExperienceContext {
+	public function with_return_url( ?string $new_value ): \WooCommerce\PayPalCommerce\ApiClient\Entity\ExperienceContext {
 		$obj = clone $this;
 
 		$obj->return_url = $new_value;
@@ -115,7 +115,7 @@ class ExperienceContext {
 	 *
 	 * @param string|null $new_value The value to set.
 	 */
-	public function with_cancel_url( ?string $new_value ): ExperienceContext {
+	public function with_cancel_url( ?string $new_value ): \WooCommerce\PayPalCommerce\ApiClient\Entity\ExperienceContext {
 		$obj = clone $this;
 
 		$obj->cancel_url = $new_value;
@@ -136,7 +136,7 @@ class ExperienceContext {
 	 *
 	 * @param string|null $new_value The value to set.
 	 */
-	public function with_brand_name( ?string $new_value ): ExperienceContext {
+	public function with_brand_name( ?string $new_value ): \WooCommerce\PayPalCommerce\ApiClient\Entity\ExperienceContext {
 		$obj = clone $this;
 
 		$obj->brand_name = $new_value;
@@ -155,7 +155,7 @@ class ExperienceContext {
 	 *
 	 * @param string|null $new_value The value to set.
 	 */
-	public function with_locale( ?string $new_value ): ExperienceContext {
+	public function with_locale( ?string $new_value ): \WooCommerce\PayPalCommerce\ApiClient\Entity\ExperienceContext {
 		$obj = clone $this;
 
 		$obj->locale = $new_value;
@@ -174,7 +174,7 @@ class ExperienceContext {
 	 *
 	 * @param string|null $new_value The value to set.
 	 */
-	public function with_landing_page( ?string $new_value ): ExperienceContext {
+	public function with_landing_page( ?string $new_value ): \WooCommerce\PayPalCommerce\ApiClient\Entity\ExperienceContext {
 		if ( $new_value && strtoupper( $new_value ) === 'BILLING' ) {
 			$new_value = self::LANDING_PAGE_GUEST_CHECKOUT;
 		}
@@ -197,7 +197,7 @@ class ExperienceContext {
 	 *
 	 * @param string|null $new_value The value to set.
 	 */
-	public function with_shipping_preference( ?string $new_value ): ExperienceContext {
+	public function with_shipping_preference( ?string $new_value ): \WooCommerce\PayPalCommerce\ApiClient\Entity\ExperienceContext {
 		$obj = clone $this;
 
 		$obj->shipping_preference = $new_value;
@@ -216,7 +216,7 @@ class ExperienceContext {
 	 *
 	 * @param string|null $new_value The value to set.
 	 */
-	public function with_user_action( ?string $new_value ): ExperienceContext {
+	public function with_user_action( ?string $new_value ): \WooCommerce\PayPalCommerce\ApiClient\Entity\ExperienceContext {
 		$obj = clone $this;
 
 		$obj->user_action = $new_value;
@@ -235,7 +235,7 @@ class ExperienceContext {
 	 *
 	 * @param string|null $new_value The value to set.
 	 */
-	public function with_payment_method_preference( ?string $new_value ): ExperienceContext {
+	public function with_payment_method_preference( ?string $new_value ): \WooCommerce\PayPalCommerce\ApiClient\Entity\ExperienceContext {
 		$obj = clone $this;
 
 		$obj->payment_method_preference = $new_value;
@@ -257,7 +257,7 @@ class ExperienceContext {
 	 *
 	 * @param string|null $new_value The value to set.
 	 */
-	public function with_contact_preference( ?string $new_value ): ExperienceContext {
+	public function with_contact_preference( ?string $new_value ): \WooCommerce\PayPalCommerce\ApiClient\Entity\ExperienceContext {
 		$obj = clone $this;
 
 		$obj->contact_preference = $new_value;
@@ -267,7 +267,7 @@ class ExperienceContext {
 	/**
 	 * Returns the callback config.
 	 */
-	public function order_update_callback_config(): ?CallbackConfig {
+	public function order_update_callback_config(): ?\WooCommerce\PayPalCommerce\ApiClient\Entity\CallbackConfig {
 		return $this->order_update_callback_config;
 	}
 
@@ -276,7 +276,7 @@ class ExperienceContext {
 	 *
 	 * @param CallbackConfig|null $new_value The value to set.
 	 */
-	public function with_order_update_callback_config( ?CallbackConfig $new_value ): ExperienceContext {
+	public function with_order_update_callback_config( ?\WooCommerce\PayPalCommerce\ApiClient\Entity\CallbackConfig $new_value ): \WooCommerce\PayPalCommerce\ApiClient\Entity\ExperienceContext {
 		$obj = clone $this;
 
 		$obj->order_update_callback_config = $new_value;

@@ -46,15 +46,15 @@ abstract class ProductStatus {
 
 	private PartnersEndpoint $partners_endpoint;
 
-	private FailureRegistry $api_failure_registry;
+	private \WooCommerce\PayPalCommerce\ApiClient\Helper\FailureRegistry $api_failure_registry;
 
-	protected ProductStatusResultCache $result_cache;
+	protected \WooCommerce\PayPalCommerce\ApiClient\Helper\ProductStatusResultCache $result_cache;
 
 	public function __construct(
 		bool $is_connected,
 		PartnersEndpoint $partners_endpoint,
-		FailureRegistry $api_failure_registry,
-		ProductStatusResultCache $result_cache
+		\WooCommerce\PayPalCommerce\ApiClient\Helper\FailureRegistry $api_failure_registry,
+		\WooCommerce\PayPalCommerce\ApiClient\Helper\ProductStatusResultCache $result_cache
 	) {
 
 		$this->is_connected         = $is_connected;
@@ -174,7 +174,7 @@ abstract class ProductStatus {
 	protected function get_seller_status_object(): SellerStatus {
 		if ( null === self::$seller_status ) {
 			// Check API failure registry to prevent multiple failed API requests.
-			if ( $this->api_failure_registry->has_failure_in_timeframe( FailureRegistry::SELLER_STATUS_KEY, PartnersEndpoint::SELLER_STATUS_FAILURE_BACKOFF ) ) {
+			if ( $this->api_failure_registry->has_failure_in_timeframe( \WooCommerce\PayPalCommerce\ApiClient\Helper\FailureRegistry::SELLER_STATUS_KEY, PartnersEndpoint::SELLER_STATUS_FAILURE_BACKOFF ) ) {
 				throw new RuntimeException( 'Timeout for re-check not reached yet' );
 			}
 

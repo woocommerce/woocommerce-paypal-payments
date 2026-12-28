@@ -14,12 +14,12 @@ use WooCommerce\PayPalCommerce\StoreSync\Validation\StoreValidation;
 /**
  * @see AppliedCouponTest - Unit tests for this class.
  */
-class AppliedCoupon extends AgenticSchema {
+class AppliedCoupon extends \WooCommerce\PayPalCommerce\StoreSync\Schema\AgenticSchema {
 	private ?string $code = null;
 
 	private ?string $description = null;
 
-	private ?Money $discount_amount = null;
+	private ?\WooCommerce\PayPalCommerce\StoreSync\Schema\Money $discount_amount = null;
 
 	protected function parse_fields( array $input, StoreValidation $validation ): void {
 		// Reset all fields.
@@ -35,7 +35,7 @@ class AppliedCoupon extends AgenticSchema {
 			$this->description = trim( $input['description'] );
 		}
 		if ( isset( $input['discount_amount'] ) && is_array( $input['discount_amount'] ) ) {
-			$this->discount_amount = Money::from_array( $input['discount_amount'], $validation );
+			$this->discount_amount = \WooCommerce\PayPalCommerce\StoreSync\Schema\Money::from_array( $input['discount_amount'], $validation );
 		}
 	}
 
@@ -47,7 +47,7 @@ class AppliedCoupon extends AgenticSchema {
 		return $this->description ?? $default;
 	}
 
-	public function discount_amount( ?Money $default = null ): ?Money {
+	public function discount_amount( ?\WooCommerce\PayPalCommerce\StoreSync\Schema\Money $default = null ): ?\WooCommerce\PayPalCommerce\StoreSync\Schema\Money {
 		return $this->discount_amount ?? $default;
 	}
 }

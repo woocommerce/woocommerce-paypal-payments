@@ -15,7 +15,7 @@ use WooCommerce\PayPalCommerce\ApiClient\Exception\PayPalApiException;
 use WooCommerce\PayPalCommerce\ApiClient\Exception\RuntimeException;
 use WooCommerce\PayPalCommerce\ApiClient\Factory\WebhookFactory;
 use WooCommerce\PayPalCommerce\ApiClient\Helper\ApiHostResolver;
-use Psr\Log\LoggerInterface;
+use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
 use WP_Error;
 
 /**
@@ -23,7 +23,7 @@ use WP_Error;
  */
 class WebhookEndpoint {
 
-	use RequestTrait;
+	use \WooCommerce\PayPalCommerce\ApiClient\Endpoint\RequestTrait;
 
 	/**
 	 * Resolves the current host at call time rather than freezing it at

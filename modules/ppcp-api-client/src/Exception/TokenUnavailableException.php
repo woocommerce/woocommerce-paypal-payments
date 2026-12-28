@@ -13,7 +13,7 @@ namespace WooCommerce\PayPalCommerce\ApiClient\Exception;
  * The plugin is not connected, or token requests are paused after a failure.
  * Both are expected states rather than errors, and both say how long to wait.
  */
-class TokenUnavailableException extends RuntimeException {
+class TokenUnavailableException extends \WooCommerce\PayPalCommerce\ApiClient\Exception\RuntimeException {
 
 	private int $retry_after;
 

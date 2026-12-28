@@ -74,7 +74,7 @@ class EnvironmentConfig {
 	 * @return T The value for the specified environment.
 	 */
 	public function get_value( $for_sandbox = false ) {
-		if ( $for_sandbox instanceof Environment ) {
+		if ( $for_sandbox instanceof \WooCommerce\PayPalCommerce\WcGateway\Helper\Environment ) {
 			return $for_sandbox->is_sandbox() ? $this->sandbox_value : $this->production_value;
 		}
 

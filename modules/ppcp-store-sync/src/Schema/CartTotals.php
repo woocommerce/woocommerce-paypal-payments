@@ -14,24 +14,24 @@ use WooCommerce\PayPalCommerce\StoreSync\Validation\StoreValidation;
 /**
  * @see CartTotalsTest - Unit tests for this class.
  */
-class CartTotals extends AgenticSchema {
-	private ?Money $total = null;
+class CartTotals extends \WooCommerce\PayPalCommerce\StoreSync\Schema\AgenticSchema {
+	private ?\WooCommerce\PayPalCommerce\StoreSync\Schema\Money $total = null;
 
-	private ?Money $subtotal = null;
+	private ?\WooCommerce\PayPalCommerce\StoreSync\Schema\Money $subtotal = null;
 
-	private ?Money $discount = null;
+	private ?\WooCommerce\PayPalCommerce\StoreSync\Schema\Money $discount = null;
 
-	private ?Money $shipping = null;
+	private ?\WooCommerce\PayPalCommerce\StoreSync\Schema\Money $shipping = null;
 
-	private ?Money $tax = null;
+	private ?\WooCommerce\PayPalCommerce\StoreSync\Schema\Money $tax = null;
 
-	private ?Money $handling = null;
+	private ?\WooCommerce\PayPalCommerce\StoreSync\Schema\Money $handling = null;
 
-	private ?Money $insurance = null;
+	private ?\WooCommerce\PayPalCommerce\StoreSync\Schema\Money $insurance = null;
 
-	private ?Money $shipping_discount = null;
+	private ?\WooCommerce\PayPalCommerce\StoreSync\Schema\Money $shipping_discount = null;
 
-	private ?Money $custom_charges = null;
+	private ?\WooCommerce\PayPalCommerce\StoreSync\Schema\Money $custom_charges = null;
 
 	protected function parse_fields( array $input, StoreValidation $validation ): void {
 		// Reset all fields.
@@ -49,7 +49,7 @@ class CartTotals extends AgenticSchema {
 		if ( ! isset( $input['total'] ) || ! is_array( $input['total'] ) ) {
 			$validation->add_missing_field( 'total', 'Please provide a total amount' );
 		} else {
-			$this->total = Money::from_array( $input['total'], $validation );
+			$this->total = \WooCommerce\PayPalCommerce\StoreSync\Schema\Money::from_array( $input['total'], $validation );
 		}
 
 		// Optional Money fields.
@@ -65,43 +65,43 @@ class CartTotals extends AgenticSchema {
 
 	private function parse_optional_money_field( array $input, string $field_name, StoreValidation $validation ): void {
 		if ( isset( $input[ $field_name ] ) && is_array( $input[ $field_name ] ) ) {
-			$this->$field_name = Money::from_array( $input[ $field_name ], $validation );
+			$this->$field_name = \WooCommerce\PayPalCommerce\StoreSync\Schema\Money::from_array( $input[ $field_name ], $validation );
 		}
 	}
 
-	public function total(): ?Money {
+	public function total(): ?\WooCommerce\PayPalCommerce\StoreSync\Schema\Money {
 		return $this->total;
 	}
 
-	public function subtotal(): ?Money {
+	public function subtotal(): ?\WooCommerce\PayPalCommerce\StoreSync\Schema\Money {
 		return $this->subtotal;
 	}
 
-	public function discount(): ?Money {
+	public function discount(): ?\WooCommerce\PayPalCommerce\StoreSync\Schema\Money {
 		return $this->discount;
 	}
 
-	public function shipping(): ?Money {
+	public function shipping(): ?\WooCommerce\PayPalCommerce\StoreSync\Schema\Money {
 		return $this->shipping;
 	}
 
-	public function tax(): ?Money {
+	public function tax(): ?\WooCommerce\PayPalCommerce\StoreSync\Schema\Money {
 		return $this->tax;
 	}
 
-	public function handling(): ?Money {
+	public function handling(): ?\WooCommerce\PayPalCommerce\StoreSync\Schema\Money {
 		return $this->handling;
 	}
 
-	public function insurance(): ?Money {
+	public function insurance(): ?\WooCommerce\PayPalCommerce\StoreSync\Schema\Money {
 		return $this->insurance;
 	}
 
-	public function shipping_discount(): ?Money {
+	public function shipping_discount(): ?\WooCommerce\PayPalCommerce\StoreSync\Schema\Money {
 		return $this->shipping_discount;
 	}
 
-	public function custom_charges(): ?Money {
+	public function custom_charges(): ?\WooCommerce\PayPalCommerce\StoreSync\Schema\Money {
 		return $this->custom_charges;
 	}
 }

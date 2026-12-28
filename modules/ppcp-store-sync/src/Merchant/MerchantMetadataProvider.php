@@ -32,7 +32,7 @@ class MerchantMetadataProvider {
 	/**
 	 * Get current merchant metadata.
 	 */
-	public function get_metadata(): MerchantMetadata {
+	public function get_metadata(): \WooCommerce\PayPalCommerce\StoreSync\Merchant\MerchantMetadata {
 		$merchant    = $this->get_merchant_connection();
 		$merchant_id = '';
 
@@ -40,7 +40,7 @@ class MerchantMetadataProvider {
 			$merchant_id = $merchant->merchant_id;
 		}
 
-		return new MerchantMetadata(
+		return new \WooCommerce\PayPalCommerce\StoreSync\Merchant\MerchantMetadata(
 			get_bloginfo( 'name' ),
 			$this->get_canonical_store_url(),
 			$this->get_api_base_url(),

@@ -48,7 +48,7 @@ class ProductSmartButtonsRenderer {
 	 * @return string The rendered HTML.
 	 */
 	public function render( array $attributes, ContainerInterface $c ): string {
-		if ( ! ProductBlocks::is_buttons_enabled( $c->get( 'wcgateway.settings.status' ) ) || ! is_product() ) {
+		if ( ! \WooCommerce\PayPalCommerce\Blocks\ProductBlocks::is_buttons_enabled( $c->get( 'wcgateway.settings.status' ) ) || ! is_product() ) {
 			return '';
 		}
 
@@ -66,7 +66,7 @@ class ProductSmartButtonsRenderer {
 			return '';
 		}
 
-		$wrapper_id = ProductBlocks::v6_owns_current_page( $c )
+		$wrapper_id = \WooCommerce\PayPalCommerce\Blocks\ProductBlocks::v6_owns_current_page( $c )
 			? self::V6_WRAPPER_ID
 			: self::V5_WRAPPER_ID;
 

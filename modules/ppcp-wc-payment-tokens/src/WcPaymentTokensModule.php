@@ -61,13 +61,13 @@ class WcPaymentTokensModule implements ServiceModule, ExecutableModule {
 			 */
 			function ( $type ) {
 				if ( $type === 'WC_Payment_Token_PayPal' ) {
-					return PaymentTokenPayPal::class;
+					return \WooCommerce\PayPalCommerce\WcPaymentTokens\PaymentTokenPayPal::class;
 				}
 				if ( $type === 'WC_Payment_Token_Venmo' ) {
-					return PaymentTokenVenmo::class;
+					return \WooCommerce\PayPalCommerce\WcPaymentTokens\PaymentTokenVenmo::class;
 				}
 				if ( $type === 'WC_Payment_Token_ApplePay' ) {
-					return PaymentTokenApplePay::class;
+					return \WooCommerce\PayPalCommerce\WcPaymentTokens\PaymentTokenApplePay::class;
 				}
 
 				return $type;
@@ -102,7 +102,7 @@ class WcPaymentTokensModule implements ServiceModule, ExecutableModule {
 				// let the token leak back into the selectable saved-methods list.
 				if ( is_checkout() || is_cart() || is_product() ) {
 					foreach ( $tokens as $index => $token ) {
-						if ( $token instanceof PaymentTokenApplePay ) {
+						if ( $token instanceof \WooCommerce\PayPalCommerce\WcPaymentTokens\PaymentTokenApplePay ) {
 							unset( $tokens[ $index ] );
 						}
 					}
@@ -165,7 +165,7 @@ class WcPaymentTokensModule implements ServiceModule, ExecutableModule {
 					return $item;
 				}
 
-				if ( $payment_token instanceof PaymentTokenPayPal ) {
+				if ( $payment_token instanceof \WooCommerce\PayPalCommerce\WcPaymentTokens\PaymentTokenPayPal ) {
 					$item['method']['brand'] = 'PayPal';
 					$email                   = $payment_token->get_email();
 					if ( $email ) {
@@ -174,7 +174,7 @@ class WcPaymentTokensModule implements ServiceModule, ExecutableModule {
 					return $item;
 				}
 
-				if ( $payment_token instanceof PaymentTokenVenmo ) {
+				if ( $payment_token instanceof \WooCommerce\PayPalCommerce\WcPaymentTokens\PaymentTokenVenmo ) {
 					$item['method']['brand'] = 'Venmo';
 					$email                   = $payment_token->get_email();
 					if ( $email ) {
@@ -183,7 +183,7 @@ class WcPaymentTokensModule implements ServiceModule, ExecutableModule {
 					return $item;
 				}
 
-				if ( $payment_token instanceof PaymentTokenApplePay ) {
+				if ( $payment_token instanceof \WooCommerce\PayPalCommerce\WcPaymentTokens\PaymentTokenApplePay ) {
 					$item['method']['brand'] = 'ApplePay #' . ( (string) $payment_token->get_id() );
 					return $item;
 				}

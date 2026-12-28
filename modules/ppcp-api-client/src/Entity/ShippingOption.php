@@ -60,7 +60,7 @@ class ShippingOption {
 	 * @param Money  $amount The price.
 	 * @param string $type SHIPPING or PICKUP.
 	 */
-	public function __construct( string $id, string $label, bool $selected, Money $amount, string $type ) {
+	public function __construct( string $id, string $label, bool $selected, \WooCommerce\PayPalCommerce\ApiClient\Entity\Money $amount, string $type ) {
 		$this->id       = $id;
 		$this->label    = $label;
 		$this->selected = $selected;
@@ -109,7 +109,7 @@ class ShippingOption {
 	 *
 	 * @return Money
 	 */
-	public function amount(): Money {
+	public function amount(): \WooCommerce\PayPalCommerce\ApiClient\Entity\Money {
 		return $this->amount;
 	}
 

@@ -20,11 +20,11 @@ class JwtAuthService {
 	 */
 	protected const EXPECTED_ISSUER = 'paypal.com';
 
-	protected PayPalJwkProvider $jwk_provider;
+	protected \WooCommerce\PayPalCommerce\StoreSync\Auth\PayPalJwkProvider $jwk_provider;
 
 	protected MerchantMetadataProvider $metadata_provider;
 
-	public function __construct( PayPalJwkProvider $jwk_provider, MerchantMetadataProvider $metadata_provider ) {
+	public function __construct( \WooCommerce\PayPalCommerce\StoreSync\Auth\PayPalJwkProvider $jwk_provider, MerchantMetadataProvider $metadata_provider ) {
 		$this->jwk_provider      = $jwk_provider;
 		$this->metadata_provider = $metadata_provider;
 	}
@@ -51,7 +51,7 @@ class JwtAuthService {
 			return JWT::decode( $jwt, $keys );
 		} catch ( InvalidArgumentException $e ) {
 			// Key object was empty or malformed — corrupt cache.
-			PayPalJwkProvider::flush();
+			\WooCommerce\PayPalCommerce\StoreSync\Auth\PayPalJwkProvider::flush();
 
 			return $this->key_unavailable( $e->getMessage() );
 		} catch ( DomainException $e ) {

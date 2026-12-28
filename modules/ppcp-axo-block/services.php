@@ -25,8 +25,8 @@ return array(
 
 		return $factory->for_module( 'ppcp-axo-block' );
 	},
-	'axoblock.method'       => static function ( ContainerInterface $container ): AxoBlockPaymentMethod {
-		return new AxoBlockPaymentMethod(
+	'axoblock.method'       => static function ( ContainerInterface $container ): \WooCommerce\PayPalCommerce\AxoBlock\AxoBlockPaymentMethod {
+		return new \WooCommerce\PayPalCommerce\AxoBlock\AxoBlockPaymentMethod(
 			$container->get( 'axoblock.asset_getter' ),
 			$container->get( 'axo.gateway' ),
 			$container->get( 'settings.settings-provider' ),

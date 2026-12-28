@@ -71,7 +71,7 @@ class Plan {
 		string $name,
 		string $product_id,
 		array $billing_cycles,
-		PaymentPreferences $payment_preferences,
+		\WooCommerce\PayPalCommerce\ApiClient\Entity\PaymentPreferences $payment_preferences,
 		string $status = ''
 	) {
 		$this->id                  = $id;
@@ -123,7 +123,7 @@ class Plan {
 	 *
 	 * @return PaymentPreferences
 	 */
-	public function payment_preferences(): PaymentPreferences {
+	public function payment_preferences(): \WooCommerce\PayPalCommerce\ApiClient\Entity\PaymentPreferences {
 		return $this->payment_preferences;
 	}
 

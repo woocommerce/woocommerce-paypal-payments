@@ -7,7 +7,7 @@ namespace WooCommerce\PayPalCommerce\StoreSync\Registration;
 use Firebase\JWT\JWT;
 use Exception;
 use WP_Error;
-use Psr\Log\LoggerInterface;
+use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
 
 use WooCommerce\PayPalCommerce\StoreSync\Merchant\MerchantMetadataProvider;
 use WooCommerce\PayPalCommerce\StoreSync\Config\AgenticWebhookConfiguration;
@@ -275,7 +275,7 @@ class RegistrationService {
 			);
 		}
 
-		return new RegistrationResult(
+		return new \WooCommerce\PayPalCommerce\StoreSync\Registration\RegistrationResult(
 			$body['success'] ?? false,
 			$body['message'] ?? '',
 			$body['error'] ?? null

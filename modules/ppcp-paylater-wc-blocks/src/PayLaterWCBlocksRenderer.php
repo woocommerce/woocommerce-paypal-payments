@@ -94,7 +94,7 @@ class PayLaterWCBlocksRenderer {
 		string $location,
 		ContainerInterface $c
 	) {
-		if ( PayLaterWCBlocksModule::is_placement_enabled( $c->get( 'wcgateway.settings.status' ), $location ) ) {
+		if ( \WooCommerce\PayPalCommerce\PayLaterWCBlocks\PayLaterWCBlocksModule::is_placement_enabled( $c->get( 'wcgateway.settings.status' ), $location ) ) {
 
 			$partner_attribution = $c->get( 'api.helper.partner-attribution' );
 			assert( $partner_attribution instanceof PartnerAttribution );
@@ -112,7 +112,7 @@ class PayLaterWCBlocksRenderer {
 
 				// v6 styles text only. Coerced, not migrated, so flag-off restores
 				// the banner. See PayLaterBlockRenderer for why not left to the JS.
-				$layout = PayLaterWCBlocksModule::v6_owns_current_page( $c )
+				$layout = \WooCommerce\PayPalCommerce\PayLaterWCBlocks\PayLaterWCBlocksModule::v6_owns_current_page( $c )
 					? 'text'
 					: $this->layout;
 

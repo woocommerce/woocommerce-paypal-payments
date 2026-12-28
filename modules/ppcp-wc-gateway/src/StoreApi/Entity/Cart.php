@@ -10,7 +10,7 @@ use WooCommerce\PayPalCommerce\WcGateway\StoreApi\Factory\ShippingRate;
  * Cart object for the Store API.
  */
 class Cart {
-	private CartTotals $totals;
+	private \WooCommerce\PayPalCommerce\WcGateway\StoreApi\Entity\CartTotals $totals;
 
 	/**
 	 * @var ShippingRate[]
@@ -21,12 +21,12 @@ class Cart {
 	 * @param CartTotals     $totals
 	 * @param ShippingRate[] $shipping_rates
 	 */
-	public function __construct( CartTotals $totals, array $shipping_rates ) {
+	public function __construct( \WooCommerce\PayPalCommerce\WcGateway\StoreApi\Entity\CartTotals $totals, array $shipping_rates ) {
 		$this->totals         = $totals;
 		$this->shipping_rates = $shipping_rates;
 	}
 
-	public function totals(): CartTotals {
+	public function totals(): \WooCommerce\PayPalCommerce\WcGateway\StoreApi\Entity\CartTotals {
 		return $this->totals;
 	}
 

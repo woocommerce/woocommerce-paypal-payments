@@ -11,7 +11,7 @@ namespace WooCommerce\PayPalCommerce\StoreSync\Schema;
 
 use WooCommerce\PayPalCommerce\StoreSync\Validation\StoreValidation;
 
-class CustomerPhone extends AgenticSchema {
+class CustomerPhone extends \WooCommerce\PayPalCommerce\StoreSync\Schema\AgenticSchema {
 	private ?string $country_code = null;
 
 	private ?string $national_number = null;

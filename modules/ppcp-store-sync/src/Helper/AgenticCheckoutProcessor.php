@@ -19,7 +19,7 @@ use WooCommerce\PayPalCommerce\ApiClient\Entity\OrderStatus;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\Shipping;
 use WooCommerce\PayPalCommerce\ApiClient\Factory\ShippingFactory;
 use WooCommerce\PayPalCommerce\ApiClient\Helper\PayPalOrderLock;
-use Psr\Log\LoggerInterface;
+use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
 use WooCommerce\PayPalCommerce\Button\Session\CartData;
 use WooCommerce\PayPalCommerce\OrderEndpoints\Helper\WooCommerceOrderCreator;
 
@@ -44,11 +44,11 @@ use WooCommerce\PayPalCommerce\WcGateway\Gateway\PayPalGateway;
  */
 class AgenticCheckoutProcessor {
 
-	private PayPalOrderManager $order_manager;
+	private \WooCommerce\PayPalCommerce\StoreSync\Helper\PayPalOrderManager $order_manager;
 
 	private WooCommerceOrderCreator $wc_order_creator;
 
-	private AgenticCartBuilder $cart_builder;
+	private \WooCommerce\PayPalCommerce\StoreSync\Helper\AgenticCartBuilder $cart_builder;
 
 	private AppliedCouponsBuilder $applied_coupons_builder;
 
@@ -59,9 +59,9 @@ class AgenticCheckoutProcessor {
 	private PayPalOrderLock $paypal_order_lock;
 
 	public function __construct(
-		PayPalOrderManager $order_manager,
+		\WooCommerce\PayPalCommerce\StoreSync\Helper\PayPalOrderManager $order_manager,
 		WooCommerceOrderCreator $wc_order_creator,
-		AgenticCartBuilder $cart_builder,
+		\WooCommerce\PayPalCommerce\StoreSync\Helper\AgenticCartBuilder $cart_builder,
 		AppliedCouponsBuilder $applied_coupons_builder,
 		ShippingFactory $shipping_factory,
 		LoggerInterface $logger,

@@ -16,7 +16,7 @@ class CartDataFactory {
 	 *
 	 * @throws Exception If WC cart is missing.
 	 */
-	public function from_current_cart( ?WC_Cart $cart = null ): CartData {
+	public function from_current_cart( ?WC_Cart $cart = null ): \WooCommerce\PayPalCommerce\Button\Session\CartData {
 		if ( ! $cart ) {
 			$cart = WC()->cart;
 			if ( ! $cart instanceof WC_Cart ) {
@@ -24,7 +24,7 @@ class CartDataFactory {
 			}
 		}
 
-		$cart_data = new CartData(
+		$cart_data = new \WooCommerce\PayPalCommerce\Button\Session\CartData(
 			$cart->get_cart_for_session(),
 			$cart->get_applied_coupons(),
 			$cart->needs_shipping(),

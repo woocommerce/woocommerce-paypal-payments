@@ -32,7 +32,7 @@ class ShippingOptionFactory {
 	 *
 	 * @param MoneyFactory $money_factory The Money factory.
 	 */
-	public function __construct( MoneyFactory $money_factory ) {
+	public function __construct( \WooCommerce\PayPalCommerce\ApiClient\Factory\MoneyFactory $money_factory ) {
 		$this->money_factory = $money_factory;
 	}
 

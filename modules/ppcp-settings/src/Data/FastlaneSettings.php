@@ -3,7 +3,7 @@ declare( strict_types=1 );
 
 namespace WooCommerce\PayPalCommerce\Settings\Data;
 
-class FastlaneSettings extends AbstractDataModel {
+class FastlaneSettings extends \WooCommerce\PayPalCommerce\Settings\Data\AbstractDataModel {
 
 	/**
 	 * Option key where Fastlane settings are stored.

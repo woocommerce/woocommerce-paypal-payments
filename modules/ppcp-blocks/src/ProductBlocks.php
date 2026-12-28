@@ -228,7 +228,7 @@ class ProductBlocks {
 
 		// Auto-insert the blocks into block-theme Single Product templates. No-op on classic themes.
 		$hooked_blocks_registrar = $c->get( 'blocks.product-hooked-blocks-registrar' );
-		assert( $hooked_blocks_registrar instanceof HookedBlocksRegistrar );
+		assert( $hooked_blocks_registrar instanceof \WooCommerce\PayPalCommerce\Blocks\HookedBlocksRegistrar );
 		$hooked_blocks_registrar->register();
 
 		// When the product page is rendered from a block template that places the blocks, they
@@ -337,7 +337,7 @@ class ProductBlocks {
 		// The editor previews render with the v6 SDK when it is loaded: the v5 preview's
 		// script-params request is answered by a disabled smart button wherever v6 claims
 		// the request (e.g. sitewide while the Mini-Cart placement is on).
-		$sdk_v6 = SdkV6EditorPreview::config( $c );
+		$sdk_v6 = \WooCommerce\PayPalCommerce\Blocks\SdkV6EditorPreview::config( $c );
 
 		// Smart Buttons block.
 		$buttons_handle = 'ppcp-product-smart-buttons-block';
@@ -368,7 +368,7 @@ class ProductBlocks {
 			array(
 				'render_callback' => static function ( array $attributes ) use ( $c ): string {
 					$renderer = $c->get( 'blocks.product-buttons-renderer' );
-					assert( $renderer instanceof ProductSmartButtonsRenderer );
+					assert( $renderer instanceof \WooCommerce\PayPalCommerce\Blocks\ProductSmartButtonsRenderer );
 					return $renderer->render( $attributes, $c );
 				},
 			)
@@ -418,7 +418,7 @@ class ProductBlocks {
 			array(
 				'render_callback' => static function ( array $attributes ) use ( $c ): string {
 					$renderer = $c->get( 'blocks.product-messaging-renderer' );
-					assert( $renderer instanceof ProductPayLaterMessagesRenderer );
+					assert( $renderer instanceof \WooCommerce\PayPalCommerce\Blocks\ProductPayLaterMessagesRenderer );
 					return $renderer->render( $attributes, $c );
 				},
 			)

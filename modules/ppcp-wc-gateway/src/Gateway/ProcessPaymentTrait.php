@@ -77,7 +77,7 @@ trait ProcessPaymentTrait {
 			return null;
 		}
 
-		$payment_source = $wc_order->get_meta( PayPalGateway::ORDER_PAYMENT_SOURCE_META_KEY );
+		$payment_source = $wc_order->get_meta( \WooCommerce\PayPalCommerce\WcGateway\Gateway\PayPalGateway::ORDER_PAYMENT_SOURCE_META_KEY );
 		if ( ! in_array( $payment_source, array( 'apple_pay', 'google_pay' ), true ) ) {
 			return null;
 		}

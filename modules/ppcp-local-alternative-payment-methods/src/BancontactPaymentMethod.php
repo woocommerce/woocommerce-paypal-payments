@@ -40,13 +40,13 @@ class BancontactPaymentMethod extends AbstractPaymentMethodType {
 	public function __construct(
 		AssetGetter $asset_getter,
 		string $version,
-		BancontactGateway $gateway
+		\WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\BancontactGateway $gateway
 	) {
 		$this->asset_getter = $asset_getter;
 		$this->version      = $version;
 		$this->gateway      = $gateway;
 
-		$this->name = BancontactGateway::ID;
+		$this->name = \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\BancontactGateway::ID;
 	}
 
 	/**

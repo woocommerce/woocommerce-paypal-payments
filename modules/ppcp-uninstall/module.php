@@ -9,6 +9,6 @@ declare(strict_types=1);
 
 namespace WooCommerce\PayPalCommerce\Uninstall;
 
-return function (): UninstallModule {
-	return new UninstallModule();
+return function (): \WooCommerce\PayPalCommerce\Uninstall\UninstallModule {
+	return new \WooCommerce\PayPalCommerce\Uninstall\UninstallModule();
 };

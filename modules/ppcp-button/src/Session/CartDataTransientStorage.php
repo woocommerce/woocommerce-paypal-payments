@@ -15,7 +15,7 @@ class CartDataTransientStorage {
 	/**
 	 * @throws Exception If saving failed.
 	 */
-	public function save( CartData $cart_data ): void {
+	public function save( \WooCommerce\PayPalCommerce\Button\Session\CartData $cart_data ): void {
 		if ( empty( $cart_data->key() ) ) {
 			$cart_data->generate_key();
 		}
@@ -38,13 +38,13 @@ class CartDataTransientStorage {
 		}
 	}
 
-	public function get( string $key ): ?CartData {
+	public function get( string $key ): ?\WooCommerce\PayPalCommerce\Button\Session\CartData {
 		$data = get_transient( $key );
 		if ( ! is_array( $data ) ) {
 			return null;
 		}
 
-		return CartData::from_array( $data, $key );
+		return \WooCommerce\PayPalCommerce\Button\Session\CartData::from_array( $data, $key );
 	}
 
 	/**
@@ -53,7 +53,7 @@ class CartDataTransientStorage {
 	 * @param string $paypal_order_id The PayPal order ID.
 	 * @return CartData|null The CartData if found, null otherwise.
 	 */
-	public function get_by_paypal_order_id( string $paypal_order_id ): ?CartData {
+	public function get_by_paypal_order_id( string $paypal_order_id ): ?\WooCommerce\PayPalCommerce\Button\Session\CartData {
 		$cart_key = get_transient( 'ppcp_cart_by_order_' . $paypal_order_id );
 
 		if ( empty( $cart_key ) || ! is_string( $cart_key ) ) {
@@ -63,7 +63,7 @@ class CartDataTransientStorage {
 		return $this->get( $cart_key );
 	}
 
-	public function remove( CartData $cart_data ): void {
+	public function remove( \WooCommerce\PayPalCommerce\Button\Session\CartData $cart_data ): void {
 		$key = $cart_data->key();
 		if ( ! empty( $key ) ) {
 			delete_transient( $key );

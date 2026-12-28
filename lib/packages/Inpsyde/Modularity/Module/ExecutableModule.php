@@ -6,7 +6,7 @@ namespace WooCommerce\PayPalCommerce\Vendor\Inpsyde\Modularity\Module;
 
 use WooCommerce\PayPalCommerce\Vendor\Psr\Container\ContainerInterface;
 
-interface ExecutableModule extends Module
+interface ExecutableModule extends \WooCommerce\PayPalCommerce\Vendor\Inpsyde\Modularity\Module\Module
 {
     /**
      * Perform actions with objects retrieved from the container. Usually, adding WordPress hooks.

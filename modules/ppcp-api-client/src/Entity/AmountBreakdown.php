@@ -75,13 +75,13 @@ class AmountBreakdown {
 	 * @param Money|null $discount The discount.
 	 */
 	public function __construct(
-		?Money $item_total = null,
-		?Money $shipping = null,
-		?Money $tax_total = null,
-		?Money $handling = null,
-		?Money $insurance = null,
-		?Money $shipping_discount = null,
-		?Money $discount = null
+		?\WooCommerce\PayPalCommerce\ApiClient\Entity\Money $item_total = null,
+		?\WooCommerce\PayPalCommerce\ApiClient\Entity\Money $shipping = null,
+		?\WooCommerce\PayPalCommerce\ApiClient\Entity\Money $tax_total = null,
+		?\WooCommerce\PayPalCommerce\ApiClient\Entity\Money $handling = null,
+		?\WooCommerce\PayPalCommerce\ApiClient\Entity\Money $insurance = null,
+		?\WooCommerce\PayPalCommerce\ApiClient\Entity\Money $shipping_discount = null,
+		?\WooCommerce\PayPalCommerce\ApiClient\Entity\Money $discount = null
 	) {
 
 		$this->item_total        = $item_total;

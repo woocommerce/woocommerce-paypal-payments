@@ -22,7 +22,7 @@ use WooCommerce\PayPalCommerce\Settings\Data\Definition\FeaturesDefinition;
  * internal data model. It's responsible for checking eligibility and
  * providing configuration data for features.
  */
-class FeaturesRestEndpoint extends RestEndpoint {
+class FeaturesRestEndpoint extends \WooCommerce\PayPalCommerce\Settings\Endpoint\RestEndpoint {
 	/**
 	 * The base path for this REST controller.
 	 *
@@ -42,7 +42,7 @@ class FeaturesRestEndpoint extends RestEndpoint {
 	 *
 	 * @var SettingsRestEndpoint
 	 */
-	protected SettingsRestEndpoint $settings;
+	protected \WooCommerce\PayPalCommerce\Settings\Endpoint\SettingsRestEndpoint $settings;
 
 	/**
 	 * FeaturesRestEndpoint constructor.
@@ -52,7 +52,7 @@ class FeaturesRestEndpoint extends RestEndpoint {
 	 */
 	public function __construct(
 		FeaturesDefinition $features_definition,
-		SettingsRestEndpoint $settings
+		\WooCommerce\PayPalCommerce\Settings\Endpoint\SettingsRestEndpoint $settings
 	) {
 		$this->features_definition = $features_definition;
 		$this->settings            = $settings;

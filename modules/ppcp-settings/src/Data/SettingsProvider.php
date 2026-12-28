@@ -21,22 +21,22 @@ use WooCommerce\PayPalCommerce\Googlepay\GooglePayGateway;
 use WooCommerce\PayPalCommerce\Applepay\ApplePayGateway;
 
 class SettingsProvider {
-	private GeneralSettings $general_settings;
-	private OnboardingProfile $onboarding_profile;
-	private PaymentSettings $payment_settings;
-	private SettingsModel $settings_model;
-	private StylingSettings $styling_settings;
-	private FastlaneSettings $fastlane_settings;
-	private PayLaterMessagingSettings $paylater_messaging_settings;
+	private \WooCommerce\PayPalCommerce\Settings\Data\GeneralSettings $general_settings;
+	private \WooCommerce\PayPalCommerce\Settings\Data\OnboardingProfile $onboarding_profile;
+	private \WooCommerce\PayPalCommerce\Settings\Data\PaymentSettings $payment_settings;
+	private \WooCommerce\PayPalCommerce\Settings\Data\SettingsModel $settings_model;
+	private \WooCommerce\PayPalCommerce\Settings\Data\StylingSettings $styling_settings;
+	private \WooCommerce\PayPalCommerce\Settings\Data\FastlaneSettings $fastlane_settings;
+	private \WooCommerce\PayPalCommerce\Settings\Data\PayLaterMessagingSettings $paylater_messaging_settings;
 
 	public function __construct(
-		GeneralSettings $general_settings,
-		OnboardingProfile $onboarding_profile,
-		PaymentSettings $payment_settings,
-		SettingsModel $settings_model,
-		StylingSettings $styling_settings,
-		FastlaneSettings $fastlane_settings,
-		PayLaterMessagingSettings $paylater_messaging_settings
+		\WooCommerce\PayPalCommerce\Settings\Data\GeneralSettings $general_settings,
+		\WooCommerce\PayPalCommerce\Settings\Data\OnboardingProfile $onboarding_profile,
+		\WooCommerce\PayPalCommerce\Settings\Data\PaymentSettings $payment_settings,
+		\WooCommerce\PayPalCommerce\Settings\Data\SettingsModel $settings_model,
+		\WooCommerce\PayPalCommerce\Settings\Data\StylingSettings $styling_settings,
+		\WooCommerce\PayPalCommerce\Settings\Data\FastlaneSettings $fastlane_settings,
+		\WooCommerce\PayPalCommerce\Settings\Data\PayLaterMessagingSettings $paylater_messaging_settings
 	) {
 		$this->general_settings            = $general_settings;
 		$this->onboarding_profile          = $onboarding_profile;

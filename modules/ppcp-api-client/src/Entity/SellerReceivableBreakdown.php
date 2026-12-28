@@ -84,12 +84,12 @@ class SellerReceivableBreakdown {
 	 * @param PlatformFee[]     $platform_fees An array of platform or partner fees, commissions, or brokerage fees that associated with the captured payment.
 	 */
 	public function __construct(
-		Money $gross_amount,
-		?Money $paypal_fee,
-		?Money $paypal_fee_in_receivable_currency,
-		?Money $net_amount,
-		?Money $receivable_amount,
-		?ExchangeRate $exchange_rate,
+		\WooCommerce\PayPalCommerce\ApiClient\Entity\Money $gross_amount,
+		?\WooCommerce\PayPalCommerce\ApiClient\Entity\Money $paypal_fee,
+		?\WooCommerce\PayPalCommerce\ApiClient\Entity\Money $paypal_fee_in_receivable_currency,
+		?\WooCommerce\PayPalCommerce\ApiClient\Entity\Money $net_amount,
+		?\WooCommerce\PayPalCommerce\ApiClient\Entity\Money $receivable_amount,
+		?\WooCommerce\PayPalCommerce\ApiClient\Entity\ExchangeRate $exchange_rate,
 		array $platform_fees
 	) {
 		$this->gross_amount                      = $gross_amount;
@@ -106,7 +106,7 @@ class SellerReceivableBreakdown {
 	 *
 	 * @return Money
 	 */
-	public function gross_amount(): ?Money {
+	public function gross_amount(): ?\WooCommerce\PayPalCommerce\ApiClient\Entity\Money {
 		return $this->gross_amount;
 	}
 
@@ -115,7 +115,7 @@ class SellerReceivableBreakdown {
 	 *
 	 * @return Money|null
 	 */
-	public function paypal_fee(): ?Money {
+	public function paypal_fee(): ?\WooCommerce\PayPalCommerce\ApiClient\Entity\Money {
 		return $this->paypal_fee;
 	}
 
@@ -126,7 +126,7 @@ class SellerReceivableBreakdown {
 	 *
 	 * @return Money|null
 	 */
-	public function paypal_fee_in_receivable_currency(): ?Money {
+	public function paypal_fee_in_receivable_currency(): ?\WooCommerce\PayPalCommerce\ApiClient\Entity\Money {
 		return $this->paypal_fee_in_receivable_currency;
 	}
 
@@ -137,7 +137,7 @@ class SellerReceivableBreakdown {
 	 *
 	 * @return Money|null
 	 */
-	public function net_amount(): ?Money {
+	public function net_amount(): ?\WooCommerce\PayPalCommerce\ApiClient\Entity\Money {
 		return $this->net_amount;
 	}
 
@@ -149,7 +149,7 @@ class SellerReceivableBreakdown {
 	 *
 	 * @return Money|null
 	 */
-	public function receivable_amount(): ?Money {
+	public function receivable_amount(): ?\WooCommerce\PayPalCommerce\ApiClient\Entity\Money {
 		return $this->receivable_amount;
 	}
 
@@ -160,7 +160,7 @@ class SellerReceivableBreakdown {
 	 *
 	 * @return ExchangeRate|null
 	 */
-	public function exchange_rate(): ?ExchangeRate {
+	public function exchange_rate(): ?\WooCommerce\PayPalCommerce\ApiClient\Entity\ExchangeRate {
 		return $this->exchange_rate;
 	}
 
@@ -199,7 +199,7 @@ class SellerReceivableBreakdown {
 		}
 		if ( $this->platform_fees ) {
 			$data['platform_fees'] = array_map(
-				function ( PlatformFee $fee ) {
+				function ( \WooCommerce\PayPalCommerce\ApiClient\Entity\PlatformFee $fee ) {
 					return $fee->to_array();
 				},
 				$this->platform_fees

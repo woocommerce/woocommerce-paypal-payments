@@ -12,7 +12,7 @@ namespace WooCommerce\PayPalCommerce\AdminNotices\Entity;
 /**
  * Class PersistentMessage
  */
-class PersistentMessage extends Message {
+class PersistentMessage extends \WooCommerce\PayPalCommerce\AdminNotices\Entity\Message {
 
 	/**
 	 * Prefix for DB keys to store IDs of permanently muted notices.
@@ -70,8 +70,8 @@ class PersistentMessage extends Message {
 	 *
 	 * @return PersistentMessage
 	 */
-	public static function from_array( array $data ): Message {
-		return new PersistentMessage(
+	public static function from_array( array $data ): \WooCommerce\PayPalCommerce\AdminNotices\Entity\Message {
+		return new \WooCommerce\PayPalCommerce\AdminNotices\Entity\PersistentMessage(
 			(string) ( $data['id'] ?? '' ),
 			(string) ( $data['message'] ?? '' ),
 			(string) ( $data['type'] ?? '' ),

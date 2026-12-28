@@ -11,7 +11,7 @@ use WooCommerce\PayPalCommerce\StoreSync\Enums\ContextPaymentIssue;
  *
  * All props are optional and included in to_array() only when set.
  */
-class PaymentErrorContext extends IssueContext {
+class PaymentErrorContext extends \WooCommerce\PayPalCommerce\StoreSync\Validation\Context\IssueContext {
 
 	public static function create_payment_amount_too_large(): self {
 		return new self( ContextPaymentIssue::PAYMENT_AMOUNT_TOO_LARGE );

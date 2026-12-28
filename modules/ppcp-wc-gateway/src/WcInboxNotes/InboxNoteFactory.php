@@ -19,8 +19,8 @@ class InboxNoteFactory {
 		string $name,
 		string $status,
 		bool $is_enabled,
-		InboxNoteActionInterface ...$actions
-	): InboxNoteInterface {
-		return new InboxNote( $title, $content, $type, $name, $status, $is_enabled, ...$actions );
+		\WooCommerce\PayPalCommerce\WcGateway\WcInboxNotes\InboxNoteActionInterface ...$actions
+	): \WooCommerce\PayPalCommerce\WcGateway\WcInboxNotes\InboxNoteInterface {
+		return new \WooCommerce\PayPalCommerce\WcGateway\WcInboxNotes\InboxNote( $title, $content, $type, $name, $status, $is_enabled, ...$actions );
 	}
 }

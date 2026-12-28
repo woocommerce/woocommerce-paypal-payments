@@ -17,8 +17,8 @@ class AssetGetterFactory {
 		$this->plugin_folder_path = $plugin_folder_path;
 	}
 
-	public function for_module( string $module_name ): AssetGetter {
-		return new AssetGetter(
+	public function for_module( string $module_name ): \WooCommerce\PayPalCommerce\Assets\AssetGetter {
+		return new \WooCommerce\PayPalCommerce\Assets\AssetGetter(
 			$this->base_plugin_url,
 			$this->plugin_folder_path,
 			$module_name

@@ -29,7 +29,7 @@ class OXXOIntegration {
 				}
 
 				if ( ! $this->checkout_allowed_for_oxxo() ) {
-					unset( $methods[ OXXOGateway::ID ] );
+					unset( $methods[ \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\OXXOGateway::ID ] );
 				}
 
 				return $methods;
@@ -75,7 +75,7 @@ class OXXOIntegration {
 
 				if (
 					! $sent_to_admin
-					&& $order->get_payment_method() === OXXOGateway::ID
+					&& $order->get_payment_method() === \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\OXXOGateway::ID
 					&& $order->has_status( 'on-hold' )
 				) {
 					$payer_action = $order->get_meta( 'ppcp_oxxo_payer_action' ) ?? '';
@@ -91,7 +91,7 @@ class OXXOIntegration {
 		add_filter(
 			'ppcp_payment_capture_reversed_webhook_update_status_note',
 			function ( string $note, WC_Order $wc_order, string $event_type ): string {
-				if ( $wc_order->get_payment_method() === OXXOGateway::ID && $event_type === 'PAYMENT.CAPTURE.DENIED' ) {
+				if ( $wc_order->get_payment_method() === \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\OXXOGateway::ID && $event_type === 'PAYMENT.CAPTURE.DENIED' ) {
 					$note = __( 'OXXO voucher has expired or the buyer didn\'t complete the payment successfully.', 'woocommerce-paypal-payments' );
 				}
 
@@ -118,7 +118,7 @@ class OXXOIntegration {
 					// phpcs:ignore WordPress.Security.NonceVerification.Recommended
 					$post_id = wc_clean( wp_unslash( $_GET['id'] ?? $_GET['post'] ?? '' ) );
 					$order   = wc_get_order( $post_id );
-					if ( $order instanceof WC_Order && $order->get_payment_method() === OXXOGateway::ID ) {
+					if ( $order instanceof WC_Order && $order->get_payment_method() === \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\OXXOGateway::ID ) {
 						$payer_action = $order->get_meta( 'ppcp_oxxo_payer_action' );
 						if ( $payer_action ) {
 							add_meta_box(
@@ -140,7 +140,7 @@ class OXXOIntegration {
 		add_action(
 			'woocommerce_order_details_before_order_table_items',
 			function ( WC_Order $order ) {
-				if ( $order->get_payment_method() === OXXOGateway::ID ) {
+				if ( $order->get_payment_method() === \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\OXXOGateway::ID ) {
 					$payer_action = $order->get_meta( 'ppcp_oxxo_payer_action' );
 					if ( $payer_action ) {
 						echo '<p><a class="button" href="' . esc_url( $payer_action ) . '" target="_blank">' . esc_html__( 'See OXXO voucher', 'woocommerce-paypal-payments' ) . '</a></p>';

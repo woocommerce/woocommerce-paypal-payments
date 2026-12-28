@@ -11,21 +11,21 @@ namespace WooCommerce\PayPalCommerce\StoreSync\Schema;
 
 use WooCommerce\PayPalCommerce\StoreSync\Validation\StoreValidation;
 
-class PayPalCart extends AgenticSchema {
+class PayPalCart extends \WooCommerce\PayPalCommerce\StoreSync\Schema\AgenticSchema {
 	/**
 	 * @var CartItem[] List of items in the cart.
 	 */
 	private array $items = array();
 
-	private ?PaymentMethod $payment_method = null;
+	private ?\WooCommerce\PayPalCommerce\StoreSync\Schema\PaymentMethod $payment_method = null;
 
-	private ?Customer $customer = null;
+	private ?\WooCommerce\PayPalCommerce\StoreSync\Schema\Customer $customer = null;
 
-	private ?Address $shipping_address = null;
+	private ?\WooCommerce\PayPalCommerce\StoreSync\Schema\Address $shipping_address = null;
 
-	private ?Address $billing_address = null;
+	private ?\WooCommerce\PayPalCommerce\StoreSync\Schema\Address $billing_address = null;
 
-	private ?GeoCoordinates $geo_coordinates = null;
+	private ?\WooCommerce\PayPalCommerce\StoreSync\Schema\GeoCoordinates $geo_coordinates = null;
 
 	/**
 	 * @var CheckoutField[]|null
@@ -73,7 +73,7 @@ class PayPalCart extends AgenticSchema {
 						continue;
 					}
 
-					$this->items[] = CartItem::from_array( $item, $validation );
+					$this->items[] = \WooCommerce\PayPalCommerce\StoreSync\Schema\CartItem::from_array( $item, $validation );
 				}
 			}
 		} else {
@@ -81,7 +81,7 @@ class PayPalCart extends AgenticSchema {
 		}
 
 		if ( ! empty( $input['payment_method'] ) && is_array( $input['payment_method'] ) ) {
-			$this->payment_method = PaymentMethod::from_array(
+			$this->payment_method = \WooCommerce\PayPalCommerce\StoreSync\Schema\PaymentMethod::from_array(
 				$input['payment_method'],
 				$validation
 			);
@@ -91,25 +91,25 @@ class PayPalCart extends AgenticSchema {
 
 		// Parse optional fields.
 		if ( ! empty( $input['customer'] ) && is_array( $input['customer'] ) ) {
-			$this->customer = Customer::from_array( $input['customer'], $validation );
+			$this->customer = \WooCommerce\PayPalCommerce\StoreSync\Schema\Customer::from_array( $input['customer'], $validation );
 		}
 
 		if ( ! empty( $input['shipping_address'] ) && is_array( $input['shipping_address'] ) ) {
-			$this->shipping_address = Address::from_array(
+			$this->shipping_address = \WooCommerce\PayPalCommerce\StoreSync\Schema\Address::from_array(
 				$input['shipping_address'],
 				$validation
 			);
 		}
 
 		if ( ! empty( $input['billing_address'] ) && is_array( $input['billing_address'] ) ) {
-			$this->billing_address = Address::from_array(
+			$this->billing_address = \WooCommerce\PayPalCommerce\StoreSync\Schema\Address::from_array(
 				$input['billing_address'],
 				$validation
 			);
 		}
 
 		if ( ! empty( $input['geo_coordinates'] ) && is_array( $input['geo_coordinates'] ) ) {
-			$this->geo_coordinates = GeoCoordinates::from_array(
+			$this->geo_coordinates = \WooCommerce\PayPalCommerce\StoreSync\Schema\GeoCoordinates::from_array(
 				$input['geo_coordinates'],
 				$validation
 			);
@@ -127,7 +127,7 @@ class PayPalCart extends AgenticSchema {
 				);
 			} else {
 				foreach ( $checkout_fields as $field ) {
-					$this->checkout_fields[] = CheckoutField::from_array( $field, $validation );
+					$this->checkout_fields[] = \WooCommerce\PayPalCommerce\StoreSync\Schema\CheckoutField::from_array( $field, $validation );
 				}
 			}
 		}
@@ -136,7 +136,7 @@ class PayPalCart extends AgenticSchema {
 			$this->coupons = array();
 
 			foreach ( $input['coupons'] as $coupon ) {
-				$this->coupons[] = Coupon::from_array( $coupon, $validation );
+				$this->coupons[] = \WooCommerce\PayPalCommerce\StoreSync\Schema\Coupon::from_array( $coupon, $validation );
 			}
 		}
 
@@ -144,7 +144,7 @@ class PayPalCart extends AgenticSchema {
 			$this->available_shipping_options = array();
 
 			foreach ( $input['available_shipping_options'] as $option ) {
-				$this->available_shipping_options[] = ShippingOption::from_array(
+				$this->available_shipping_options[] = \WooCommerce\PayPalCommerce\StoreSync\Schema\ShippingOption::from_array(
 					$option,
 					$validation
 				);
@@ -160,7 +160,7 @@ class PayPalCart extends AgenticSchema {
 	 */
 	public function to_array(): array {
 		$data = array(
-			'items'            => array_map( static fn( CartItem $item ) => $item->to_array(), $this->items ),
+			'items'            => array_map( static fn( \WooCommerce\PayPalCommerce\StoreSync\Schema\CartItem $item ) => $item->to_array(), $this->items ),
 			'payment_method'   => $this->payment_method()->to_array(),
 			'customer'         => $this->customer ? $this->customer->to_array() : null,
 			'shipping_address' => $this->shipping_address()->to_array(),
@@ -174,31 +174,31 @@ class PayPalCart extends AgenticSchema {
 		return $this->items;
 	}
 
-	public function payment_method(): PaymentMethod {
+	public function payment_method(): \WooCommerce\PayPalCommerce\StoreSync\Schema\PaymentMethod {
 		if ( ! $this->payment_method ) {
-			$this->payment_method = PaymentMethod::create_empty();
+			$this->payment_method = \WooCommerce\PayPalCommerce\StoreSync\Schema\PaymentMethod::create_empty();
 		}
 
 		return $this->payment_method;
 	}
 
-	public function customer(): ?Customer {
+	public function customer(): ?\WooCommerce\PayPalCommerce\StoreSync\Schema\Customer {
 		return $this->customer;
 	}
 
-	public function shipping_address(): Address {
+	public function shipping_address(): \WooCommerce\PayPalCommerce\StoreSync\Schema\Address {
 		if ( ! $this->shipping_address ) {
-			$this->shipping_address = Address::create_empty();
+			$this->shipping_address = \WooCommerce\PayPalCommerce\StoreSync\Schema\Address::create_empty();
 		}
 
 		return $this->shipping_address;
 	}
 
-	public function billing_address(): ?Address {
+	public function billing_address(): ?\WooCommerce\PayPalCommerce\StoreSync\Schema\Address {
 		return $this->billing_address;
 	}
 
-	public function geo_coordinates(): ?GeoCoordinates {
+	public function geo_coordinates(): ?\WooCommerce\PayPalCommerce\StoreSync\Schema\GeoCoordinates {
 		return $this->geo_coordinates;
 	}
 

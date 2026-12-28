@@ -49,7 +49,7 @@ class CardPaymentsConfiguration {
 	 *
 	 * @var ConnectionState
 	 */
-	private ConnectionState $connection_state;
+	private \WooCommerce\PayPalCommerce\WcGateway\Helper\ConnectionState $connection_state;
 
 	private SettingsProvider $settings_provider;
 
@@ -65,7 +65,7 @@ class CardPaymentsConfiguration {
 	 *
 	 * @var DCCProductStatus
 	 */
-	private DCCProductStatus $dcc_status;
+	private \WooCommerce\PayPalCommerce\WcGateway\Helper\DCCProductStatus $dcc_status;
 
 	/**
 	 * Store country.
@@ -133,10 +133,10 @@ class CardPaymentsConfiguration {
 	private bool $hide_fastlane_watermark = false;
 
 	public function __construct(
-		ConnectionState $connection_state,
+		\WooCommerce\PayPalCommerce\WcGateway\Helper\ConnectionState $connection_state,
 		SettingsProvider $settings_provider,
 		DccApplies $dcc_applies,
-		DCCProductStatus $dcc_status,
+		\WooCommerce\PayPalCommerce\WcGateway\Helper\DCCProductStatus $dcc_status,
 		string $store_country
 	) {
 		$this->connection_state  = $connection_state;

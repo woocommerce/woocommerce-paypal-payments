@@ -9,7 +9,7 @@ declare( strict_types = 1 );
 
 namespace WooCommerce\PayPalCommerce\Abilities;
 
-use Psr\Log\LoggerInterface;
+use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
 use Throwable;
 use WooCommerce\PayPalCommerce\Abilities\Handler\GetConnectionStatusHandler;
 use WooCommerce\PayPalCommerce\Abilities\Handler\GetOrderTrackingHandler;
@@ -20,8 +20,8 @@ use WooCommerce\PayPalCommerce\Vendor\Psr\Container\ContainerInterface;
 use WooCommerce\WooCommerce\Logging\Logger\NullLogger;
 
 return array(
-	'abilities.registrar'                     => static function ( ContainerInterface $container ): AbilitiesRegistrar {
-		return new AbilitiesRegistrar();
+	'abilities.registrar'                     => static function ( ContainerInterface $container ): \WooCommerce\PayPalCommerce\Abilities\AbilitiesRegistrar {
+		return new \WooCommerce\PayPalCommerce\Abilities\AbilitiesRegistrar();
 	},
 	/**
 	 * The logger every ability service writes to.

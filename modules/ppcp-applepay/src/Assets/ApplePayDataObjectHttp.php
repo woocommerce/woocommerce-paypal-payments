@@ -9,7 +9,7 @@ declare(strict_types=1);
 
 namespace WooCommerce\PayPalCommerce\Applepay\Assets;
 
-use Psr\Log\LoggerInterface as Logger;
+use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface as Logger;
 
 /**
  * Class ApplePayDataObjectHttp
@@ -192,13 +192,13 @@ class ApplePayDataObjectHttp {
 
 		$result = $this->update_required_data(
 			$data,
-			PropertiesDictionary::UPDATE_CONTACT_SINGLE_PROD_REQUIRED_FIELDS,
-			PropertiesDictionary::UPDATE_CONTACT_CART_REQUIRED_FIELDS
+			\WooCommerce\PayPalCommerce\Applepay\Assets\PropertiesDictionary::UPDATE_CONTACT_SINGLE_PROD_REQUIRED_FIELDS,
+			\WooCommerce\PayPalCommerce\Applepay\Assets\PropertiesDictionary::UPDATE_CONTACT_CART_REQUIRED_FIELDS
 		);
 		if ( ! $result ) {
 			return;
 		}
-		$this->update_simplified_contact( $data[ PropertiesDictionary::SIMPLIFIED_CONTACT ] );
+		$this->update_simplified_contact( $data[ \WooCommerce\PayPalCommerce\Applepay\Assets\PropertiesDictionary::SIMPLIFIED_CONTACT ] );
 	}
 
 	/**
@@ -227,13 +227,13 @@ class ApplePayDataObjectHttp {
 
 		$result = $this->update_required_data(
 			$data,
-			PropertiesDictionary::UPDATE_METHOD_SINGLE_PROD_REQUIRED_FIELDS,
-			PropertiesDictionary::UPDATE_METHOD_CART_REQUIRED_FIELDS
+			\WooCommerce\PayPalCommerce\Applepay\Assets\PropertiesDictionary::UPDATE_METHOD_SINGLE_PROD_REQUIRED_FIELDS,
+			\WooCommerce\PayPalCommerce\Applepay\Assets\PropertiesDictionary::UPDATE_METHOD_CART_REQUIRED_FIELDS
 		);
 		if ( ! $result ) {
 			return;
 		}
-		$this->update_simplified_contact( $data[ PropertiesDictionary::SIMPLIFIED_CONTACT ] );
+		$this->update_simplified_contact( $data[ \WooCommerce\PayPalCommerce\Applepay\Assets\PropertiesDictionary::SIMPLIFIED_CONTACT ] );
 		$this->update_shipping_method( $data );
 	}
 
@@ -257,37 +257,37 @@ class ApplePayDataObjectHttp {
 		$data = $this->append_products_to_data( $data, $_POST );
 		$data = $this->preprocess_request_data( $data );
 
-		$data[ PropertiesDictionary::CALLER_PAGE ] = $caller_page;
+		$data[ \WooCommerce\PayPalCommerce\Applepay\Assets\PropertiesDictionary::CALLER_PAGE ] = $caller_page;
 		$result                                    = $this->update_required_data(
 			$data,
-			PropertiesDictionary::CREATE_ORDER_SINGLE_PROD_REQUIRED_FIELDS,
-			PropertiesDictionary::CREATE_ORDER_CART_REQUIRED_FIELDS
+			\WooCommerce\PayPalCommerce\Applepay\Assets\PropertiesDictionary::CREATE_ORDER_SINGLE_PROD_REQUIRED_FIELDS,
+			\WooCommerce\PayPalCommerce\Applepay\Assets\PropertiesDictionary::CREATE_ORDER_CART_REQUIRED_FIELDS
 		);
 
 		if ( ! $result ) {
 			return;
 		}
 		if (
-			! array_key_exists( 'emailAddress', $data[ PropertiesDictionary::SHIPPING_CONTACT ] )
-			|| ! $data[ PropertiesDictionary::SHIPPING_CONTACT ]['emailAddress']
+			! array_key_exists( 'emailAddress', $data[ \WooCommerce\PayPalCommerce\Applepay\Assets\PropertiesDictionary::SHIPPING_CONTACT ] )
+			|| ! $data[ \WooCommerce\PayPalCommerce\Applepay\Assets\PropertiesDictionary::SHIPPING_CONTACT ]['emailAddress']
 		) {
 			$this->errors[] = array(
-				'errorCode'    => PropertiesDictionary::SHIPPING_CONTACT_INVALID,
+				'errorCode'    => \WooCommerce\PayPalCommerce\Applepay\Assets\PropertiesDictionary::SHIPPING_CONTACT_INVALID,
 				'contactField' => 'emailAddress',
 			);
 
 			return;
 		}
 
-		$filtered_shipping_contact = $data[ PropertiesDictionary::SHIPPING_CONTACT ];
+		$filtered_shipping_contact = $data[ \WooCommerce\PayPalCommerce\Applepay\Assets\PropertiesDictionary::SHIPPING_CONTACT ];
 		$this->shipping_contact    = $this->complete_address(
 			$filtered_shipping_contact,
-			PropertiesDictionary::SHIPPING_CONTACT_INVALID
+			\WooCommerce\PayPalCommerce\Applepay\Assets\PropertiesDictionary::SHIPPING_CONTACT_INVALID
 		);
-		$filtered_billing_contact  = $data[ PropertiesDictionary::BILLING_CONTACT ];
+		$filtered_billing_contact  = $data[ \WooCommerce\PayPalCommerce\Applepay\Assets\PropertiesDictionary::BILLING_CONTACT ];
 		$this->billing_contact     = $this->complete_address(
 			$filtered_billing_contact,
-			PropertiesDictionary::BILLING_CONTACT_INVALID
+			\WooCommerce\PayPalCommerce\Applepay\Assets\PropertiesDictionary::BILLING_CONTACT_INVALID
 		);
 		$this->update_shipping_method( $data );
 	}
@@ -300,16 +300,16 @@ class ApplePayDataObjectHttp {
 	 */
 	protected function preprocess_request_data( array $data ): array {
 		// Fill product variables if a products object is received.
-		if ( is_array( $data[ PropertiesDictionary::PRODUCTS ] ?? null ) ) {
-			$product = $data[ PropertiesDictionary::PRODUCTS ][0];
+		if ( is_array( $data[ \WooCommerce\PayPalCommerce\Applepay\Assets\PropertiesDictionary::PRODUCTS ] ?? null ) ) {
+			$product = $data[ \WooCommerce\PayPalCommerce\Applepay\Assets\PropertiesDictionary::PRODUCTS ][0];
 
-			$data[ PropertiesDictionary::PRODUCT_ID ]         = $product['id'] ?? 0;
-			$data[ PropertiesDictionary::PRODUCT_QUANTITY ]   = $product['quantity'] ?? array();
-			$data[ PropertiesDictionary::PRODUCT_VARIATIONS ] = $product['variations'] ?? array();
-			$data[ PropertiesDictionary::PRODUCT_EXTRA ]      = $product['extra'] ?? array();
-			$data[ PropertiesDictionary::PRODUCT_BOOKING ]    = $product['booking'] ?? array();
+			$data[ \WooCommerce\PayPalCommerce\Applepay\Assets\PropertiesDictionary::PRODUCT_ID ]         = $product['id'] ?? 0;
+			$data[ \WooCommerce\PayPalCommerce\Applepay\Assets\PropertiesDictionary::PRODUCT_QUANTITY ]   = $product['quantity'] ?? array();
+			$data[ \WooCommerce\PayPalCommerce\Applepay\Assets\PropertiesDictionary::PRODUCT_VARIATIONS ] = $product['variations'] ?? array();
+			$data[ \WooCommerce\PayPalCommerce\Applepay\Assets\PropertiesDictionary::PRODUCT_EXTRA ]      = $product['extra'] ?? array();
+			$data[ \WooCommerce\PayPalCommerce\Applepay\Assets\PropertiesDictionary::PRODUCT_BOOKING ]    = $product['booking'] ?? array();
 		}
-		unset( $data[ PropertiesDictionary::PRODUCTS ] );
+		unset( $data[ \WooCommerce\PayPalCommerce\Applepay\Assets\PropertiesDictionary::PRODUCTS ] );
 		return $data;
 	}
 
@@ -400,7 +400,7 @@ class ApplePayDataObjectHttp {
 			! $this->address_has_required_fields_values(
 				$contact_info,
 				$required,
-				PropertiesDictionary::SHIPPING_CONTACT_INVALID
+				\WooCommerce\PayPalCommerce\Applepay\Assets\PropertiesDictionary::SHIPPING_CONTACT_INVALID
 			)
 		) {
 			return array();
@@ -507,8 +507,8 @@ class ApplePayDataObjectHttp {
 		$this->reset_errors();
 		$required_fields = $required_product_fields;
 		if (
-			isset( $data[ PropertiesDictionary::CALLER_PAGE ] )
-			&& $data[ PropertiesDictionary::CALLER_PAGE ] !== 'product'
+			isset( $data[ \WooCommerce\PayPalCommerce\Applepay\Assets\PropertiesDictionary::CALLER_PAGE ] )
+			&& $data[ \WooCommerce\PayPalCommerce\Applepay\Assets\PropertiesDictionary::CALLER_PAGE ] !== 'product'
 		) {
 			$required_fields = $required_cart_fields;
 		}
@@ -545,12 +545,12 @@ class ApplePayDataObjectHttp {
 	protected function update_shipping_method( array $data ): void {
 		if (
 			array_key_exists(
-				PropertiesDictionary::SHIPPING_METHOD,
+				\WooCommerce\PayPalCommerce\Applepay\Assets\PropertiesDictionary::SHIPPING_METHOD,
 				$data
 			)
 		) {
 			$this->shipping_method = filter_var_array(
-				$data[ PropertiesDictionary::SHIPPING_METHOD ],
+				$data[ \WooCommerce\PayPalCommerce\Applepay\Assets\PropertiesDictionary::SHIPPING_METHOD ],
 				FILTER_SANITIZE_SPECIAL_CHARS
 			);
 		}
@@ -682,36 +682,36 @@ class ApplePayDataObjectHttp {
 		$data = filter_input_array(
 			INPUT_POST,
 			array(
-				PropertiesDictionary::CALLER_PAGE        => FILTER_SANITIZE_SPECIAL_CHARS,
+				\WooCommerce\PayPalCommerce\Applepay\Assets\PropertiesDictionary::CALLER_PAGE        => FILTER_SANITIZE_SPECIAL_CHARS,
 				'woocommerce-process-checkout-nonce'     => FILTER_SANITIZE_SPECIAL_CHARS,
-				PropertiesDictionary::NEED_SHIPPING      => FILTER_VALIDATE_BOOLEAN,
-				PropertiesDictionary::SIMPLIFIED_CONTACT => array(
+				\WooCommerce\PayPalCommerce\Applepay\Assets\PropertiesDictionary::NEED_SHIPPING      => FILTER_VALIDATE_BOOLEAN,
+				\WooCommerce\PayPalCommerce\Applepay\Assets\PropertiesDictionary::SIMPLIFIED_CONTACT => array(
 					'filter' => FILTER_SANITIZE_SPECIAL_CHARS,
 					'flags'  => FILTER_REQUIRE_ARRAY,
 				),
-				PropertiesDictionary::SHIPPING_CONTACT   => array(
+				\WooCommerce\PayPalCommerce\Applepay\Assets\PropertiesDictionary::SHIPPING_CONTACT   => array(
 					'filter' => FILTER_SANITIZE_SPECIAL_CHARS,
 					'flags'  => FILTER_REQUIRE_ARRAY,
 				),
-				PropertiesDictionary::BILLING_CONTACT    => array(
+				\WooCommerce\PayPalCommerce\Applepay\Assets\PropertiesDictionary::BILLING_CONTACT    => array(
 					'filter' => FILTER_SANITIZE_SPECIAL_CHARS,
 					'flags'  => FILTER_REQUIRE_ARRAY,
 				),
-				PropertiesDictionary::SHIPPING_METHOD    => array(
+				\WooCommerce\PayPalCommerce\Applepay\Assets\PropertiesDictionary::SHIPPING_METHOD    => array(
 					'filter' => FILTER_SANITIZE_SPECIAL_CHARS,
 					'flags'  => FILTER_REQUIRE_ARRAY,
 				),
-				PropertiesDictionary::PRODUCT_ID         => FILTER_SANITIZE_NUMBER_INT,
-				PropertiesDictionary::PRODUCT_QUANTITY   => FILTER_SANITIZE_NUMBER_INT,
-				PropertiesDictionary::PRODUCT_VARIATIONS => array(
+				\WooCommerce\PayPalCommerce\Applepay\Assets\PropertiesDictionary::PRODUCT_ID         => FILTER_SANITIZE_NUMBER_INT,
+				\WooCommerce\PayPalCommerce\Applepay\Assets\PropertiesDictionary::PRODUCT_QUANTITY   => FILTER_SANITIZE_NUMBER_INT,
+				\WooCommerce\PayPalCommerce\Applepay\Assets\PropertiesDictionary::PRODUCT_VARIATIONS => array(
 					'filter' => FILTER_SANITIZE_SPECIAL_CHARS,
 					'flags'  => FILTER_REQUIRE_ARRAY,
 				),
-				PropertiesDictionary::PRODUCT_EXTRA      => array(
+				\WooCommerce\PayPalCommerce\Applepay\Assets\PropertiesDictionary::PRODUCT_EXTRA      => array(
 					'filter' => FILTER_SANITIZE_SPECIAL_CHARS,
 					'flags'  => FILTER_REQUIRE_ARRAY,
 				),
-				PropertiesDictionary::PRODUCT_BOOKING    => array(
+				\WooCommerce\PayPalCommerce\Applepay\Assets\PropertiesDictionary::PRODUCT_BOOKING    => array(
 					'filter' => FILTER_SANITIZE_SPECIAL_CHARS,
 					'flags'  => FILTER_REQUIRE_ARRAY,
 				),
@@ -733,10 +733,10 @@ class ApplePayDataObjectHttp {
 	 * @return array
 	 */
 	public function append_products_to_data( array $data, array $request_data ): array {
-		$products = json_decode( wp_unslash( $request_data[ PropertiesDictionary::PRODUCTS ] ?? '' ), true );
+		$products = json_decode( wp_unslash( $request_data[ \WooCommerce\PayPalCommerce\Applepay\Assets\PropertiesDictionary::PRODUCTS ] ?? '' ), true );
 
 		if ( $products ) {
-			$data[ PropertiesDictionary::PRODUCTS ] = $products;
+			$data[ \WooCommerce\PayPalCommerce\Applepay\Assets\PropertiesDictionary::PRODUCTS ] = $products;
 		}
 
 		return $data;

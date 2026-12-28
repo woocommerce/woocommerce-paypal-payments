@@ -29,7 +29,7 @@ use WooCommerce\PayPalCommerce\Settings\Data\TodosModel;
  * Handles REST API endpoints for marking todos as completed when clicked.
  * Extends the base RestEndpoint class to provide specific todo completion functionality.
  */
-class CompleteOnClickEndpoint extends RestEndpoint {
+class CompleteOnClickEndpoint extends \WooCommerce\PayPalCommerce\Settings\Endpoint\RestEndpoint {
 	/**
 	 * The base URL for the REST endpoint.
 	 *

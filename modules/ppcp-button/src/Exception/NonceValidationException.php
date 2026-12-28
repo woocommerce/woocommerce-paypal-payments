@@ -12,6 +12,6 @@ namespace WooCommerce\PayPalCommerce\Button\Exception;
 /**
  * Thrown when nonce validation fails on an AJAX endpoint request.
  */
-class NonceValidationException extends RuntimeException {
+class NonceValidationException extends \WooCommerce\PayPalCommerce\Button\Exception\RuntimeException {
 
 }

@@ -24,7 +24,7 @@ use WooCommerce\PayPalCommerce\ApiClient\Endpoint\PartnersEndpoint;
  * This API acts as the intermediary between the "external world" and our
  * internal data model.
  */
-class CommonRestEndpoint extends RestEndpoint {
+class CommonRestEndpoint extends \WooCommerce\PayPalCommerce\Settings\Endpoint\RestEndpoint {
 	/**
 	 * Full REST path to the merchant-details endpoint, relative to the namespace.
 	 */

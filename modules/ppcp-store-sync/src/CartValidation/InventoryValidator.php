@@ -18,7 +18,7 @@ use WooCommerce\PayPalCommerce\StoreSync\Validation\Resolution\ResolutionOption;
 use WooCommerce\PayPalCommerce\StoreSync\Validation\ValidationIssue;
 use WooCommerce\PayPalCommerce\StoreSync\StoreData\StoreCartItem;
 
-class InventoryValidator implements ValidatorInterface {
+class InventoryValidator implements \WooCommerce\PayPalCommerce\StoreSync\CartValidation\ValidatorInterface {
 	private ProductManager $product_manager;
 
 	public function __construct( ProductManager $product_manager ) {

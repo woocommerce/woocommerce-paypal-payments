@@ -34,7 +34,7 @@ class MemoryWcSession extends WC_Session_Handler {
 		add_filter(
 			'woocommerce_session_handler',
 			function () {
-				return MemoryWcSession::class;
+				return \WooCommerce\PayPalCommerce\Session\MemoryWcSession::class;
 			}
 		);
 	}

@@ -40,13 +40,13 @@ class MyBankPaymentMethod extends AbstractPaymentMethodType {
 	public function __construct(
 		AssetGetter $asset_getter,
 		string $version,
-		MyBankGateway $gateway
+		\WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\MyBankGateway $gateway
 	) {
 		$this->asset_getter = $asset_getter;
 		$this->version      = $version;
 		$this->gateway      = $gateway;
 
-		$this->name = MyBankGateway::ID;
+		$this->name = \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\MyBankGateway::ID;
 	}
 
 	/**

@@ -56,7 +56,7 @@ class PayerActionReturnForwarder {
 					'token'   => $token,
 					'PayerID' => $payer_id,
 				),
-				WP_Http::make_absolute_url( WC_AJAX::get_endpoint( ReturnUrlEndpoint::ENDPOINT ), home_url() )
+				WP_Http::make_absolute_url( WC_AJAX::get_endpoint( \WooCommerce\PayPalCommerce\WcGateway\Endpoint\ReturnUrlEndpoint::ENDPOINT ), home_url() )
 			)
 		);
 	}

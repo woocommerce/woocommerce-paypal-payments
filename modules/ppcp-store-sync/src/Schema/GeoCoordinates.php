@@ -14,7 +14,7 @@ use WooCommerce\PayPalCommerce\StoreSync\Validation\StoreValidation;
 /**
  * @see GeoCoordinatesTest - Unit tests for this class.
  */
-class GeoCoordinates extends AgenticSchema {
+class GeoCoordinates extends \WooCommerce\PayPalCommerce\StoreSync\Schema\AgenticSchema {
 	private ?float $latitude = null;
 
 	private ?float $longitude = null;

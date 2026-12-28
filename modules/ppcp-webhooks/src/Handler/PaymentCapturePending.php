@@ -9,7 +9,7 @@ declare(strict_types=1);
 
 namespace WooCommerce\PayPalCommerce\Webhooks\Handler;
 
-use Psr\Log\LoggerInterface;
+use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
 use WooCommerce\PayPalCommerce\ApiClient\Endpoint\OrderEndpoint;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -17,9 +17,9 @@ use WP_REST_Response;
 /**
  * Class PaymentCaptureCompleted
  */
-class PaymentCapturePending implements RequestHandler {
+class PaymentCapturePending implements \WooCommerce\PayPalCommerce\Webhooks\Handler\RequestHandler {
 
-	use RequestHandlerTrait;
+	use \WooCommerce\PayPalCommerce\Webhooks\Handler\RequestHandlerTrait;
 
 	private LoggerInterface $logger;
 

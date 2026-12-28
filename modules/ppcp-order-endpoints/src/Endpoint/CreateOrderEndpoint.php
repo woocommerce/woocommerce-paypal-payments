@@ -10,7 +10,7 @@ declare(strict_types=1);
 namespace WooCommerce\PayPalCommerce\OrderEndpoints\Endpoint;
 
 use Exception;
-use Psr\Log\LoggerInterface;
+use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
 use stdClass;
 use Throwable;
 use WC_Cart;
@@ -225,7 +225,7 @@ class CreateOrderEndpoint implements EndpointInterface {
 	 * @param LoggerInterface           $logger The logger.
 	 */
 	public function __construct(
-		RequestData $request_data,
+		\WooCommerce\PayPalCommerce\OrderEndpoints\Endpoint\RequestData $request_data,
 		PurchaseUnitFactory $purchase_unit_factory,
 		ShippingPreferenceFactory $shipping_preference_factory,
 		ReturnUrlFactory $return_url_factory,

@@ -47,20 +47,20 @@ class AbilitiesModule implements ServiceModule, ExecutableModule {
 	 */
 	public function run( ContainerInterface $c ): bool {
 		$registrar = $c->get( 'abilities.registrar' );
-		assert( $registrar instanceof AbilitiesRegistrar );
+		assert( $registrar instanceof \WooCommerce\PayPalCommerce\Abilities\AbilitiesRegistrar );
 
-		AbilityHandlers::set(
+		\WooCommerce\PayPalCommerce\Abilities\AbilityHandlers::set(
 			array(
-				AbilityNames::GET_CONNECTION_STATUS => static function () use ( $c ) {
+				\WooCommerce\PayPalCommerce\Abilities\AbilityNames::GET_CONNECTION_STATUS => static function () use ( $c ) {
 					return $c->get( 'abilities.handler.get-connection-status' );
 				},
-				AbilityNames::GET_PAYMENT_METHODS   => static function () use ( $c ) {
+				\WooCommerce\PayPalCommerce\Abilities\AbilityNames::GET_PAYMENT_METHODS   => static function () use ( $c ) {
 					return $c->get( 'abilities.handler.get-payment-methods' );
 				},
-				AbilityNames::GET_ORDER_TRACKING    => static function () use ( $c ) {
+				\WooCommerce\PayPalCommerce\Abilities\AbilityNames::GET_ORDER_TRACKING    => static function () use ( $c ) {
 					return $c->get( 'abilities.handler.get-order-tracking' );
 				},
-				AbilityNames::GET_PAYPAL_ORDER      => static function () use ( $c ) {
+				\WooCommerce\PayPalCommerce\Abilities\AbilityNames::GET_PAYPAL_ORDER      => static function () use ( $c ) {
 					return $c->get( 'abilities.handler.get-paypal-order' );
 				},
 			),

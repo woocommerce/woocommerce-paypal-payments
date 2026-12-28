@@ -34,7 +34,7 @@ class PlatformFee {
 	 * @param Money      $amount The fee.
 	 * @param Payee|null $payee The recipient of the fee.
 	 */
-	public function __construct( Money $amount, ?Payee $payee ) {
+	public function __construct( \WooCommerce\PayPalCommerce\ApiClient\Entity\Money $amount, ?\WooCommerce\PayPalCommerce\ApiClient\Entity\Payee $payee ) {
 		$this->amount = $amount;
 		$this->payee  = $payee;
 	}
@@ -44,7 +44,7 @@ class PlatformFee {
 	 *
 	 * @return Money
 	 */
-	public function amount(): Money {
+	public function amount(): \WooCommerce\PayPalCommerce\ApiClient\Entity\Money {
 		return $this->amount;
 	}
 
@@ -53,7 +53,7 @@ class PlatformFee {
 	 *
 	 * @return Payee|null
 	 */
-	public function payee(): ?Payee {
+	public function payee(): ?\WooCommerce\PayPalCommerce\ApiClient\Entity\Payee {
 		return $this->payee;
 	}
 

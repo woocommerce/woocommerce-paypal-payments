@@ -14,7 +14,7 @@ namespace WooCommerce\PayPalCommerce\Settings\Data;
  *
  * Handles todos data persistence and state management.
  */
-class TodosModel extends AbstractDataModel {
+class TodosModel extends \WooCommerce\PayPalCommerce\Settings\Data\AbstractDataModel {
 
 	/**
 	 * Option key for WordPress storage.

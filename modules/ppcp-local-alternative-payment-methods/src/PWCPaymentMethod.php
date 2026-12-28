@@ -30,7 +30,7 @@ class PWCPaymentMethod extends AbstractPaymentMethodType {
 	 *
 	 * @var PWCGateway
 	 */
-	private PWCGateway $gateway;
+	private \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\PWCGateway $gateway;
 
 	/**
 	 * @param AssetGetter $asset_getter
@@ -40,13 +40,13 @@ class PWCPaymentMethod extends AbstractPaymentMethodType {
 	public function __construct(
 		AssetGetter $asset_getter,
 		string $version,
-		PWCGateway $gateway
+		\WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\PWCGateway $gateway
 	) {
 		$this->asset_getter = $asset_getter;
 		$this->version      = $version;
 		$this->gateway      = $gateway;
 
-		$this->name = PWCGateway::ID;
+		$this->name = \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\PWCGateway::ID;
 	}
 
 	/**

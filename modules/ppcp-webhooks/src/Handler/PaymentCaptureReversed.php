@@ -12,15 +12,15 @@ declare(strict_types=1);
 
 namespace WooCommerce\PayPalCommerce\Webhooks\Handler;
 
-use Psr\Log\LoggerInterface;
+use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
 use WooCommerce\PayPalCommerce\ApiClient\Endpoint\OrderEndpoint;
 
 /**
  * Class PaymentCaptureReversed
  */
-class PaymentCaptureReversed implements RequestHandler {
+class PaymentCaptureReversed implements \WooCommerce\PayPalCommerce\Webhooks\Handler\RequestHandler {
 
-	use RequestHandlerTrait;
+	use \WooCommerce\PayPalCommerce\Webhooks\Handler\RequestHandlerTrait;
 
 	private LoggerInterface $logger;
 

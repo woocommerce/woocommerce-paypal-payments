@@ -10,7 +10,7 @@ declare( strict_types = 1 );
 namespace WooCommerce\PayPalCommerce\StoreSync\CartValidation;
 
 use Throwable;
-use Psr\Log\LoggerInterface;
+use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
 
 use WooCommerce\PayPalCommerce\StoreSync\StoreData\StorePayPalCart;
 use WooCommerce\PayPalCommerce\StoreSync\Validation\ValidationIssue;
@@ -90,7 +90,7 @@ class CartValidationProcessor {
 		return $this->validators;
 	}
 
-	public function register_validator( ValidatorInterface $validator ): void {
+	public function register_validator( \WooCommerce\PayPalCommerce\StoreSync\CartValidation\ValidatorInterface $validator ): void {
 		$this->validators[ get_class( $validator ) ] = $validator;
 	}
 }

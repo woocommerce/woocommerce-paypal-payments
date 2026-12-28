@@ -52,7 +52,7 @@ class SessionModule implements ServiceModule, ExecutableModule {
 			'woocommerce_cart_emptied',
 			static function () use ( $c ): void {
 				$session_handler = $c->get( 'session.handler' );
-				assert( $session_handler instanceof SessionHandler );
+				assert( $session_handler instanceof \WooCommerce\PayPalCommerce\Session\SessionHandler );
 
 				if ( $session_handler->is_free_trial_vaulted() ) {
 					$session_handler->forget_free_trial_vaulted();
@@ -63,12 +63,12 @@ class SessionModule implements ServiceModule, ExecutableModule {
 		add_action(
 			'ppcp_session_get_order',
 			static function ( $order, $session_handler ) use ( $c ): void {
-				if ( ! $session_handler instanceof SessionHandler ) {
+				if ( ! $session_handler instanceof \WooCommerce\PayPalCommerce\Session\SessionHandler ) {
 					return;
 				}
 
 				$reloader = $c->get( 'session.order-reloader' );
-				assert( $reloader instanceof SessionOrderReloader );
+				assert( $reloader instanceof \WooCommerce\PayPalCommerce\Session\SessionOrderReloader );
 
 				$reloader->maybe_reload( $order instanceof Order ? $order : null, $session_handler );
 			},

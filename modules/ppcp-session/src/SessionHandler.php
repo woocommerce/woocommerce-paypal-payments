@@ -9,7 +9,7 @@ declare(strict_types=1);
 
 namespace WooCommerce\PayPalCommerce\Session;
 
-use Psr\Log\LoggerInterface;
+use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\Order;
 use WooCommerce\WooCommerce\Logging\Logger\NullLogger;
 
@@ -274,7 +274,7 @@ class SessionHandler {
 	 *
 	 * @return SessionHandler
 	 */
-	public function destroy_session_data(): SessionHandler {
+	public function destroy_session_data(): \WooCommerce\PayPalCommerce\Session\SessionHandler {
 		$this->order                      = null;
 		$this->bn_code                    = '';
 		$this->insufficient_funding_tries = 0;
@@ -304,7 +304,7 @@ class SessionHandler {
 			$data = array();
 		}
 
-		if ( $data instanceof SessionHandler ) {
+		if ( $data instanceof \WooCommerce\PayPalCommerce\Session\SessionHandler ) {
 			$data = self::make_array( $data );
 		} elseif ( ! is_array( $data ) ) {
 			$data = array();
@@ -332,7 +332,7 @@ class SessionHandler {
 	 * @param SessionHandler $obj The object to convert.
 	 * @return array
 	 */
-	private static function make_array( SessionHandler $obj ): array {
+	private static function make_array( \WooCommerce\PayPalCommerce\Session\SessionHandler $obj ): array {
 		return array(
 			'order'                      => $obj->order,
 			'bn_code'                    => $obj->bn_code,

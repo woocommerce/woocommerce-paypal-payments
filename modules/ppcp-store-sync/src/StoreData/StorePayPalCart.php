@@ -229,7 +229,7 @@ class StorePayPalCart {
 
 	public function get_items(): array {
 		return array_map(
-			static fn( StoreCartItem $item ) => $item->to_array(),
+			static fn( \WooCommerce\PayPalCommerce\StoreSync\StoreData\StoreCartItem $item ) => $item->to_array(),
 			$this->cart_items()
 		);
 	}

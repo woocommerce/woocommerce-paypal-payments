@@ -315,7 +315,7 @@ class LocalAlternativePaymentMethodsModule implements ServiceModule, ExecutableM
 			return;
 		}
 
-		if ( $order->get_payment_method() === PWCGateway::ID ) {
+		if ( $order->get_payment_method() === \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\PWCGateway::ID ) {
 			$this->handle_cancelled_crypto_payment( $order, $cancelled );
 			return;
 		}
@@ -565,11 +565,11 @@ class LocalAlternativePaymentMethodsModule implements ServiceModule, ExecutableM
 		}
 
 		// Only handle PWC - other payment methods may use 'token' legitimately (e.g., 3DS).
-		if ( $order->get_payment_method() !== PWCGateway::ID ) {
+		if ( $order->get_payment_method() !== \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\PWCGateway::ID ) {
 			return;
 		}
 
-		$url = ( new PWCOrderReceivedUrl() )->without_token( $order, $params );
+		$url = ( new \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\PWCOrderReceivedUrl() )->without_token( $order, $params );
 		if ( ! $url ) {
 			return;
 		}

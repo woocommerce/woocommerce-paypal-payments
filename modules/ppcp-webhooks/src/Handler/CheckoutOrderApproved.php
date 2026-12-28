@@ -14,7 +14,7 @@ use WC_Order;
 use WC_Session_Handler;
 use WooCommerce\PayPalCommerce\ApiClient\Endpoint\OrderEndpoint;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\OrderStatus;
-use Psr\Log\LoggerInterface;
+use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
 use WooCommerce\PayPalCommerce\ApiClient\Exception\RuntimeException;
 use WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\OXXOGateway;
 use WooCommerce\PayPalCommerce\Session\MemoryWcSession;
@@ -26,9 +26,9 @@ use WooCommerce\PayPalCommerce\WcGateway\Processor\OrderProcessor;
 /**
  * Class CheckoutOrderApproved
  */
-class CheckoutOrderApproved implements RequestHandler {
+class CheckoutOrderApproved implements \WooCommerce\PayPalCommerce\Webhooks\Handler\RequestHandler {
 
-	use RequestHandlerTrait;
+	use \WooCommerce\PayPalCommerce\Webhooks\Handler\RequestHandlerTrait;
 
 	private LoggerInterface $logger;
 

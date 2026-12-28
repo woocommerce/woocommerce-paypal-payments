@@ -14,7 +14,7 @@ use WC_Payment_Gateway;
 /**
  * Class PaymentSettings
  */
-class PaymentSettings extends AbstractDataModel {
+class PaymentSettings extends \WooCommerce\PayPalCommerce\Settings\Data\AbstractDataModel {
 
 	/**
 	 * Option key where profile details are stored.

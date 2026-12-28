@@ -26,9 +26,9 @@ class CouponContextBuilder {
 
 	private ProductManager $product_manager;
 
-	private DiscountCalculator $discount_calculator;
+	private \WooCommerce\PayPalCommerce\StoreSync\CartValidation\CouponValidator\DiscountCalculator $discount_calculator;
 
-	public function __construct( ProductManager $product_manager, DiscountCalculator $discount_calculator ) {
+	public function __construct( ProductManager $product_manager, \WooCommerce\PayPalCommerce\StoreSync\CartValidation\CouponValidator\DiscountCalculator $discount_calculator ) {
 		$this->product_manager     = $product_manager;
 		$this->discount_calculator = $discount_calculator;
 	}

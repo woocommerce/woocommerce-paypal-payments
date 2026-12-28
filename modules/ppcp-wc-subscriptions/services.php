@@ -23,7 +23,7 @@ return array(
 	'wc-subscriptions.helpers.real-time-account-updater' => static function ( ContainerInterface $container ): RealTimeAccountUpdaterHelper {
 		return new RealTimeAccountUpdaterHelper();
 	},
-	'wc-subscriptions.renewal-handler'                   => static function ( ContainerInterface $container ): RenewalHandler {
+	'wc-subscriptions.renewal-handler'                   => static function ( ContainerInterface $container ): \WooCommerce\PayPalCommerce\WcSubscriptions\RenewalHandler {
 		$logger                = $container->get( 'woocommerce.logger.woocommerce' );
 		$endpoint              = $container->get( 'api.endpoint.order' );
 		$purchase_unit_factory = $container->get( 'api.factory.purchase-unit' );
@@ -32,7 +32,7 @@ return array(
 		$settings_provider             = $container->get( 'settings.settings-provider' );
 		$authorized_payments_processor = $container->get( 'wcgateway.processor.authorized-payments' );
 		$funding_source_renderer       = $container->get( 'wcgateway.funding-source.renderer' );
-		return new RenewalHandler(
+		return new \WooCommerce\PayPalCommerce\WcSubscriptions\RenewalHandler(
 			$logger,
 			$endpoint,
 			$purchase_unit_factory,

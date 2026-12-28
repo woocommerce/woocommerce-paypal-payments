@@ -58,7 +58,7 @@ class AuthorizationStatus {
 	 * @param AuthorizationStatusDetails|null $details The details.
 	 * @throws RuntimeException When the status is not valid.
 	 */
-	public function __construct( string $status, ?AuthorizationStatusDetails $details = null ) {
+	public function __construct( string $status, ?\WooCommerce\PayPalCommerce\ApiClient\Entity\AuthorizationStatusDetails $details = null ) {
 		if ( ! in_array( $status, self::VALID_STATUS, true ) ) {
 			throw new RuntimeException(
 				sprintf(
@@ -76,7 +76,7 @@ class AuthorizationStatus {
 	 *
 	 * @return AuthorizationStatus
 	 */
-	public static function as_internal(): AuthorizationStatus {
+	public static function as_internal(): \WooCommerce\PayPalCommerce\ApiClient\Entity\AuthorizationStatus {
 		return new self( self::INTERNAL );
 	}
 
@@ -105,7 +105,7 @@ class AuthorizationStatus {
 	 *
 	 * @return AuthorizationStatusDetails|null
 	 */
-	public function details(): ?AuthorizationStatusDetails {
+	public function details(): ?\WooCommerce\PayPalCommerce\ApiClient\Entity\AuthorizationStatusDetails {
 		return $this->details;
 	}
 }

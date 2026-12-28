@@ -10,7 +10,7 @@ declare(strict_types=1);
 namespace WooCommerce\PayPalCommerce\OrderEndpoints\Endpoint;
 
 use Exception;
-use Psr\Log\LoggerInterface;
+use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
 use WooCommerce\PayPalCommerce\ApiClient\Factory\PurchaseUnitFactory;
 use WooCommerce\PayPalCommerce\Button\Exception\NonceValidationException;
 use WooCommerce\PayPalCommerce\OrderEndpoints\Helper\CartProductsHelper;
@@ -18,7 +18,7 @@ use WooCommerce\PayPalCommerce\OrderEndpoints\Helper\CartProductsHelper;
 /**
  * Class ChangeCartEndpoint
  */
-class ChangeCartEndpoint extends AbstractCartEndpoint {
+class ChangeCartEndpoint extends \WooCommerce\PayPalCommerce\OrderEndpoints\Endpoint\AbstractCartEndpoint {
 
 	const ENDPOINT = 'ppc-change-cart';
 
@@ -49,7 +49,7 @@ class ChangeCartEndpoint extends AbstractCartEndpoint {
 	public function __construct(
 		\WC_Cart $cart,
 		\WC_Shipping $shipping,
-		RequestData $request_data,
+		\WooCommerce\PayPalCommerce\OrderEndpoints\Endpoint\RequestData $request_data,
 		PurchaseUnitFactory $purchase_unit_factory,
 		CartProductsHelper $cart_products,
 		LoggerInterface $logger

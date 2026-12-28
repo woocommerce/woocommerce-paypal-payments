@@ -95,13 +95,13 @@ class Token {
 	 *
 	 * @param string $json The JSON string.
 	 */
-	public static function from_json( string $json ): Token {
+	public static function from_json( string $json ): \WooCommerce\PayPalCommerce\ApiClient\Entity\Token {
 		$json = (object) json_decode( $json );
 		if ( isset( $json->access_token ) || isset( $json->client_token ) ) {
 			$json->token = $json->access_token ?? $json->client_token;
 		}
 
-		return new Token( $json );
+		return new \WooCommerce\PayPalCommerce\ApiClient\Entity\Token( $json );
 	}
 
 	/**

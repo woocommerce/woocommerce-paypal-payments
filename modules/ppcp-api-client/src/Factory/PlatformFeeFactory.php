@@ -38,7 +38,7 @@ class PlatformFeeFactory {
 	 * @param MoneyFactory $money_factory The Money factory.
 	 * @param PayeeFactory $payee_factory The Payee factory.
 	 */
-	public function __construct( MoneyFactory $money_factory, PayeeFactory $payee_factory ) {
+	public function __construct( \WooCommerce\PayPalCommerce\ApiClient\Factory\MoneyFactory $money_factory, \WooCommerce\PayPalCommerce\ApiClient\Factory\PayeeFactory $payee_factory ) {
 
 		$this->money_factory = $money_factory;
 		$this->payee_factory = $payee_factory;

@@ -40,13 +40,13 @@ class IDealPaymentMethod extends AbstractPaymentMethodType {
 	public function __construct(
 		AssetGetter $asset_getter,
 		string $version,
-		IDealGateway $gateway
+		\WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\IDealGateway $gateway
 	) {
 		$this->asset_getter = $asset_getter;
 		$this->version      = $version;
 		$this->gateway      = $gateway;
 
-		$this->name = IDealGateway::ID;
+		$this->name = \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\IDealGateway::ID;
 	}
 
 	/**

@@ -15,7 +15,7 @@ use WooCommerce\PayPalCommerce\AdminNotices\Entity\PersistentMessage;
 /**
  * Class Repository
  */
-class Repository implements RepositoryInterface {
+class Repository implements \WooCommerce\PayPalCommerce\AdminNotices\Repository\RepositoryInterface {
 
 	const NOTICES_FILTER           = 'ppcp.admin-notices.current-notices';
 	const PERSISTED_NOTICES_OPTION = 'woocommerce_ppcp-admin-notices';

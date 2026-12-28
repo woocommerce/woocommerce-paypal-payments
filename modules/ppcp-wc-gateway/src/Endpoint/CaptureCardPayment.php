@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace WooCommerce\PayPalCommerce\WcGateway\Endpoint;
 
-use Psr\Log\LoggerInterface;
+use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
 use RuntimeException;
 use WC_AJAX;
 use WP_Http;
@@ -102,7 +102,7 @@ class CaptureCardPayment {
 				'ppcp_resume_wc_order' => $wc_order->get_id(),
 				'ppcp_resume_nonce'    => $resume_nonce,
 			),
-			WP_Http::make_absolute_url( WC_AJAX::get_endpoint( ReturnUrlEndpoint::ENDPOINT ), home_url() )
+			WP_Http::make_absolute_url( WC_AJAX::get_endpoint( \WooCommerce\PayPalCommerce\WcGateway\Endpoint\ReturnUrlEndpoint::ENDPOINT ), home_url() )
 		);
 
 		$card = array(

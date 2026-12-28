@@ -23,7 +23,7 @@ use WP_REST_Request;
  * Handles the one-time, irreversible upgrade from standard card button
  * processing to advanced credit and debit card processing.
  */
-class MigrateToAcdcRestEndpoint extends RestEndpoint {
+class MigrateToAcdcRestEndpoint extends \WooCommerce\PayPalCommerce\Settings\Endpoint\RestEndpoint {
 
 	/**
 	 * The base path for this REST controller.

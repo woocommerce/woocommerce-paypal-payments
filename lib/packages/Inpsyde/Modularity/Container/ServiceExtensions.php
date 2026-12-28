@@ -34,7 +34,7 @@ class ServiceExtensions
      *
      * @return static
      */
-    public function add(string $extensionId, callable $extender): ServiceExtensions
+    public function add(string $extensionId, callable $extender): \WooCommerce\PayPalCommerce\Vendor\Inpsyde\Modularity\Container\ServiceExtensions
     {
         if (!isset($this->extensions[$extensionId])) {
             $this->extensions[$extensionId] = [];

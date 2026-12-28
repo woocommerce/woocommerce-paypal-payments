@@ -9,7 +9,7 @@ declare(strict_types=1);
 
 namespace WooCommerce\PayPalCommerce\Compat\PPEC;
 
-use Psr\Log\LoggerInterface;
+use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
 use stdClass;
 use WooCommerce\PayPalCommerce\WcSubscriptions\RenewalHandler;
 use WooCommerce\PayPalCommerce\ApiClient\Entity\PaymentToken;
@@ -35,14 +35,14 @@ class SubscriptionsHandler {
 	 */
 	private $mock_gateway;
 
-	private BillingAgreementTokenConverter $token_converter;
+	private \WooCommerce\PayPalCommerce\Compat\PPEC\BillingAgreementTokenConverter $token_converter;
 
 	private LoggerInterface $logger;
 
 	public function __construct(
 		RenewalHandler $ppcp_renewal_handler,
-		MockGateway $gateway,
-		BillingAgreementTokenConverter $token_converter,
+		\WooCommerce\PayPalCommerce\Compat\PPEC\MockGateway $gateway,
+		\WooCommerce\PayPalCommerce\Compat\PPEC\BillingAgreementTokenConverter $token_converter,
 		LoggerInterface $logger
 	) {
 		$this->ppcp_renewal_handler = $ppcp_renewal_handler;
@@ -57,7 +57,7 @@ class SubscriptionsHandler {
 	 * @return void
 	 */
 	public function maybe_hook() {
-		if ( ! PPECHelper::use_ppec_compat_layer_for_subscriptions() ) {
+		if ( ! \WooCommerce\PayPalCommerce\Compat\PPEC\PPECHelper::use_ppec_compat_layer_for_subscriptions() ) {
 			return;
 		}
 
@@ -68,7 +68,7 @@ class SubscriptionsHandler {
 		add_filter( 'woocommerce_paypal_payments_valid_payment_token_types', array( $this, 'add_billing_agreement_as_token_type' ) );
 
 		// Process PPEC renewals through PayPal Payments.
-		add_action( 'woocommerce_scheduled_subscription_payment_' . PPECHelper::PPEC_GATEWAY_ID, array( $this, 'process_renewal' ), 10, 2 );
+		add_action( 'woocommerce_scheduled_subscription_payment_' . \WooCommerce\PayPalCommerce\Compat\PPEC\PPECHelper::PPEC_GATEWAY_ID, array( $this, 'process_renewal' ), 10, 2 );
 	}
 
 	/**
@@ -86,8 +86,8 @@ class SubscriptionsHandler {
 		// Action Scheduler triggered the renewal, and the payment failed. The
 		// gateway is kept off the Payments settings screen by MockGateway
 		// presenting itself as a shell instead.
-		if ( ! isset( $gateways[ PPECHelper::PPEC_GATEWAY_ID ] ) ) {
-			$gateways[ PPECHelper::PPEC_GATEWAY_ID ] = $this->mock_gateway;
+		if ( ! isset( $gateways[ \WooCommerce\PayPalCommerce\Compat\PPEC\PPECHelper::PPEC_GATEWAY_ID ] ) ) {
+			$gateways[ \WooCommerce\PayPalCommerce\Compat\PPEC\PPECHelper::PPEC_GATEWAY_ID ] = $this->mock_gateway;
 		}
 
 		return $gateways;
@@ -130,7 +130,7 @@ class SubscriptionsHandler {
 	 * falls back to the legacy BILLING_AGREEMENT token path.
 	 */
 	public function use_billing_agreement_as_token( $token, $customer, $order ) {
-		if ( PPECHelper::PPEC_GATEWAY_ID !== $order->get_payment_method() || ! wcs_order_contains_renewal( $order ) ) {
+		if ( \WooCommerce\PayPalCommerce\Compat\PPEC\PPECHelper::PPEC_GATEWAY_ID !== $order->get_payment_method() || ! wcs_order_contains_renewal( $order ) ) {
 			return $token;
 		}
 

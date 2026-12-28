@@ -43,25 +43,25 @@ return array(
 					'anchor'   => 'woocommerce/cart-totals-block',
 					'position' => 'last_child',
 					'enabled'  => static function () use ( $settings_status ): bool {
-						return PayLaterWCBlocksModule::is_placement_enabled( $settings_status, 'cart' );
+						return \WooCommerce\PayPalCommerce\PayLaterWCBlocks\PayLaterWCBlocksModule::is_placement_enabled( $settings_status, 'cart' );
 					},
 				),
 				'woocommerce-paypal-payments/checkout-paylater-messages' => array(
 					'anchor'   => 'woocommerce/checkout-totals-block',
 					'position' => 'last_child',
 					'enabled'  => static function () use ( $settings_status ): bool {
-						return PayLaterWCBlocksModule::is_placement_enabled( $settings_status, 'checkout' );
+						return \WooCommerce\PayPalCommerce\PayLaterWCBlocks\PayLaterWCBlocksModule::is_placement_enabled( $settings_status, 'checkout' );
 					},
 				),
 			)
 		);
 	},
 
-	'paylater-wc-blocks.cart-renderer'           => static function ( ContainerInterface $container ): PayLaterWCBlocksRenderer {
+	'paylater-wc-blocks.cart-renderer'           => static function ( ContainerInterface $container ): \WooCommerce\PayPalCommerce\PayLaterWCBlocks\PayLaterWCBlocksRenderer {
 		$paylater_settings = $container->get( 'settings.data.paylater-messaging-settings' );
 		assert( $paylater_settings instanceof PayLaterMessagingSettings );
 		$cart = $paylater_settings->get_cart();
-		return new PayLaterWCBlocksRenderer(
+		return new \WooCommerce\PayPalCommerce\PayLaterWCBlocks\PayLaterWCBlocksRenderer(
 			array(
 				'placement'  => 'cart',
 				'layout'     => $cart->layout,
@@ -74,11 +74,11 @@ return array(
 			)
 		);
 	},
-	'paylater-wc-blocks.checkout-renderer'       => static function ( ContainerInterface $container ): PayLaterWCBlocksRenderer {
+	'paylater-wc-blocks.checkout-renderer'       => static function ( ContainerInterface $container ): \WooCommerce\PayPalCommerce\PayLaterWCBlocks\PayLaterWCBlocksRenderer {
 		$paylater_settings = $container->get( 'settings.data.paylater-messaging-settings' );
 		assert( $paylater_settings instanceof PayLaterMessagingSettings );
 		$checkout = $paylater_settings->get_checkout();
-		return new PayLaterWCBlocksRenderer(
+		return new \WooCommerce\PayPalCommerce\PayLaterWCBlocks\PayLaterWCBlocksRenderer(
 			array(
 				'placement'  => 'payment',
 				'layout'     => $checkout->layout,

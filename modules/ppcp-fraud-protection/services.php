@@ -4,7 +4,7 @@ declare( strict_types = 1 );
 
 namespace WooCommerce\PayPalCommerce\FraudProtection;
 
-use Psr\Log\LoggerInterface;
+use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
 use WooCommerce\PayPalCommerce\Assets\AssetGetter;
 use WooCommerce\PayPalCommerce\Assets\AssetGetterFactory;
 use WooCommerce\PayPalCommerce\Axo\Gateway\AxoGateway;
@@ -69,8 +69,8 @@ return array(
 			)
 		);
 	},
-	'fraud-protection.recaptcha.rejection-counter'    => static function ( ContainerInterface $container ): PersistentCounter {
-		return new PersistentCounter(
+	'fraud-protection.recaptcha.rejection-counter'    => static function ( ContainerInterface $container ): \WooCommerce\PayPalCommerce\FraudProtection\PersistentCounter {
+		return new \WooCommerce\PayPalCommerce\FraudProtection\PersistentCounter(
 			Recaptcha::REJECTION_COUNTER_OPTION
 		);
 	},

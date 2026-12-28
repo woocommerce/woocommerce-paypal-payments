@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace WooCommerce\PayPalCommerce\Vendor\Inpsyde\Modularity\Properties;
 
-class ThemeProperties extends BaseProperties
+class ThemeProperties extends \WooCommerce\PayPalCommerce\Vendor\Inpsyde\Modularity\Properties\BaseProperties
 {
     public const PROP_STATUS = 'status';
     public const PROP_TEMPLATE = 'template';
@@ -33,7 +33,7 @@ class ThemeProperties extends BaseProperties
      *
      * @return ThemeProperties
      */
-    public static function new(string $themeDirectory): ThemeProperties
+    public static function new(string $themeDirectory): \WooCommerce\PayPalCommerce\Vendor\Inpsyde\Modularity\Properties\ThemeProperties
     {
         return new self($themeDirectory);
     }
@@ -48,7 +48,7 @@ class ThemeProperties extends BaseProperties
         }
 
         $theme = wp_get_theme($themeDirectory);
-        $properties = Properties::DEFAULT_PROPERTIES;
+        $properties = \WooCommerce\PayPalCommerce\Vendor\Inpsyde\Modularity\Properties\Properties::DEFAULT_PROPERTIES;
 
         foreach (self::HEADERS as $key => $themeKey) {
             $property = $theme->get($themeKey);
@@ -104,7 +104,7 @@ class ThemeProperties extends BaseProperties
     /**
      * @return ThemeProperties|null
      */
-    public function parentThemeProperties(): ?ThemeProperties
+    public function parentThemeProperties(): ?\WooCommerce\PayPalCommerce\Vendor\Inpsyde\Modularity\Properties\ThemeProperties
     {
         $template = $this->template();
         if ($template === '') {

@@ -19,9 +19,9 @@ use WooCommerce\PayPalCommerce\StoreSync\StoreData\StorePayPalCart;
  */
 class AppliedCouponsBuilder {
 
-	private DiscountCalculator $discount_calculator;
+	private \WooCommerce\PayPalCommerce\StoreSync\CartValidation\CouponValidator\DiscountCalculator $discount_calculator;
 
-	public function __construct( DiscountCalculator $discount_calculator ) {
+	public function __construct( \WooCommerce\PayPalCommerce\StoreSync\CartValidation\CouponValidator\DiscountCalculator $discount_calculator ) {
 		$this->discount_calculator = $discount_calculator;
 	}
 

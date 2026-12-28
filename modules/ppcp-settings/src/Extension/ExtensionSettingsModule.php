@@ -11,10 +11,10 @@ use WooCommerce\PayPalCommerce\Assets\AssetGetter;
 
 abstract class ExtensionSettingsModule {
 
-	private ExtensionRestEndpoint $settings_endpoint;
+	private \WooCommerce\PayPalCommerce\Settings\Extension\ExtensionRestEndpoint $settings_endpoint;
 	private AssetGetter $asset_getter;
 
-	public function __construct( ExtensionRestEndpoint $settings_endpoint, AssetGetter $asset_getter ) {
+	public function __construct( \WooCommerce\PayPalCommerce\Settings\Extension\ExtensionRestEndpoint $settings_endpoint, AssetGetter $asset_getter ) {
 
 		$this->settings_endpoint = $settings_endpoint;
 		$this->asset_getter      = $asset_getter;

@@ -17,7 +17,7 @@ use WooCommerce\PayPalCommerce\StoreSync\Validation\StoreValidation;
 /**
  * @see GiftOptionsTest - Unit tests for this class.
  */
-class GiftOptions extends AgenticSchema {
+class GiftOptions extends \WooCommerce\PayPalCommerce\StoreSync\Schema\AgenticSchema {
 	private bool $is_gift = false;
 
 	private bool $gift_wrap = false;

@@ -135,8 +135,8 @@ return array(
 	'save-payment-methods.service.payment-method-tokens-checker' => static function ( ContainerInterface $container ): PaymentMethodTokensChecker {
 		return new PaymentMethodTokensChecker( $container->get( 'api.endpoint.payment-tokens' ) );
 	},
-	'save-payment-methods.free-trial-vault-redirect'     => static function ( ContainerInterface $container ): FreeTrialVaultRedirect {
-		return new FreeTrialVaultRedirect(
+	'save-payment-methods.free-trial-vault-redirect'     => static function ( ContainerInterface $container ): \WooCommerce\PayPalCommerce\SavePaymentMethods\FreeTrialVaultRedirect {
+		return new \WooCommerce\PayPalCommerce\SavePaymentMethods\FreeTrialVaultRedirect(
 			$container->get( 'api.endpoint.payment-method-tokens' ),
 			$container->get( 'wc-payment-tokens.vault-customer-ownership' ),
 			$container->get( 'woocommerce.logger.woocommerce' )

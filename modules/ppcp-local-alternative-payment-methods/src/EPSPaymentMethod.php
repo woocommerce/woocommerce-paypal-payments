@@ -40,13 +40,13 @@ class EPSPaymentMethod extends AbstractPaymentMethodType {
 	public function __construct(
 		AssetGetter $asset_getter,
 		string $version,
-		EPSGateway $gateway
+		\WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\EPSGateway $gateway
 	) {
 		$this->asset_getter = $asset_getter;
 		$this->version      = $version;
 		$this->gateway      = $gateway;
 
-		$this->name = EPSGateway::ID;
+		$this->name = \WooCommerce\PayPalCommerce\LocalAlternativePaymentMethods\EPSGateway::ID;
 	}
 
 	/**

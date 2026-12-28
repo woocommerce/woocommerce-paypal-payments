@@ -17,7 +17,7 @@ use WooCommerce\PayPalCommerce\StoreSync\Validation\ValidationIssue;
 use WooCommerce\PayPalCommerce\StoreSync\Ingestion\ProductFilter;
 use WooCommerce\PayPalCommerce\StoreSync\StoreData\StoreCartItem;
 
-class ProductValidator implements ValidatorInterface {
+class ProductValidator implements \WooCommerce\PayPalCommerce\StoreSync\CartValidation\ValidatorInterface {
 	private ProductFilter $product_filter;
 
 	public function __construct( ProductFilter $product_filter ) {

@@ -10,8 +10,8 @@ declare(strict_types=1);
 
 namespace WooCommerce\WooCommerce\Logging\Logger;
 
-use Psr\Log\LoggerInterface;
-use Psr\Log\LoggerTrait;
+use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerInterface;
+use WooCommerce\PayPalCommerce\Vendor\Psr\Log\LoggerTrait;
 
 /**
  * Class NullLogger
