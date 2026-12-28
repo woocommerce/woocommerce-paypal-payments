@@ -4,6 +4,9 @@
 import { test, expect } from '../../utils';
 import { storeConfigDefault, merchants } from '../../resources';
 
+// The page shows the Client ID as plain text, and the report can not redact images
+test.use( { screenshot: 'off' } );
+
 test.beforeAll( async ( { utils, pcpApi } ) => {
 	await utils.configureStore( storeConfigDefault );
 	await utils.installAndActivatePcp();
