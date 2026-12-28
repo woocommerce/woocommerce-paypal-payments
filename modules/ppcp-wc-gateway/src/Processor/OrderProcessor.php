@@ -133,11 +133,13 @@ class OrderProcessor {
 		try {
 			$order = $this->session_handler->order();
 			if ( ! $order ) {
-				$order_id       = $wc_order->get_meta( PayPalGateway::ORDER_ID_META_KEY );
-				$is_replaceable = (bool) $order_id;
+				// The order that the buyer has just approved goes before the one of an earlier try.
+				$saved_order_id = $wc_order->get_meta( PayPalGateway::ORDER_ID_META_KEY );
+				$order_id       = $this->posted_session_order_id();
 				if ( ! $order_id ) {
-					$order_id = $this->posted_session_order_id();
+					$order_id = $saved_order_id;
 				}
+				$is_replaceable = $order_id && $order_id === $saved_order_id;
 				if ( is_string( $order_id ) && $order_id ) {
 					try {
 						$order = $this->order_endpoint->order( $order_id );
@@ -502,7 +504,7 @@ class OrderProcessor {
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing
 		$order_id = wc_clean( wp_unslash( $_POST['paypal_order_id'] ?? '' ) );
 
-		if ( ! is_string( $order_id ) || ! $this->session_handler->is_created_order( $order_id ) ) {
+		if ( ! is_string( $order_id ) || $order_id === '' || ! $this->session_handler->is_created_order( $order_id ) ) {
 			return '';
 		}
 

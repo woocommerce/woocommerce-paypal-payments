@@ -228,6 +228,25 @@ class PayPalOrderBindingTest extends TestCase
 		$this->assertTrue( $response->get_data()['success'] );
 	}
 
+	/**
+	 * GIVEN a WC order for which a PayPal order was created
+	 * AND the buyer chose a bank transfer instead
+	 * WHEN PayPal says that a late approval ran out
+	 * THEN the WC order goes on waiting for the transfer
+	 */
+	public function test_approval_reversed_leaves_a_wc_order_that_waits_for_a_bank_transfer(): void
+	{
+		$wc_order = $this->make_wc_order( self::SAVED_ORDER, array(), 'bacs', 'on-hold' );
+		$wc_order->expects( 'update_status' )->never();
+
+		when( 'wc_get_orders' )->justReturn( array( $wc_order ) );
+
+		$response = $this->make_handler( CheckoutPaymentApprovalReversed::class )
+			->handle_request( $this->make_request( $this->order_resource( 'order_id', self::SAVED_ORDER ) ) );
+
+		$this->assertTrue( $response->get_data()['success'] );
+	}
+
 	public function test_capture_completed_pays_the_wc_order_with_the_paypal_order(): void
 	{
 		$wc_order = $this->make_wc_order( self::SAVED_ORDER );

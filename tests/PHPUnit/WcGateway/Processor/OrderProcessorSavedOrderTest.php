@@ -214,8 +214,41 @@ class OrderProcessorSavedOrderTest extends TestCase {
 		$this->create_processor()->process( $this->wc_order( $gateway ) );
 	}
 
+	/**
+	 * GIVEN a WC order for which the buyer left PayPal without approving
+	 * AND a PayPal order that the buyer has just approved, posted by the page and not in the session, as Apple Pay does it
+	 * WHEN the buyer pays the WC order with it
+	 * THEN the posted PayPal order is used, not the saved one
+	 */
+	public function test_posted_order_of_this_session_goes_before_the_saved_one(): void {
+		$left_order = $this->paypal_order( OrderStatus::PAYER_ACTION_REQUIRED, 'paypal' );
+		$new_order  = $this->paypal_order( OrderStatus::APPROVED, 'apple_pay', 'pcp_customer_1', 'APPROVED-NOW' );
+		$new_order->expects( 'intent' )->andThrow( new DomainException( 'The PayPal order is used.' ) );
+
+		$this->order_endpoint->allows( 'create' )->andReturn( $left_order );
+		$this->order_endpoint->allows( 'order' )->with( self::PAYPAL_ID )->andReturn( $left_order );
+		$this->order_endpoint->allows( 'order' )->with( 'APPROVED-NOW' )->andReturn( $new_order );
+		$this->paypal_order_lock->allows( 'acquire' )->andReturnTrue();
+		$this->paypal_order_lock->allows( 'release' );
+		$this->session_handler->allows( 'forget_order' );
+		$this->session_handler->allows( 'is_created_order' )->with( 'APPROVED-NOW' )->andReturnTrue();
+
+		$processor = $this->create_processor();
+		$processor->create_order( $this->wc_order() );
+
+		$this->expectException( DomainException::class );
+
+		$_POST['paypal_order_id'] = 'APPROVED-NOW';
+		try {
+			$processor->process( $this->wc_order() );
+		} finally {
+			unset( $_POST['paypal_order_id'] );
+		}
+	}
+
 	private function create_processor(): OrderProcessor {
 		$this->session_handler->allows( 'order' )->andReturnNull()->byDefault();
+		$this->session_handler->allows( 'is_created_order' )->andReturnFalse()->byDefault();
 
 		$processing_lock = Mockery::mock( OrderProcessingLock::class );
 		$processing_lock->allows( 'acquire' )->andReturnTrue();
@@ -261,10 +294,10 @@ class OrderProcessorSavedOrderTest extends TestCase {
 		return $purchase_unit;
 	}
 
-	private function paypal_order( string $status, ?string $source, string $custom_id = '7' ): Order {
+	private function paypal_order( string $status, ?string $source, string $custom_id = '7', string $id = self::PAYPAL_ID ): Order {
 		$order = Mockery::mock( Order::class );
 		$order->allows( 'purchase_units' )->andReturn( array( $this->purchase_unit( $custom_id ) ) );
-		$order->allows( 'id' )->andReturn( self::PAYPAL_ID );
+		$order->allows( 'id' )->andReturn( $id );
 		$order->allows( 'status' )->andReturn( new OrderStatus( $status ) );
 		$order->allows( 'payment_source' )->andReturn( $source ? new PaymentSource( $source, (object) array() ) : null );
 
