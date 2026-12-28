@@ -169,6 +169,9 @@
     },
     "sockjs": {
       "websocket-driver": "^0.8.3"
+    },
+    "css-select": {
+      "domutils": "^4.1.0"
     }
   }
 }
