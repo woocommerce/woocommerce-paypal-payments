@@ -152,7 +152,7 @@
     "@wordpress/notices": "^5.40.0",
     "@wordpress/plugins": "^7.40.0",
     "@wordpress/primitives": "^4.40.0",
-    "@wordpress/scripts": "^34.0.0",
+    "@wordpress/scripts": "^37.3.0",
     "@wordpress/url": "^4.40.0",
     "babel-plugin-explicit-exports-references": "^1.0.2",
     "jquery": "^3.7.1",
