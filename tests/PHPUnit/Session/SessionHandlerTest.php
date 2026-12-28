@@ -60,6 +60,20 @@ class SessionHandlerTest extends TestCase
 	}
 
 	/**
+	 * GIVEN a request without a WC session, such as a webhook
+	 * WHEN the PayPal order is forgotten
+	 * THEN nothing happens
+	 */
+	public function test_order_can_be_forgotten_without_a_session(): void
+	{
+		when('WC')->justReturn((object) array('session' => null));
+
+		$this->testee->forget_order();
+
+		$this->assertNull($this->testee->order());
+	}
+
+	/**
 	 * GIVEN a session in which one order was recorded
 	 * WHEN an ID that was never recorded is checked
 	 * THEN the order is not recognized

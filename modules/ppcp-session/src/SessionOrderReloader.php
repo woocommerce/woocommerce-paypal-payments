@@ -129,10 +129,6 @@ class SessionOrderReloader {
 		}
 	}
 
-	/**
-	 * The endpoint also uses code 404 for an empty response body. That order is lost
-	 * too; the next button click creates a new one.
-	 */
 	private function is_not_found( Throwable $exception ): bool {
 		if ( $exception instanceof PayPalApiException ) {
 			return $exception->status_code() === 404 || $exception->name() === 'RESOURCE_NOT_FOUND';

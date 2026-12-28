@@ -72,7 +72,9 @@ class CheckoutPaymentApprovalReversed implements RequestHandler {
 		}
 
 		foreach ( $wc_orders as $wc_order ) {
-			if ( ! $wc_order->is_paid() ) {
+			// The buyer may have switched to a bank transfer or a check, see CheckoutOrderApproved.
+			$awaits_other_payment = $wc_order->has_status( 'on-hold' ) && strpos( $wc_order->get_payment_method(), 'ppcp-' ) !== 0;
+			if ( ! $awaits_other_payment && ! $wc_order->is_paid() ) {
 				$error_message = sprintf(
 					'Failed to capture order %1$s through PayPal.',
 					(string) $wc_order->get_id()

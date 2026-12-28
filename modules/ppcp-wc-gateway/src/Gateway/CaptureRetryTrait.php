@@ -56,8 +56,12 @@ trait CaptureRetryTrait {
 			);
 		}
 
-		$session_order = $this->session_handler->order();
-		if ( ! ( $session_order instanceof Order ) ) {
+		// Without a session order, the declined one is the order that was saved in the WC order.
+		$session_order   = $this->session_handler->order();
+		$paypal_order_id = $session_order instanceof Order
+			? $session_order->id()
+			: (string) $wc_order->get_meta( PayPalGateway::ORDER_ID_META_KEY );
+		if ( $paypal_order_id === '' ) {
 			$wc_order->update_status( 'failed', $failure_reason );
 
 			return $this->handle_payment_failure(
@@ -68,11 +72,11 @@ trait CaptureRetryTrait {
 
 		// Leave the order open for another PayPal approval; the reason only goes into an order note.
 		$wc_order->add_order_note( $failure_reason );
-		$this->session_handler->replace_payer_action_order_id( $session_order->id() );
+		$this->session_handler->replace_payer_action_order_id( $paypal_order_id );
 
 		return array(
 			'result'   => 'success',
-			'redirect' => ( $this->paypal_checkout_url_factory )( $session_order->id() ),
+			'redirect' => ( $this->paypal_checkout_url_factory )( $paypal_order_id ),
 		);
 	}
 }

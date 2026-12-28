@@ -254,6 +254,47 @@ class OrderEndpointTest extends TestCase
         $testee->order($orderId);
     }
 
+	/**
+	 * GIVEN a proxy in front of PayPal that answers 503 without a body
+	 * WHEN a PayPal order is retrieved
+	 * THEN the exception does not say that PayPal has no such order
+	 */
+	public function test_empty_answer_is_not_a_missing_order(): void
+	{
+		expect('wp_json_encode')->andReturnUsing('json_encode');
+		$token = Mockery::mock(Token::class);
+		$token->expects('token')->andReturn('bearer');
+		$bearer = Mockery::mock(Bearer::class);
+		$bearer->expects('bearer')->andReturn($token);
+		$headers = Mockery::mock(Requests_Utility_CaseInsensitiveDictionary::class);
+		$headers->shouldReceive('getAll');
+		$logger = Mockery::mock(LoggerInterface::class);
+		$logger->shouldReceive('warning');
+		$logger->shouldReceive('debug');
+
+		$testee = new OrderEndpoint(
+			'https://example.com/',
+			$bearer,
+			Mockery::mock(OrderFactory::class),
+			Mockery::mock(PatchCollectionFactory::class),
+			'CAPTURE',
+			$logger,
+			Mockery::mock(SubscriptionHelper::class),
+			false,
+			Mockery::mock(FraudNet::class)
+		);
+
+		$rawResponse = array('body' => '', 'headers' => $headers);
+		expect('wp_remote_get')->andReturn($rawResponse);
+		expect('is_wp_error')->with($rawResponse)->andReturn(false);
+		expect('wp_remote_retrieve_response_code')->with($rawResponse)->andReturn(503);
+
+		$this->expectException(RuntimeException::class);
+		$this->expectExceptionCode(503);
+
+		$testee->order('id');
+	}
+
     public function testCaptureDefault()
     {
 	    expect('wp_json_encode')->andReturnUsing('json_encode');
