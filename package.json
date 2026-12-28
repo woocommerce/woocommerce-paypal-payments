@@ -155,7 +155,7 @@
     "@wordpress/scripts": "^34.0.0",
     "@wordpress/url": "^4.40.0",
     "babel-plugin-explicit-exports-references": "^1.0.2",
-    "jquery": "^3.7.1",
+    "jquery": "^4.1.0",
     "otplib": "^13.6.0"
   },
   "overrides": {
