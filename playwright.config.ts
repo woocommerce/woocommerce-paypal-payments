@@ -38,6 +38,10 @@ export default defineConfig< BaseExtend >( {
 	snapshotDir: './snapshots',
 	/* Reporter to use. See https://playwright.dev/docs/test-reporters */
 	reporter: [
+		// Must stay first: removes secrets before the other reporters write files.
+		[
+			'@inpsyde/playwright-utils/build/integration/redact-secrets-reporter.js',
+		],
 		[ 'list' ],
 		[ 'html', { outputFolder: 'playwright-report' } ],
 		[
