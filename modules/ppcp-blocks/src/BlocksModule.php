@@ -142,21 +142,6 @@ class BlocksModule implements ServiceModule, ExtendingModule, ExecutableModule {
 			}
 		);
 
-		add_action(
-			'enqueue_block_assets',
-			static function () use ( $c ) {
-				$asset_getter = $c->get( 'blocks.asset_getter' );
-				assert( $asset_getter instanceof AssetGetter );
-
-				wp_enqueue_style(
-					'wc-ppcp-mini-cart-buttons',
-					$asset_getter->get_asset_url( 'mini-cart-buttons.css' ),
-					array(),
-					$c->get( 'ppcp.asset-version' )
-				);
-			}
-		);
-
 		add_filter(
 			'woocommerce_paypal_payments_sdk_components_hook',
 			function ( array $components, string $context ) {

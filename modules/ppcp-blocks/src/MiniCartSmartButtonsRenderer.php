@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace WooCommerce\PayPalCommerce\Blocks;
 
+use WooCommerce\PayPalCommerce\Assets\AssetGetter;
 use WooCommerce\PayPalCommerce\Vendor\Psr\Container\ContainerInterface;
 use WooCommerce\PayPalCommerce\WcSubscriptions\Helper\FreeTrialSubscriptionHelper;
 
@@ -50,6 +51,15 @@ class MiniCartSmartButtonsRenderer {
 		if ( $free_trial_helper->is_free_trial_cart() ) {
 			return '';
 		}
+
+		$asset_getter = $c->get( 'blocks.asset_getter' );
+		assert( $asset_getter instanceof AssetGetter );
+		wp_enqueue_style(
+			'wc-ppcp-mini-cart-buttons',
+			$asset_getter->get_asset_url( 'mini-cart-buttons.css' ),
+			array(),
+			$c->get( 'ppcp.asset-version' )
+		);
 
 		ob_start();
 		// The paragraph carries the drawer's button spacing; the span is the SDK mount target.
