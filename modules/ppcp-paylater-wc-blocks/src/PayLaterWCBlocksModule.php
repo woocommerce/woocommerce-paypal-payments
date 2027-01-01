@@ -361,7 +361,7 @@ class PayLaterWCBlocksModule implements ServiceModule, ExecutableModule {
 					wp_register_script(
 						$handle,
 						$path,
-						array( 'wp-blocks', 'wp-data', 'wp-element', 'wp-hooks' ),
+						array( 'wp-blocks', 'wp-data', 'wp-element', 'wp-hooks', 'lodash' ),
 						$c->get( 'ppcp.asset-version' ),
 						true
 					);
