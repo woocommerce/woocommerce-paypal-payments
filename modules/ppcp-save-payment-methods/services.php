@@ -55,6 +55,7 @@ return array(
 				'BE',
 				'BG',
 				'CA',
+				'CH',
 				'CN',
 				'C2',
 				'CY',
